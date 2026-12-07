@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <title>Neon Room</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -46,6 +46,41 @@
     background: #0a0514dd; border: 1px solid #2c1850; border-radius: 8px;
     padding: 8px 16px; font-size: 14px; color: #e8e8ff; display: none;
   }
+  canvas { touch-action: none; }
+  .touch-ui { display: none; }
+  body.touch #hud { display: none !important; }
+  body.touch #toast { top: 60px; }
+  body.touch.joined .touch-ui { display: block; }
+  #joy {
+    position: fixed; left: 22px; bottom: 26px; width: 124px; height: 124px;
+    border-radius: 50%; border: 2px solid #00f0ff55; background: #0a051455;
+    z-index: 5; touch-action: none;
+  }
+  #joyKnob {
+    position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px;
+    border-radius: 50%; background: #00f0ff2e; border: 2px solid #00f0ff;
+    box-shadow: 0 0 12px #00f0ff88; pointer-events: none;
+  }
+  #kickBtn {
+    position: fixed; right: 24px; bottom: 46px; width: 80px; height: 80px;
+    border-radius: 50%; border: 2px solid #ffe900; background: #ffe9001e;
+    color: #ffe900; font-size: 15px; font-weight: bold; letter-spacing: 1px;
+    z-index: 5; text-shadow: 0 0 8px #ffe900; touch-action: none;
+  }
+  #colorBar {
+    position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+    gap: 8px; z-index: 5; align-items: center;
+  }
+  body.touch.joined #colorBar { display: flex; }
+  .swatch {
+    width: 32px; height: 32px; border-radius: 50%;
+    border: 2px solid #ffffff33; padding: 0; touch-action: none;
+  }
+  .swatch.sel { border-color: #fff; box-shadow: 0 0 10px #fff; }
+  #clearBtn {
+    height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #ff3131;
+    background: #ff31311e; color: #ff6a6a; font-size: 13px; touch-action: none;
+  }
 </style>
 </head>
 <body>
@@ -65,6 +100,9 @@
 <div id="status"></div>
 <div id="crosshair"></div>
 <div id="toast"></div>
+<div id="colorBar" class="touch-ui"></div>
+<div id="joy" class="touch-ui"><div id="joyKnob"></div></div>
+<button id="kickBtn" class="touch-ui">KICK</button>
 
 <script type="importmap">
 { "imports": { "three": "/vendor/three/build/three.module.js" } }
@@ -79,6 +117,12 @@ const SPEED = 5.2;
 const BALL_RADIUS = 0.45;
 const BOARD = { w: 8, h: 4, y: 2.6, z: -ROOM.halfD + 0.06 };
 const PALETTE = ['#ff2d95', '#00f0ff', '#39ff14', '#ffe900', '#ff6a00', '#b026ff', '#ffffff', '#ff3131'];
+const IS_TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+if (IS_TOUCH) {
+  document.body.classList.add('touch');
+  document.querySelector('#overlay .hint').innerHTML =
+    'Left stick to move &middot; drag screen to look &middot; draw on the whiteboard with your finger &middot; tap <b>KICK</b> near the ball';
+}
 
 // ---------- Scene ----------
 const scene = new THREE.Scene();
@@ -247,7 +291,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys[e.code] = false);
 
 renderer.domElement.addEventListener('click', () => {
-  if (joined && !locked) renderer.domElement.requestPointerLock();
+  if (joined && !locked && !IS_TOUCH) renderer.domElement.requestPointerLock();
 });
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
@@ -272,13 +316,16 @@ addEventListener('resize', () => {
 });
 
 const raycaster = new THREE.Raycaster();
-function boardHit() {
-  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+function boardHit(nx = 0, ny = 0) {
+  raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
   const hits = raycaster.intersectObject(boardMesh);
   if (hits.length && hits[0].distance < 6.5) {
     return { x: hits[0].uv.x, y: 1 - hits[0].uv.y };
   }
   return null;
+}
+function screenBoardHit(cx, cy) {
+  return boardHit((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1);
 }
 
 function tryKick() {
@@ -289,6 +336,121 @@ function tryKick() {
   camera.getWorldDirection(dir);
   dir.y = Math.max(dir.y, 0.1) + 0.25;
   wsSend({ t: 'kick', dir: { x: dir.x, y: dir.y, z: dir.z }, power: 9 });
+}
+
+// ---------- Touch controls ----------
+const joyVec = { x: 0, y: 0 };
+if (IS_TOUCH) setupTouch();
+function setupTouch() {
+  const joyEl = document.getElementById('joy');
+  const knob = document.getElementById('joyKnob');
+  const JOY_R = 46;
+  const roles = new Map(); // touch identifier -> { role, ... }
+
+  function updateJoy(t) {
+    const r = joyEl.getBoundingClientRect();
+    let dx = t.clientX - (r.left + r.width / 2);
+    let dy = t.clientY - (r.top + r.height / 2);
+    const len = Math.hypot(dx, dy);
+    if (len > JOY_R) { dx = dx / len * JOY_R; dy = dy / len * JOY_R; }
+    joyVec.x = dx / JOY_R;
+    joyVec.y = dy / JOY_R;
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+  }
+  function resetJoy() {
+    joyVec.x = joyVec.y = 0;
+    knob.style.transform = 'translate(0, 0)';
+  }
+
+  joyEl.addEventListener('touchstart', e => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      roles.set(t.identifier, { role: 'joy' });
+      updateJoy(t);
+    }
+  }, { passive: false });
+
+  renderer.domElement.addEventListener('touchstart', e => {
+    if (!joined) return;
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      const uv = screenBoardHit(t.clientX, t.clientY);
+      if (uv) roles.set(t.identifier, { role: 'draw', lastUV: uv });
+      else roles.set(t.identifier, { role: 'look', x: t.clientX, y: t.clientY });
+    }
+  }, { passive: false });
+
+  addEventListener('touchmove', e => {
+    let handled = false;
+    for (const t of e.changedTouches) {
+      const s = roles.get(t.identifier);
+      if (!s) continue;
+      handled = true;
+      if (s.role === 'joy') {
+        updateJoy(t);
+      } else if (s.role === 'look') {
+        yaw -= (t.clientX - s.x) * 0.005;
+        pitch -= (t.clientY - s.y) * 0.005;
+        pitch = Math.max(-1.45, Math.min(1.45, pitch));
+        s.x = t.clientX; s.y = t.clientY;
+      } else if (s.role === 'draw') {
+        const uv = screenBoardHit(t.clientX, t.clientY);
+        if (uv && s.lastUV) {
+          const seg = { x0: s.lastUV.x, y0: s.lastUV.y, x1: uv.x, y1: uv.y, color: brushColor, size: 5 };
+          drawSeg(seg);
+          pendingSegs.push(seg);
+        }
+        s.lastUV = uv;
+      }
+    }
+    if (handled) e.preventDefault();
+  }, { passive: false });
+
+  for (const type of ['touchend', 'touchcancel']) {
+    addEventListener(type, e => {
+      for (const t of e.changedTouches) {
+        const s = roles.get(t.identifier);
+        if (s?.role === 'joy') resetJoy();
+        roles.delete(t.identifier);
+      }
+    });
+  }
+
+  document.getElementById('kickBtn').addEventListener('touchstart', e => {
+    e.preventDefault();
+    tryKick();
+  }, { passive: false });
+
+  // Color palette + clear button
+  const bar = document.getElementById('colorBar');
+  for (const c of PALETTE) {
+    const b = document.createElement('button');
+    b.className = 'swatch';
+    b.style.background = c;
+    b.dataset.color = c;
+    b.addEventListener('touchstart', e => {
+      e.preventDefault();
+      brushColor = c;
+      updateSwatches();
+    }, { passive: false });
+    bar.appendChild(b);
+  }
+  const clearBtn = document.createElement('button');
+  clearBtn.id = 'clearBtn';
+  clearBtn.textContent = 'CLEAR';
+  clearBtn.addEventListener('touchstart', e => {
+    e.preventDefault();
+    resetBoard(); boardTex.needsUpdate = true;
+    wsSend({ t: 'clearBoard' });
+    toast('Board cleared');
+  }, { passive: false });
+  bar.appendChild(clearBtn);
+}
+
+function updateSwatches() {
+  for (const b of document.querySelectorAll('.swatch')) {
+    b.classList.toggle('sel', b.dataset.color === brushColor);
+  }
 }
 
 // ---------- Networking ----------
@@ -337,10 +499,11 @@ function connect(name) {
         ballTarget.pos.set(msg.ball.pos.x, msg.ball.pos.y, msg.ball.pos.z);
         ballMesh.position.copy(ballTarget.pos);
         joined = true;
+        document.body.classList.add('joined');
         document.getElementById('overlay').style.display = 'none';
         for (const id of ['hud', 'status', 'crosshair']) document.getElementById(id).style.display = 'block';
-        updateBrushHud(); updateStatus();
-        renderer.domElement.requestPointerLock();
+        updateBrushHud(); updateStatus(); updateSwatches();
+        if (!IS_TOUCH) renderer.domElement.requestPointerLock();
         break;
       case 'playerJoined': addRemote(msg); toast(`${msg.name} joined`); break;
       case 'playerLeft': {
@@ -393,8 +556,13 @@ function animate() {
     if (keys.KeyS) move.sub(fwd);
     if (keys.KeyD) move.add(right);
     if (keys.KeyA) move.sub(right);
+    if (IS_TOUCH && (joyVec.x || joyVec.y)) {
+      move.addScaledVector(fwd, -joyVec.y);
+      move.addScaledVector(right, joyVec.x);
+    }
     if (move.lengthSq() > 0) {
-      move.normalize().multiplyScalar(SPEED * dt);
+      const mag = Math.min(1, move.length());
+      move.normalize().multiplyScalar(SPEED * dt * mag);
       pos.add(move);
       pos.x = Math.max(-ROOM.halfW + 0.4, Math.min(ROOM.halfW - 0.4, pos.x));
       pos.z = Math.max(-ROOM.halfD + 0.4, Math.min(ROOM.halfD - 0.4, pos.z));

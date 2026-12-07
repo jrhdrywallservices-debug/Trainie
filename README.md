@@ -22,3 +22,7 @@ Open http://localhost:3000, enter a name, and share the URL with friends (in a C
 | X | Clear whiteboard |
 | E / click near ball | Kick the ball |
 | Esc | Release mouse |
+
+### On phones / tablets
+
+Touch controls appear automatically: virtual joystick (bottom-left) to move, drag anywhere to look, draw on the whiteboard directly with your finger, tap **KICK** near the ball, and pick brush colors from the palette at the top.
