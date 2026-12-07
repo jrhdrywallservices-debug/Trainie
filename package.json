@@ -1,0 +1,26 @@
+{
+  "name": "trainie",
+  "version": "1.0.0",
+  "description": "Shared multiplayer neon 3D room with whiteboard and kickable ball",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jrhdrywallservices-debug/Trainie.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/jrhdrywallservices-debug/Trainie/issues"
+  },
+  "homepage": "https://github.com/jrhdrywallservices-debug/Trainie#readme",
+  "dependencies": {
+    "express": "^5.3.0",
+    "three": "^0.187.0",
+    "ws": "^8.23.1"
+  }
+}

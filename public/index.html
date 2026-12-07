@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Neon Room</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { overflow: hidden; background: #050208; font-family: 'Segoe UI', system-ui, sans-serif; color: #e8e8ff; }
+  #overlay {
+    position: fixed; inset: 0; display: flex; flex-direction: column; gap: 18px;
+    align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, #16082b, #050208 70%);
+    z-index: 10;
+  }
+  #overlay h1 {
+    font-size: 42px; letter-spacing: 6px; text-transform: uppercase;
+    color: #00f0ff; text-shadow: 0 0 12px #00f0ff, 0 0 40px #0ff;
+  }
+  #overlay input {
+    padding: 12px 18px; font-size: 18px; border-radius: 8px; border: 1px solid #ff2d95;
+    background: #10041c; color: #fff; outline: none; width: 260px; text-align: center;
+    box-shadow: 0 0 14px #ff2d9555;
+  }
+  #overlay button {
+    padding: 12px 34px; font-size: 18px; border-radius: 8px; border: none; cursor: pointer;
+    background: #ff2d95; color: #fff; text-transform: uppercase; letter-spacing: 2px;
+    box-shadow: 0 0 18px #ff2d95aa;
+  }
+  #overlay button:hover { background: #ff5db1; }
+  #overlay .hint { color: #8d86b8; font-size: 14px; max-width: 420px; text-align: center; line-height: 1.6; }
+  #hud {
+    position: fixed; left: 12px; bottom: 12px; z-index: 5; font-size: 13px; line-height: 1.7;
+    color: #b9b3e0; background: #0a0514cc; padding: 10px 14px; border-radius: 8px;
+    border: 1px solid #2c1850; display: none;
+  }
+  #hud b { color: #00f0ff; }
+  #brush { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; }
+  #status { position: fixed; top: 12px; right: 14px; z-index: 5; font-size: 13px; color: #8d86b8; display: none; }
+  #crosshair {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 5;
+    width: 6px; height: 6px; border-radius: 50%; background: #ffffffbb;
+    box-shadow: 0 0 6px #fff; display: none; pointer-events: none;
+  }
+  #toast {
+    position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 6;
+    background: #0a0514dd; border: 1px solid #2c1850; border-radius: 8px;
+    padding: 8px 16px; font-size: 14px; color: #e8e8ff; display: none;
+  }
+</style>
+</head>
+<body>
+<div id="overlay">
+  <h1>Neon Room</h1>
+  <input id="nameInput" maxlength="20" placeholder="Your name" autocomplete="off" />
+  <button id="joinBtn">Enter Room</button>
+  <div class="hint">
+    WASD move &middot; mouse look &middot; hold <b>left-click</b> on the whiteboard to draw &middot;
+    <b>E</b> or click to kick the ball &middot; <b>1&ndash;8</b> brush colors &middot; <b>X</b> clear board
+  </div>
+</div>
+<div id="hud">
+  <b>WASD</b> move &nbsp;|&nbsp; <b>E</b>/click kick ball &nbsp;|&nbsp; hold click on board to draw<br/>
+  <b>1&ndash;8</b> color <span id="brush"></span> &nbsp;|&nbsp; <b>X</b> clear board &nbsp;|&nbsp; <b>Esc</b> release mouse
+</div>
+<div id="status"></div>
+<div id="crosshair"></div>
+<div id="toast"></div>
+
+<script type="importmap">
+{ "imports": { "three": "/vendor/three/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+// ---------- Constants ----------
+const ROOM = { halfW: 10, halfD: 10, height: 6 };
+const EYE = 1.6;
+const SPEED = 5.2;
+const BALL_RADIUS = 0.45;
+const BOARD = { w: 8, h: 4, y: 2.6, z: -ROOM.halfD + 0.06 };
+const PALETTE = ['#ff2d95', '#00f0ff', '#39ff14', '#ffe900', '#ff6a00', '#b026ff', '#ffffff', '#ff3131'];
+
+// ---------- Scene ----------
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x050208, 0.028);
+const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 100);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0x221133, 1.4));
+const pink = new THREE.PointLight(0xff2d95, 40, 24); pink.position.set(-6, 4.4, -6); scene.add(pink);
+const cyan = new THREE.PointLight(0x00f0ff, 40, 24); cyan.position.set(6, 4.4, 6); scene.add(cyan);
+const purple = new THREE.PointLight(0xb026ff, 26, 22); purple.position.set(0, 5, 0); scene.add(purple);
+
+// Floor
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(ROOM.halfW * 2, ROOM.halfD * 2),
+  new THREE.MeshStandardMaterial({ color: 0x0a0616, roughness: 0.35, metalness: 0.6 })
+);
+floor.rotation.x = -Math.PI / 2;
+scene.add(floor);
+const grid = new THREE.GridHelper(ROOM.halfW * 2, 20, 0xff2d95, 0x1c0f38);
+grid.position.y = 0.01;
+scene.add(grid);
+
+// Walls + ceiling
+const wallMat = new THREE.MeshStandardMaterial({ color: 0x0c0820, roughness: 0.8, metalness: 0.2, side: THREE.DoubleSide });
+function wall(w, h, px, py, pz, ry) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), wallMat);
+  m.position.set(px, py, pz); m.rotation.y = ry;
+  scene.add(m);
+}
+wall(ROOM.halfW * 2, ROOM.height, 0, ROOM.height / 2, -ROOM.halfD, 0);
+wall(ROOM.halfW * 2, ROOM.height, 0, ROOM.height / 2, ROOM.halfD, Math.PI);
+wall(ROOM.halfD * 2, ROOM.height, -ROOM.halfW, ROOM.height / 2, 0, Math.PI / 2);
+wall(ROOM.halfD * 2, ROOM.height, ROOM.halfW, ROOM.height / 2, 0, -Math.PI / 2);
+const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.halfW * 2, ROOM.halfD * 2), wallMat);
+ceil.rotation.x = Math.PI / 2; ceil.position.y = ROOM.height;
+scene.add(ceil);
+
+// Neon trim strips along floor and ceiling edges
+function strip(len, color, px, py, pz, rotY) {
+  const g = new THREE.BoxGeometry(len, 0.06, 0.06);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color }));
+  m.position.set(px, py, pz); m.rotation.y = rotY;
+  scene.add(m);
+}
+for (const y of [0.04, ROOM.height - 0.04]) {
+  strip(ROOM.halfW * 2, 0xff2d95, 0, y, -ROOM.halfD + 0.04, 0);
+  strip(ROOM.halfW * 2, 0x00f0ff, 0, y, ROOM.halfD - 0.04, 0);
+  strip(ROOM.halfD * 2, 0xb026ff, -ROOM.halfW + 0.04, y, 0, Math.PI / 2);
+  strip(ROOM.halfD * 2, 0x39ff14, ROOM.halfW - 0.04, y, 0, Math.PI / 2);
+}
+
+// ---------- Whiteboard ----------
+const boardCanvas = document.createElement('canvas');
+boardCanvas.width = 1024; boardCanvas.height = 512;
+const bctx = boardCanvas.getContext('2d');
+function resetBoard() {
+  bctx.fillStyle = '#0d0d1a';
+  bctx.fillRect(0, 0, boardCanvas.width, boardCanvas.height);
+}
+resetBoard();
+const boardTex = new THREE.CanvasTexture(boardCanvas);
+const boardMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(BOARD.w, BOARD.h),
+  new THREE.MeshBasicMaterial({ map: boardTex })
+);
+boardMesh.position.set(0, BOARD.y, BOARD.z);
+scene.add(boardMesh);
+const boardFrame = new THREE.Mesh(
+  new THREE.PlaneGeometry(BOARD.w + 0.25, BOARD.h + 0.25),
+  new THREE.MeshBasicMaterial({ color: 0x00f0ff })
+);
+boardFrame.position.set(0, BOARD.y, BOARD.z - 0.02);
+scene.add(boardFrame);
+
+function drawSeg(s) {
+  bctx.strokeStyle = s.color;
+  bctx.lineWidth = s.size;
+  bctx.lineCap = 'round';
+  bctx.beginPath();
+  bctx.moveTo(s.x0 * boardCanvas.width, s.y0 * boardCanvas.height);
+  bctx.lineTo(s.x1 * boardCanvas.width, s.y1 * boardCanvas.height);
+  bctx.stroke();
+  boardTex.needsUpdate = true;
+}
+
+// ---------- Ball ----------
+const ballMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(BALL_RADIUS, 32, 24),
+  new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffe900, emissiveIntensity: 1.6, roughness: 0.3 })
+);
+const ballLight = new THREE.PointLight(0xffe900, 10, 8);
+ballMesh.add(ballLight);
+ballMesh.position.set(0, BALL_RADIUS, 0);
+scene.add(ballMesh);
+const ballTarget = { pos: new THREE.Vector3(0, BALL_RADIUS, 0), vel: new THREE.Vector3() };
+
+// ---------- Remote players ----------
+const remotes = new Map(); // id -> { group, target: {pos, ry}, name }
+
+function makeNameSprite(text, color) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.font = 'bold 32px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.shadowColor = color; ctx.shadowBlur = 12;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(text, 128, 32);
+  const tex = new THREE.CanvasTexture(c);
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  spr.scale.set(2, 0.5, 1);
+  return spr;
+}
+
+function addRemote(p) {
+  const color = new THREE.Color(p.color);
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.32, 0.85, 6, 14),
+    new THREE.MeshStandardMaterial({ color: 0x0a0a14, emissive: color, emissiveIntensity: 0.9, roughness: 0.4 })
+  );
+  body.position.y = 0.95;
+  const visor = new THREE.Mesh(
+    new THREE.BoxGeometry(0.34, 0.1, 0.1),
+    new THREE.MeshBasicMaterial({ color: 0xffffff })
+  );
+  visor.position.set(0, 1.5, -0.28);
+  const tag = makeNameSprite(p.name, p.color);
+  tag.position.y = 2.15;
+  group.add(body, visor, tag);
+  group.position.set(p.pos.x, 0, p.pos.z);
+  group.rotation.y = p.ry || 0;
+  scene.add(group);
+  remotes.set(p.id, { group, target: { pos: new THREE.Vector3(p.pos.x, 0, p.pos.z), ry: p.ry || 0 }, name: p.name });
+  updateStatus();
+}
+
+function removeRemote(id) {
+  const r = remotes.get(id);
+  if (r) { scene.remove(r.group); remotes.delete(id); }
+  updateStatus();
+}
+
+// ---------- Input / movement ----------
+const keys = {};
+let yaw = 0, pitch = 0;
+let locked = false;
+const pos = new THREE.Vector3(0, EYE, 6);
+let myColor = '#ff2d95';
+let brushColor = PALETTE[0];
+let drawing = false;
+let lastUV = null;
+
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (!joined) return;
+  if (e.code === 'KeyE') tryKick();
+  if (e.code === 'KeyX') { resetBoard(); boardTex.needsUpdate = true; wsSend({ t: 'clearBoard' }); toast('Board cleared'); }
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && n <= 8) { brushColor = PALETTE[n - 1]; updateBrushHud(); }
+});
+addEventListener('keyup', e => keys[e.code] = false);
+
+renderer.domElement.addEventListener('click', () => {
+  if (joined && !locked) renderer.domElement.requestPointerLock();
+});
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === renderer.domElement;
+});
+addEventListener('mousemove', e => {
+  if (!locked) return;
+  yaw -= e.movementX * 0.0024;
+  pitch -= e.movementY * 0.0024;
+  pitch = Math.max(-1.45, Math.min(1.45, pitch));
+});
+addEventListener('mousedown', e => {
+  if (!locked || e.button !== 0) return;
+  const uv = boardHit();
+  if (uv) { drawing = true; lastUV = uv; }
+  else tryKick();
+});
+addEventListener('mouseup', () => { drawing = false; lastUV = null; });
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+const raycaster = new THREE.Raycaster();
+function boardHit() {
+  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+  const hits = raycaster.intersectObject(boardMesh);
+  if (hits.length && hits[0].distance < 6.5) {
+    return { x: hits[0].uv.x, y: 1 - hits[0].uv.y };
+  }
+  return null;
+}
+
+function tryKick() {
+  const dx = ballTarget.pos.x - pos.x;
+  const dz = ballTarget.pos.z - pos.z;
+  if (dx * dx + dz * dz > 3 * 3) return;
+  const dir = new THREE.Vector3();
+  camera.getWorldDirection(dir);
+  dir.y = Math.max(dir.y, 0.1) + 0.25;
+  wsSend({ t: 'kick', dir: { x: dir.x, y: dir.y, z: dir.z }, power: 9 });
+}
+
+// ---------- Networking ----------
+let ws = null;
+let joined = false;
+let myId = null;
+const pendingSegs = [];
+
+function wsSend(msg) {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
+}
+
+function toast(text) {
+  const el = document.getElementById('toast');
+  el.textContent = text;
+  el.style.display = 'block';
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.style.display = 'none', 2500);
+}
+
+function updateStatus() {
+  document.getElementById('status').textContent = `${remotes.size + 1} player${remotes.size ? 's' : ''} in room`;
+}
+function updateBrushHud() {
+  document.getElementById('brush').style.background = brushColor;
+  document.getElementById('brush').style.boxShadow = `0 0 8px ${brushColor}`;
+}
+
+function connect(name) {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}`);
+  ws.onopen = () => wsSend({ t: 'join', name });
+  ws.onclose = () => { if (joined) toast('Disconnected from server'); };
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    switch (msg.t) {
+      case 'init':
+        myId = msg.id;
+        myColor = msg.color;
+        brushColor = myColor;
+        pos.set(msg.pos.x, EYE, msg.pos.z);
+        yaw = Math.atan2(-msg.pos.x, -msg.pos.z); // face room center
+        msg.players.forEach(addRemote);
+        resetBoard();
+        msg.strokes.forEach(drawSeg);
+        ballTarget.pos.set(msg.ball.pos.x, msg.ball.pos.y, msg.ball.pos.z);
+        ballMesh.position.copy(ballTarget.pos);
+        joined = true;
+        document.getElementById('overlay').style.display = 'none';
+        for (const id of ['hud', 'status', 'crosshair']) document.getElementById(id).style.display = 'block';
+        updateBrushHud(); updateStatus();
+        renderer.domElement.requestPointerLock();
+        break;
+      case 'playerJoined': addRemote(msg); toast(`${msg.name} joined`); break;
+      case 'playerLeft': {
+        const r = remotes.get(msg.id);
+        if (r) toast(`${r.name} left`);
+        removeRemote(msg.id);
+        break;
+      }
+      case 'playerMoved': {
+        const r = remotes.get(msg.id);
+        if (r) { r.target.pos.set(msg.pos.x, 0, msg.pos.z); r.target.ry = msg.ry; }
+        break;
+      }
+      case 'draw': msg.segs.forEach(drawSeg); break;
+      case 'clearBoard': resetBoard(); boardTex.needsUpdate = true; break;
+      case 'ball':
+        ballTarget.pos.set(msg.pos.x, msg.pos.y, msg.pos.z);
+        ballTarget.vel.set(msg.vel.x, msg.vel.y, msg.vel.z);
+        break;
+    }
+  };
+}
+
+document.getElementById('joinBtn').onclick = join;
+document.getElementById('nameInput').onkeydown = e => { if (e.key === 'Enter') join(); };
+function join() {
+  const name = document.getElementById('nameInput').value.trim() || 'Guest';
+  document.getElementById('joinBtn').disabled = true;
+  connect(name);
+}
+
+// ---------- Main loop ----------
+const clock = new THREE.Clock();
+let lastMoveSent = 0;
+let lastDrawSent = 0;
+let lastSentPos = new THREE.Vector3();
+let lastSentYaw = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const now = performance.now();
+
+  if (joined) {
+    // Movement
+    const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+    const move = new THREE.Vector3();
+    if (keys.KeyW) move.add(fwd);
+    if (keys.KeyS) move.sub(fwd);
+    if (keys.KeyD) move.add(right);
+    if (keys.KeyA) move.sub(right);
+    if (move.lengthSq() > 0) {
+      move.normalize().multiplyScalar(SPEED * dt);
+      pos.add(move);
+      pos.x = Math.max(-ROOM.halfW + 0.4, Math.min(ROOM.halfW - 0.4, pos.x));
+      pos.z = Math.max(-ROOM.halfD + 0.4, Math.min(ROOM.halfD - 0.4, pos.z));
+    }
+    camera.position.copy(pos);
+    camera.rotation.set(0, 0, 0);
+    camera.rotateY(yaw);
+    camera.rotateX(pitch);
+
+    // Send movement at ~15 Hz when changed
+    if (now - lastMoveSent > 66) {
+      if (pos.distanceToSquared(lastSentPos) > 1e-6 || Math.abs(yaw - lastSentYaw) > 1e-4) {
+        wsSend({ t: 'move', pos: { x: pos.x, y: 0, z: pos.z }, ry: yaw });
+        lastSentPos.copy(pos);
+        lastSentYaw = yaw;
+      }
+      lastMoveSent = now;
+    }
+
+    // Drawing
+    if (drawing) {
+      const uv = boardHit();
+      if (uv && lastUV) {
+        const seg = { x0: lastUV.x, y0: lastUV.y, x1: uv.x, y1: uv.y, color: brushColor, size: 5 };
+        drawSeg(seg);
+        pendingSegs.push(seg);
+        lastUV = uv;
+      } else if (uv) {
+        lastUV = uv;
+      } else {
+        lastUV = null;
+      }
+    }
+    if (pendingSegs.length && now - lastDrawSent > 80) {
+      wsSend({ t: 'draw', segs: pendingSegs.splice(0, 50) });
+      lastDrawSent = now;
+    }
+
+    // Ball interpolation + local extrapolation
+    ballMesh.position.lerp(ballTarget.pos, Math.min(1, dt * 12));
+    ballMesh.rotation.x += ballTarget.vel.z * dt * 2;
+    ballMesh.rotation.z -= ballTarget.vel.x * dt * 2;
+
+    // Remote player interpolation
+    for (const r of remotes.values()) {
+      r.group.position.lerp(r.target.pos, Math.min(1, dt * 10));
+      let d = r.target.ry - r.group.rotation.y;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      r.group.rotation.y += d * Math.min(1, dt * 10);
+    }
+  } else {
+    // Idle orbit while on the join screen
+    const t = now * 0.00012;
+    camera.position.set(Math.sin(t) * 7, 3.2, Math.cos(t) * 7);
+    camera.lookAt(0, 1.4, 0);
+  }
+
+  // Pulse the neon lights slightly
+  const pulse = 1 + Math.sin(now * 0.002) * 0.12;
+  pink.intensity = 40 * pulse;
+  cyan.intensity = 40 * (2 - pulse) * 0.5 + 20;
+
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
