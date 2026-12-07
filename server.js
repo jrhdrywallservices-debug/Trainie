@@ -249,6 +249,11 @@ setInterval(() => {
   }
 }, DT * 1000);
 
+function sanitizeAvatarImg(img) {
+  return typeof img === 'string' && img.length <= 50000 &&
+    /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(img) ? img : null;
+}
+
 wss.on('connection', (ws) => {
   const id = nextId++;
   let joined = false;
@@ -267,6 +272,7 @@ wss.on('connection', (ws) => {
         id, name, color, ws,
         pos: { x: Math.cos(angle) * 4, y: 0, z: Math.sin(angle) * 4 },
         ry: 0,
+        avatar: sanitizeAvatarImg(msg.avatar),
       };
       players.set(id, player);
       send(ws, {
@@ -275,14 +281,14 @@ wss.on('connection', (ws) => {
         pos: player.pos,
         players: [...players.values()]
           .filter(p => p.id !== id)
-          .map(p => ({ id: p.id, name: p.name, color: p.color, pos: p.pos, ry: p.ry })),
+          .map(p => ({ id: p.id, name: p.name, color: p.color, pos: p.pos, ry: p.ry, avatar: p.avatar })),
         strokes,
         ball: { pos: balls[0].pos, vel: balls[0].vel }, // legacy field for older clients
         balls: balls.map(b => ({ i: b.i, color: b.color, pos: b.pos, vel: b.vel })),
         music: musicUrl ? { url: musicUrl, elapsed: (Date.now() - musicStart) / 1000 } : null,
         room: ROOM,
       });
-      broadcast({ t: 'playerJoined', id, name, color, pos: player.pos, ry: player.ry }, id);
+      broadcast({ t: 'playerJoined', id, name, color, pos: player.pos, ry: player.ry, avatar: player.avatar }, id);
       return;
     }
 
@@ -327,6 +333,11 @@ wss.on('connection', (ws) => {
             broadcast({ t: 'draw', segs });
           }
         }
+        break;
+      }
+      case 'avatar': {
+        p.avatar = sanitizeAvatarImg(msg.img);
+        broadcast({ t: 'avatarUpdated', id, img: p.avatar }, id);
         break;
       }
       case 'kick': {

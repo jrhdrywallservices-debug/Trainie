@@ -93,3 +93,40 @@ test('paint is shared, validated, durable, never globally cleared or truncated',
   const journal = fs.readFileSync(path.join(dataDir, 'paint.jsonl'), 'utf8').trim().split('\n').flatMap(line => JSON.parse(line));
   assert.deepEqual(journal, expected);
 });
+test('avatar body paint is validated, shared on join, and relayed on update', { timeout: 30000 }, async context => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'trainie-avatar-'));
+  const server = await start(dataDir);
+  const sockets = [];
+  context.after(async () => {
+    sockets.forEach(socket => socket.terminate());
+    if (server.child.exitCode === null && server.child.signalCode === null) await stop(server.child);
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  });
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==';
+
+  const first = new WebSocket(server.url);
+  await once(first, 'open');
+  sockets.push(first);
+  const firstInit = message(first, 'init');
+  first.send(JSON.stringify({ t: 'join', name: 'Painter', avatar: png }));
+  await firstInit;
+
+  // join avatar is visible to later joiners; invalid join avatars are nulled
+  const second = new WebSocket(server.url);
+  await once(second, 'open');
+  sockets.push(second);
+  const secondInit = message(second, 'init');
+  const joinedBroadcast = message(first, 'playerJoined');
+  second.send(JSON.stringify({ t: 'join', name: 'Blank', avatar: 'javascript:alert(1)' }));
+  assert.equal((await secondInit).players.find(p => p.name === 'Painter').avatar, png);
+  assert.equal((await joinedBroadcast).avatar, null);
+
+  // live updates are broadcast to other players, oversized ones are nulled
+  const png2 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAA==';
+  const updated = message(second, 'avatarUpdated');
+  first.send(JSON.stringify({ t: 'avatar', img: png2 }));
+  assert.equal((await updated).img, png2);
+  const cleared = message(second, 'avatarUpdated');
+  first.send(JSON.stringify({ t: 'avatar', img: 'data:image/png;base64,' + 'A'.repeat(60000) }));
+  assert.equal((await cleared).img, null);
+});

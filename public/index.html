@@ -41,6 +41,11 @@
     width: 40px; height: 40px; border-radius: 50%; border: 1px solid #b026ff;
     background: #b026ff22; font-size: 18px; cursor: pointer; touch-action: none;
   }
+  #exitBtn {
+    position: fixed; top: 84px; right: 14px; z-index: 5; display: none;
+    width: 40px; height: 40px; border-radius: 50%; border: 1px solid #ff3131;
+    background: #ff313122; font-size: 18px; cursor: pointer; touch-action: none;
+  }
   #crosshair {
     position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 5;
     width: 6px; height: 6px; border-radius: 50%; background: #ffffffbb;
@@ -73,6 +78,38 @@
     z-index: 5; text-shadow: 0 0 8px #ffe900; touch-action: none;
   }
   [hidden] { display: none !important; }
+  #mirrorHint {
+    position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 6;
+    background: #0a0514dd; border: 1px solid #ff2d95; border-radius: 8px;
+    padding: 8px 16px; font-size: 14px; display: none;
+  }
+  #mirrorBtn {
+    position: fixed; right: 24px; bottom: 150px; width: 64px; height: 64px;
+    border-radius: 50%; border: 2px solid #ff2d95; background: #ff2d951e;
+    font-size: 26px; z-index: 5; touch-action: none;
+  }
+  #overlay #avatarBtn {
+    background: transparent; border: 1px solid #00f0ff; color: #00f0ff;
+    box-shadow: 0 0 14px #00f0ff44;
+  }
+  #overlay #avatarBtn:hover { background: #00f0ff22; }
+  #avatarPanel {
+    position: fixed; top: 14px; left: 14px; z-index: 9; width: min(300px, calc(100vw - 28px));
+    max-height: calc(100dvh - 28px); overflow-y: auto; padding: 16px; border-radius: 8px;
+    border: 1px solid #ff2d9566; background: #0a0514f5; box-shadow: 0 12px 32px #0008;
+    display: grid; gap: 14px; font-size: 13px;
+  }
+  #avatarColors { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+  #avatarPanel .hint { color: #8d86b8; font-size: 12px; line-height: 1.5; }
+  .ed-btn {
+    padding: 8px 12px; border-radius: 6px; border: 1px solid #61577b; cursor: pointer;
+    background: #191226; color: #e8e8ff; font-size: 13px;
+  }
+  .ed-btn[aria-pressed="true"] { border-color: #00f0ff; background: #164046; color: #00f0ff; }
+  #avatarDone { background: #ff2d95; border: none; color: #fff; }
+  body.editor .touch-ui, body.editor #paintTray, body.editor #paintPanel, body.editor #hud,
+  body.editor #crosshair, body.editor #status, body.editor #musicBtn, body.editor #exitBtn,
+  body.editor #mirrorBtn, body.editor #mirrorHint { display: none !important; }
   #paintTray {
     position: fixed; top: 14px; left: 14px; z-index: 8; display: none;
     width: 42px; height: 42px; border: 1px solid #00f0ff88; border-radius: 8px;
@@ -113,12 +150,16 @@
   <h1>Neon Room</h1>
   <input id="nameInput" maxlength="20" placeholder="Your name" autocomplete="off" />
   <button id="joinBtn">Enter Room</button>
+  <button id="avatarBtn">🎨 Edit Avatar</button>
 </div>
 <div id="hud">
   <span id="brush"></span> <span id="paintState">Connected</span>
 </div>
 <div id="status"></div>
 <button id="musicBtn" title="Toggle music">🔊</button>
+<button id="exitBtn" title="Exit room">🚪</button>
+<div id="mirrorHint">Press <b>E</b> to use the mirror</div>
+<button id="mirrorBtn" class="touch-ui" title="Use mirror" hidden>🪞</button>
 <div id="crosshair"></div>
 <div id="toast"></div>
 <button id="paintTray" title="Paint tray (B)" aria-label="Paint tray" aria-expanded="false" aria-controls="paintPanel"><i data-lucide="paintbrush"></i></button>
@@ -141,6 +182,17 @@
 </section>
 <div id="joy" class="touch-ui"><div id="joyKnob"></div></div>
 <button id="kickBtn" class="touch-ui">KICK</button>
+<section id="avatarPanel" aria-label="Avatar body paint" hidden>
+  <div class="paint-heading"><h2>Body Paint</h2><button id="avatarDone" class="ed-btn">Done</button></div>
+  <div id="avatarColors" aria-label="Body paint colors"></div>
+  <label class="paint-setting" for="avatarCustom">Custom color<input id="avatarCustom" type="color" value="#00f0ff" /></label>
+  <label class="paint-setting" for="avatarSize"><span>Size <output id="avatarSizeValue">14</output></span><input id="avatarSize" type="range" min="4" max="48" value="14" /></label>
+  <div class="paint-tools">
+    <button id="avatarEraser" class="ed-btn" aria-pressed="false">Eraser</button>
+    <button id="avatarClear" class="ed-btn">Clear</button>
+  </div>
+  <div class="hint">Draw directly on your avatar. Drag the background to spin it around.</div>
+</section>
 
 <script src="/vendor/lucide/lucide.js"></script>
 <script type="importmap">
@@ -444,24 +496,37 @@ function drawSeg(segment) {
 let musicAudio = null;
 let musicAnalyser = null;
 let musicMuted = false;
+let musicListener = null;
 
 function startMusic(music) {
   if (!music || !music.url || musicAudio) return;
-  const listener = new THREE.AudioListener();
-  camera.add(listener);
-  musicAudio = new THREE.PositionalAudio(listener);
-  jukebox.add(musicAudio);
-  musicAudio.position.set(0, 0.85, 0.5);
+  if (!musicListener) {
+    musicListener = new THREE.AudioListener();
+    camera.add(musicListener);
+  }
+  const audio = new THREE.PositionalAudio(musicListener);
+  musicAudio = audio;
+  jukebox.add(audio);
+  audio.position.set(0, 0.85, 0.5);
   new THREE.AudioLoader().load(music.url, buffer => {
-    musicAudio.setBuffer(buffer);
-    musicAudio.setLoop(true);
-    musicAudio.setRefDistance(5);
-    musicAudio.setRolloffFactor(1.1);
-    musicAudio.setVolume(musicMuted ? 0 : 0.9);
-    musicAudio.offset = (music.elapsed || 0) % buffer.duration;
-    musicAudio.play();
-    musicAnalyser = new THREE.AudioAnalyser(musicAudio, 32);
+    if (musicAudio !== audio) return; // left the room while loading
+    audio.setBuffer(buffer);
+    audio.setLoop(true);
+    audio.setRefDistance(5);
+    audio.setRolloffFactor(1.1);
+    audio.setVolume(musicMuted ? 0 : 0.9);
+    audio.offset = (music.elapsed || 0) % buffer.duration;
+    audio.play();
+    musicAnalyser = new THREE.AudioAnalyser(audio, 32);
   });
+}
+
+function stopMusic() {
+  if (!musicAudio) return;
+  try { if (musicAudio.isPlaying) musicAudio.stop(); } catch {}
+  jukebox.remove(musicAudio);
+  musicAudio = null;
+  musicAnalyser = null;
 }
 
 function toggleMusic() {
@@ -637,7 +702,33 @@ function buildAvatarParts(colorHex) {
     eyes.push(pupil);
   }
   group.add(body, visor);
-  return { group, eyes };
+  // transparent paint shell over the body for player-drawn body paint
+  const paintCanvas = document.createElement('canvas');
+  paintCanvas.width = paintCanvas.height = 256;
+  const paintTex = new THREE.CanvasTexture(paintCanvas);
+  paintTex.colorSpace = THREE.SRGBColorSpace;
+  const paintShell = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.34, 0.85, 6, 14),
+    new THREE.MeshBasicMaterial({ map: paintTex, transparent: true, depthWrite: false })
+  );
+  paintShell.position.y = 0.95;
+  group.add(paintShell);
+  const paint = { canvas: paintCanvas, ctx: paintCanvas.getContext('2d'), texture: paintTex, mesh: paintShell };
+  return { group, eyes, paint };
+}
+
+function applyBodyPaintImage(parts, dataUrl) {
+  const { canvas, ctx, texture } = parts.paint;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  texture.needsUpdate = true;
+  if (!dataUrl) return;
+  const img = new Image();
+  img.onload = () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    texture.needsUpdate = true;
+  };
+  img.src = dataUrl;
 }
 
 // Local player's avatar: hidden from the first-person view, shown only
@@ -648,10 +739,11 @@ function refreshSelfAvatar() {
   selfAvatar = buildAvatarParts(myColor);
   selfAvatar.group.visible = false;
   scene.add(selfAvatar.group);
+  if (myBodyPaint) applyBodyPaintImage(selfAvatar, myBodyPaint);
 }
 
 function addRemote(p) {
-  const { group, eyes } = buildAvatarParts(p.color);
+  const { group, eyes, paint } = buildAvatarParts(p.color);
   const tag = makeNameSprite(p.name, p.color);
   tag.position.y = 2.15;
   group.add(tag);
@@ -659,10 +751,11 @@ function addRemote(p) {
   group.rotation.y = p.ry || 0;
   scene.add(group);
   remotes.set(p.id, {
-    group, eyes, eyePhase: Math.random() * 10,
+    group, eyes, paint, eyePhase: Math.random() * 10,
     target: { pos: new THREE.Vector3(p.pos.x, 0, p.pos.z), ry: p.ry || 0 },
     name: p.name,
   });
+  if (p.avatar) applyBodyPaintImage({ paint }, p.avatar);
   updateStatus();
 }
 
@@ -678,6 +771,12 @@ let yaw = 0, pitch = 0;
 let locked = false;
 const pos = new THREE.Vector3(0, EYE, 6);
 let myColor = '#ff2d95';
+let myBodyPaint = null;
+try {
+  myColor = localStorage.getItem('myColor') || myColor;
+  const saved = localStorage.getItem('bodyPaint');
+  if (saved && saved.startsWith('data:image/png;base64,')) myBodyPaint = saved;
+} catch {}
 let brushColor = PALETTE[0];
 let brushSize = 5;
 let brushOpacity = 1;
@@ -690,12 +789,13 @@ let lastUV = null;
 const bumpVel = new THREE.Vector3(); // knockback from player collisions
 
 addEventListener('keydown', e => {
+  if (editorOpen) { if (e.code === 'Escape') closeAvatarEditor(); return; }
   if (!joined) return;
   if (e.code === 'Escape' && !paintPanel.hidden) { setPaintPanel(false); return; }
   if (e.target.closest('input, button') || !paintPanel.hidden) return;
   keys[e.code] = true;
   if (e.code === 'KeyB') { setPaintPanel(true); return; }
-  if (e.code === 'KeyE') tryKick();
+  if (e.code === 'KeyE') { if (nearMirror()) openAvatarEditor(); else tryKick(); }
   if (e.code === 'KeyM') toggleMusic();
   const n = parseInt(e.key, 10);
   if (n >= 1 && n <= 8) { brushColor = PALETTE[n - 1]; updateBrushHud(); updateSwatches(); }
@@ -703,6 +803,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys[e.code] = false);
 
 renderer.domElement.addEventListener('click', () => {
+  if (editorOpen) return;
   if (joined && !paintPanel.hidden) { setPaintPanel(false); return; }
   renderer.domElement.focus();
   if (joined && !locked && !IS_TOUCH) renderer.domElement.requestPointerLock()?.catch(() => {});
@@ -722,12 +823,15 @@ addEventListener('mousedown', e => {
   if (!locked || e.button !== 0 || !paintPanel.hidden) return;
   const uv = paintEnabled ? surfaceHit() : null;
   if (uv) { drawing = true; lastUV = uv; queuePaint(uv, uv); }
+  else if (mirrorLookHit()) { document.exitPointerLock(); openAvatarEditor(); }
   else tryKick();
 });
 addEventListener('mouseup', () => { drawing = false; lastUV = null; });
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  editorCam.aspect = innerWidth / innerHeight;
+  editorCam.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
 
@@ -803,6 +907,17 @@ lucide.createIcons();
 function setPaintState(text) {
   document.getElementById('paintState').textContent = text;
   paintTray.title = `Paint tray (B) - ${text}`;
+}
+
+function nearMirror() {
+  const dx = pos.x - mirrorGroup.position.x, dz = pos.z - mirrorGroup.position.z;
+  return dx * dx + dz * dz < 2.4 * 2.4;
+}
+
+function mirrorLookHit() {
+  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+  const hits = raycaster.intersectObject(mirror, false);
+  return hits.length > 0 && hits[0].distance < 3.2;
 }
 
 function tryKick() {
@@ -904,12 +1019,165 @@ function setupTouch() {
 }
 
 function updateSwatches() {
-  for (const b of document.querySelectorAll('.swatch')) {
+  for (const b of document.querySelectorAll('#colorBar .swatch')) {
     b.classList.toggle('sel', b.dataset.color === brushColor);
     b.setAttribute('aria-pressed', String(b.dataset.color === brushColor));
   }
   document.getElementById('customColor').value = brushColor;
 }
+
+// ---------- Avatar editor (body paint, via overlay button or the dressing-room mirror) ----------
+const editorScene = new THREE.Scene();
+editorScene.background = new THREE.Color(0x0a0416);
+editorScene.add(new THREE.AmbientLight(0x554466, 2.2));
+const edKey = new THREE.PointLight(0xffffff, 30, 20); edKey.position.set(2, 3, 3); editorScene.add(edKey);
+const edFill = new THREE.PointLight(0x00f0ff, 14, 20); edFill.position.set(-2.5, 1.5, -1); editorScene.add(edFill);
+const edFloor = new THREE.Mesh(
+  new THREE.CircleGeometry(1.4, 48),
+  new THREE.MeshStandardMaterial({ color: 0x140a28, roughness: 0.8 })
+);
+edFloor.rotation.x = -Math.PI / 2;
+editorScene.add(edFloor);
+const edRing = new THREE.Mesh(
+  new THREE.TorusGeometry(1.4, 0.03, 8, 64),
+  new THREE.MeshBasicMaterial({ color: 0xff2d95 })
+);
+edRing.rotation.x = Math.PI / 2; edRing.position.y = 0.02;
+editorScene.add(edRing);
+const editorCam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 50);
+editorCam.position.set(0, 1.35, 2.6);
+editorCam.lookAt(0, 1.05, 0);
+
+let editorOpen = false;
+let editorAvatar = null;
+let bodyColor = '#00f0ff';
+let bodySize = 14;
+let bodyEraser = false;
+let wasNearMirror = false;
+
+const avatarPanel = document.getElementById('avatarPanel');
+const avatarColors = document.getElementById('avatarColors');
+PALETTE.forEach(c => {
+  const b = document.createElement('button');
+  b.className = 'swatch bswatch';
+  b.style.background = c;
+  b.dataset.color = c;
+  b.title = c;
+  b.onclick = () => { bodyColor = c; bodyEraser = false; updateBodyUi(); };
+  avatarColors.appendChild(b);
+});
+document.getElementById('avatarCustom').oninput = e => { bodyColor = e.target.value; bodyEraser = false; updateBodyUi(); };
+document.getElementById('avatarSize').oninput = e => {
+  bodySize = +e.target.value;
+  document.getElementById('avatarSizeValue').textContent = bodySize;
+};
+document.getElementById('avatarEraser').onclick = () => { bodyEraser = !bodyEraser; updateBodyUi(); };
+document.getElementById('avatarClear').onclick = () => {
+  if (!editorAvatar) return;
+  const { canvas, ctx, texture } = editorAvatar.paint;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  texture.needsUpdate = true;
+};
+document.getElementById('avatarDone').onclick = closeAvatarEditor;
+document.getElementById('avatarBtn').onclick = openAvatarEditor;
+document.getElementById('mirrorBtn').addEventListener('click', e => { e.stopPropagation(); openAvatarEditor(); });
+
+function updateBodyUi() {
+  for (const b of document.querySelectorAll('.bswatch')) {
+    b.classList.toggle('sel', !bodyEraser && b.dataset.color === bodyColor);
+  }
+  document.getElementById('avatarCustom').value = bodyColor;
+  document.getElementById('avatarEraser').setAttribute('aria-pressed', String(bodyEraser));
+}
+
+function openAvatarEditor() {
+  if (editorOpen) return;
+  editorOpen = true;
+  document.body.classList.add('editor');
+  document.getElementById('overlay').style.display = 'none';
+  avatarPanel.hidden = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  for (const key of Object.keys(keys)) keys[key] = false;
+  drawing = false; lastUV = null;
+  if (editorAvatar) editorScene.remove(editorAvatar.group);
+  editorAvatar = buildAvatarParts(myColor);
+  editorAvatar.group.rotation.y = Math.PI; // face the camera, like a mirror
+  editorScene.add(editorAvatar.group);
+  if (myBodyPaint) applyBodyPaintImage(editorAvatar, myBodyPaint);
+  updateBodyUi();
+}
+
+function closeAvatarEditor() {
+  if (!editorOpen) return;
+  editorOpen = false;
+  document.body.classList.remove('editor');
+  avatarPanel.hidden = true;
+  edPainting = edDragging = false; edLastUV = null;
+  let url = editorAvatar.paint.canvas.toDataURL('image/png');
+  if (url.length > 47000) {
+    // too detailed for one websocket message: downscale until it fits
+    const small = document.createElement('canvas');
+    small.width = small.height = 128;
+    small.getContext('2d').drawImage(editorAvatar.paint.canvas, 0, 0, 128, 128);
+    url = small.toDataURL('image/png');
+  }
+  if (url.length <= 47000) {
+    myBodyPaint = url;
+    try { localStorage.setItem('bodyPaint', myBodyPaint); } catch {}
+    if (selfAvatar) applyBodyPaintImage(selfAvatar, myBodyPaint);
+    wsSend({ t: 'avatar', img: myBodyPaint });
+  } else {
+    toast('Body paint too detailed to share — try simplifying it.');
+  }
+  if (!joined) document.getElementById('overlay').style.display = 'flex';
+}
+
+function editorHit(cx, cy) {
+  if (!editorAvatar) return null;
+  raycaster.setFromCamera(new THREE.Vector2((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1), editorCam);
+  const hits = raycaster.intersectObject(editorAvatar.paint.mesh, false);
+  if (hits.length && hits[0].uv) return { x: hits[0].uv.x, y: 1 - hits[0].uv.y };
+  return null;
+}
+
+function bodyStroke(from, to) {
+  const { canvas, ctx, texture } = editorAvatar.paint;
+  if (Math.abs(from.x - to.x) > 0.5) from = to; // UV seam wrap
+  ctx.globalCompositeOperation = bodyEraser ? 'destination-out' : 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = ctx.fillStyle = bodyColor;
+  ctx.lineWidth = bodySize;
+  ctx.lineCap = 'round';
+  const x0 = from.x * canvas.width, y0 = from.y * canvas.height;
+  const x1 = to.x * canvas.width, y1 = to.y * canvas.height;
+  if (x0 === x1 && y0 === y1) {
+    ctx.beginPath(); ctx.arc(x0, y0, ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  }
+  texture.needsUpdate = true;
+}
+
+let edPainting = false, edDragging = false, edLastUV = null, edLastX = 0;
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (!editorOpen) return;
+  const uv = editorHit(e.clientX, e.clientY);
+  if (uv) { edPainting = true; edLastUV = uv; bodyStroke(uv, uv); }
+  else { edDragging = true; edLastX = e.clientX; }
+  try { renderer.domElement.setPointerCapture(e.pointerId); } catch {}
+});
+addEventListener('pointermove', e => {
+  if (!editorOpen) return;
+  if (edPainting) {
+    const uv = editorHit(e.clientX, e.clientY);
+    if (uv) { bodyStroke(edLastUV || uv, uv); edLastUV = uv; }
+    else edLastUV = null;
+  } else if (edDragging && editorAvatar) {
+    editorAvatar.group.rotation.y += (e.clientX - edLastX) * 0.012;
+    edLastX = e.clientX;
+  }
+});
+addEventListener('pointerup', () => { edPainting = false; edDragging = false; edLastUV = null; });
 
 // ---------- Networking ----------
 let ws = null;
@@ -940,12 +1208,13 @@ function updateBrushHud() {
 function connect(name) {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(`${proto}://${location.host}`);
-  ws.onopen = () => wsSend({ t: 'join', name });
+  ws.onopen = () => wsSend({ t: 'join', name, avatar: myBodyPaint });
   ws.onclose = () => {
+    if (leaving) { leaving = false; return; }
     drawing = false; lastUV = null;
     setPaintState('Reconnecting...');
     toast('Connection lost. Reconnecting...');
-    setTimeout(() => connect(name), 2000);
+    reconnectTimer = setTimeout(() => connect(name), 2000);
   };
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
@@ -954,6 +1223,7 @@ function connect(name) {
         const reconnecting = joined;
         myId = msg.id;
         myColor = msg.color;
+        try { localStorage.setItem('myColor', myColor); } catch {}
         refreshSelfAvatar();
         if (!reconnecting) brushColor = myColor;
         pos.set(msg.pos.x, EYE, msg.pos.z);
@@ -976,7 +1246,7 @@ function connect(name) {
         joined = true;
         document.body.classList.add('joined');
         document.getElementById('overlay').style.display = 'none';
-        for (const id of ['hud', 'status', 'crosshair']) document.getElementById(id).style.display = 'block';
+        for (const id of ['hud', 'status', 'crosshair', 'exitBtn']) document.getElementById(id).style.display = 'block';
         if (msg.music) {
           document.getElementById('musicBtn').style.display = 'block';
           startMusic(msg.music);
@@ -995,6 +1265,11 @@ function connect(name) {
       case 'playerMoved': {
         const r = remotes.get(msg.id);
         if (r) { r.target.pos.set(msg.pos.x, 0, msg.pos.z); r.target.ry = msg.ry; }
+        break;
+      }
+      case 'avatarUpdated': {
+        const r = remotes.get(msg.id);
+        if (r) applyBodyPaintImage(r, msg.img);
         break;
       }
       case 'draw': msg.segs.forEach(drawSeg); if (!pendingSegs.length) setPaintState('Saved'); break;
@@ -1040,6 +1315,37 @@ function join() {
   connect(name);
 }
 
+let leaving = false;
+let reconnectTimer = null;
+function leaveRoom() {
+  if (!joined) return;
+  clearTimeout(reconnectTimer);
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+    leaving = true;
+    try { ws.close(); } catch {}
+  }
+  ws = null;
+  joined = false;
+  myId = null;
+  for (const id of [...remotes.keys()]) removeRemote(id);
+  pendingSegs.length = 0;
+  bumpVel.set(0, 0, 0);
+  if (document.pointerLockElement) document.exitPointerLock();
+  stopMusic();
+  setPaintPanel(false);
+  document.body.classList.remove('joined');
+  for (const id of ['hud', 'status', 'crosshair', 'exitBtn', 'musicBtn']) document.getElementById(id).style.display = 'none';
+  document.getElementById('mirrorHint').style.display = 'none';
+  document.getElementById('mirrorBtn').hidden = true;
+  wasNearMirror = false;
+  document.getElementById('overlay').style.display = 'flex';
+  document.getElementById('joinBtn').disabled = false;
+}
+document.getElementById('exitBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  leaveRoom();
+});
+
 // ---------- Main loop ----------
 const clock = new THREE.Clock();
 let lastMoveSent = 0;
@@ -1051,6 +1357,11 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   const now = performance.now();
+
+  if (editorOpen) {
+    renderer.render(editorScene, editorCam);
+    return;
+  }
 
   if (joined) {
     // Movement (touch joystick: X turns the view, Y moves forward/back)
@@ -1085,6 +1396,14 @@ function animate() {
     camera.rotation.set(0, 0, 0);
     camera.rotateY(yaw);
     camera.rotateX(pitch);
+
+    // Mirror prompt when close enough to use it
+    const nm = nearMirror();
+    if (nm !== wasNearMirror) {
+      wasNearMirror = nm;
+      if (IS_TOUCH) document.getElementById('mirrorBtn').hidden = !nm;
+      else document.getElementById('mirrorHint').style.display = nm ? 'block' : 'none';
+    }
 
     // Send movement at ~15 Hz when changed
     if (now - lastMoveSent > 66) {
