@@ -72,20 +72,40 @@
     color: #ffe900; font-size: 15px; font-weight: bold; letter-spacing: 1px;
     z-index: 5; text-shadow: 0 0 8px #ffe900; touch-action: none;
   }
-  #colorBar {
-    position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
-    gap: 8px; z-index: 5; align-items: center;
+  [hidden] { display: none !important; }
+  #paintTray {
+    position: fixed; top: 14px; left: 14px; z-index: 8; display: none;
+    width: 42px; height: 42px; border: 1px solid #00f0ff88; border-radius: 8px;
+    background: #0a0514ee; color: #00f0ff; cursor: pointer;
   }
-  body.touch.joined #colorBar { display: flex; }
+  body.joined #paintTray { display: grid; place-items: center; }
+  #paintTray[aria-expanded="true"] { background: #143337; }
+  #paintPanel {
+    position: fixed; top: 66px; left: 14px; z-index: 8; width: min(300px, calc(100vw - 28px));
+    max-height: calc(100dvh - 86px); overflow-y: auto; padding: 16px; border-radius: 8px;
+    border: 1px solid #00f0ff66; background: #0a0514f5; box-shadow: 0 12px 32px #0008;
+    display: grid; gap: 16px; font-size: 13px;
+  }
+  .paint-heading, .paint-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .paint-heading h2 { font-size: 18px; }
+  .paint-tools { display: flex; gap: 6px; }
+  .paint-icon {
+    width: 40px; height: 40px; display: grid; place-items: center; cursor: pointer;
+    border: 1px solid #61577b; border-radius: 6px; background: #191226; color: #e8e8ff; flex-shrink: 0;
+  }
+  .paint-icon[aria-pressed="true"] { border-color: #00f0ff; background: #164046; color: #00f0ff; }
+  .paint-icon svg, #paintTray svg { width: 20px; height: 20px; }
+  #colorBar { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
   .swatch {
-    width: 32px; height: 32px; border-radius: 50%;
-    border: 2px solid #ffffff33; padding: 0; touch-action: none;
+    width: 27px; height: 27px; border-radius: 50%; cursor: pointer;
+    border: 2px solid #ffffff55; padding: 0;
   }
-  .swatch.sel { border-color: #fff; box-shadow: 0 0 10px #fff; }
-  #clearBtn {
-    height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #ff3131;
-    background: #ff31311e; color: #ff6a6a; font-size: 13px; touch-action: none;
-  }
+  .swatch.sel { border-color: #fff; box-shadow: 0 0 0 2px #00f0ff; }
+  .paint-setting input[type="range"] { width: 145px; accent-color: #00f0ff; }
+  .paint-setting output { display: inline-block; min-width: 36px; text-align: right; }
+  #customColor { width: 48px; height: 30px; background: none; border: 0; cursor: pointer; }
+  #paintState { color: #a6cec7; font-size: 12px; }
+  button:focus-visible, input:focus-visible { outline: 2px solid #ffe900; outline-offset: 3px; }
 </style>
 </head>
 <body>
@@ -93,28 +113,42 @@
   <h1>Neon Room</h1>
   <input id="nameInput" maxlength="20" placeholder="Your name" autocomplete="off" />
   <button id="joinBtn">Enter Room</button>
-  <div class="hint">
-    WASD move &middot; mouse look &middot; hold <b>left-click</b> on the whiteboard to draw &middot;
-    <b>E</b> or click to kick the ball &middot; <b>1&ndash;8</b> brush colors &middot; <b>X</b> clear board
-  </div>
 </div>
 <div id="hud">
-  <b>WASD</b> move &nbsp;|&nbsp; <b>E</b>/click kick ball &nbsp;|&nbsp; hold click on board to draw<br/>
-  <b>1&ndash;8</b> color <span id="brush"></span> &nbsp;|&nbsp; <b>X</b> clear board &nbsp;|&nbsp; <b>Esc</b> release mouse
+  <span id="brush"></span> <span id="paintState">Connected</span>
 </div>
 <div id="status"></div>
 <button id="musicBtn" title="Toggle music">🔊</button>
 <div id="crosshair"></div>
 <div id="toast"></div>
-<div id="colorBar" class="touch-ui"></div>
+<button id="paintTray" title="Paint tray (B)" aria-label="Paint tray" aria-expanded="false" aria-controls="paintPanel"><i data-lucide="paintbrush"></i></button>
+<section id="paintPanel" aria-label="Paint options" hidden>
+  <div class="paint-heading"><h2>Paint</h2><button id="closePaint" class="paint-icon" title="Close tray" aria-label="Close tray"><i data-lucide="x"></i></button></div>
+  <div class="paint-tools" aria-label="Interaction mode">
+    <button id="paintMode" class="paint-icon" title="Paint mode" aria-label="Paint mode" aria-pressed="true"><i data-lucide="paintbrush"></i></button>
+    <button id="lookMode" class="paint-icon" title="Look mode" aria-label="Look mode" aria-pressed="false"><i data-lucide="move"></i></button>
+  </div>
+  <div class="paint-tools" aria-label="Brush type">
+    <button class="paint-icon" data-tool="round" title="Round brush" aria-label="Round brush" aria-pressed="true"><i data-lucide="brush"></i></button>
+    <button class="paint-icon" data-tool="square" title="Square brush" aria-label="Square brush" aria-pressed="false"><i data-lucide="square"></i></button>
+    <button class="paint-icon" data-tool="marker" title="Marker" aria-label="Marker" aria-pressed="false"><i data-lucide="highlighter"></i></button>
+    <button class="paint-icon" data-tool="eraser" title="Eraser" aria-label="Eraser" aria-pressed="false"><i data-lucide="eraser"></i></button>
+  </div>
+  <div id="colorBar" aria-label="Paint colors"></div>
+  <label class="paint-setting" for="customColor">Custom color<input id="customColor" type="color" value="#ff2d95" /></label>
+  <label class="paint-setting" for="brushSize"><span>Size <output id="sizeValue">5</output></span><input id="brushSize" type="range" min="1" max="80" value="5" /></label>
+  <label class="paint-setting" for="brushOpacity"><span>Opacity <output id="opacityValue">100%</output></span><input id="brushOpacity" type="range" min="5" max="100" value="100" /></label>
+</section>
 <div id="joy" class="touch-ui"><div id="joyKnob"></div></div>
 <button id="kickBtn" class="touch-ui">KICK</button>
 
+<script src="/vendor/lucide/lucide.js"></script>
 <script type="importmap">
 { "imports": { "three": "/vendor/three/build/three.module.js" } }
 </script>
 <script type="module">
 import * as THREE from 'three';
+import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Constants ----------
 const ROOM = { halfW: 10, halfD: 10, height: 6 };
@@ -122,12 +156,12 @@ const EYE = 1.6;
 const SPEED = 5.2;
 const BALL_RADIUS = 0.45;
 const BOARD = { w: 8, h: 4, y: 2.6, z: -ROOM.halfD + 0.06 };
-const PALETTE = ['#ff2d95', '#00f0ff', '#39ff14', '#ffe900', '#ff6a00', '#b026ff', '#ffffff', '#ff3131'];
+const PALETTE = ['#ff2d95', '#00f0ff', '#39ff14', '#ffe900', '#ff6a00', '#b026ff', '#ffffff', '#ff3131',
+  '#ffb3d1', '#70b7ff', '#16854b', '#e6b800', '#a85b32', '#6945a3', '#b4b4b4', '#171717',
+  '#ff7f72', '#007c91', '#b7ed95', '#fff2a8', '#ffb86b', '#caa8f5', '#f6f4ec', '#705255'];
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (IS_TOUCH) {
   document.body.classList.add('touch');
-  document.querySelector('#overlay .hint').innerHTML =
-    'Left stick to move &middot; drag screen to look &middot; draw on the whiteboard with your finger &middot; tap <b>KICK</b> near the ball';
 }
 
 // ---------- Scene ----------
@@ -137,6 +171,7 @@ const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 10
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.domElement.tabIndex = 0;
 document.body.appendChild(renderer.domElement);
 
 scene.add(new THREE.AmbientLight(0x221133, 1.4));
@@ -185,18 +220,9 @@ for (const y of [0.04, ROOM.height - 0.04]) {
 }
 
 // ---------- Whiteboard ----------
-const boardCanvas = document.createElement('canvas');
-boardCanvas.width = 1024; boardCanvas.height = 512;
-const bctx = boardCanvas.getContext('2d');
-function resetBoard() {
-  bctx.fillStyle = '#0d0d1a';
-  bctx.fillRect(0, 0, boardCanvas.width, boardCanvas.height);
-}
-resetBoard();
-const boardTex = new THREE.CanvasTexture(boardCanvas);
 const boardMesh = new THREE.Mesh(
   new THREE.PlaneGeometry(BOARD.w, BOARD.h),
-  new THREE.MeshBasicMaterial({ map: boardTex })
+  new THREE.MeshBasicMaterial({ color: 0x0d0d1a })
 );
 boardMesh.position.set(0, BOARD.y, BOARD.z);
 scene.add(boardMesh);
@@ -206,17 +232,6 @@ const boardFrame = new THREE.Mesh(
 );
 boardFrame.position.set(0, BOARD.y, BOARD.z - 0.02);
 scene.add(boardFrame);
-
-function drawSeg(s) {
-  bctx.strokeStyle = s.color;
-  bctx.lineWidth = s.size;
-  bctx.lineCap = 'round';
-  bctx.beginPath();
-  bctx.moveTo(s.x0 * boardCanvas.width, s.y0 * boardCanvas.height);
-  bctx.lineTo(s.x1 * boardCanvas.width, s.y1 * boardCanvas.height);
-  bctx.stroke();
-  boardTex.needsUpdate = true;
-}
 
 // ---------- Balls ----------
 const BALL_COLORS = [0xffe900, 0x00f0ff, 0xff2d95, 0x39ff14, 0xb026ff];
@@ -256,6 +271,109 @@ jukebox.position.set(ROOM.halfW - 1.6, 0, ROOM.halfD - 1.6);
 jukebox.rotation.y = -Math.PI * 0.75; // face room center
 scene.add(jukebox);
 
+// ---------- Corner mirror ----------
+const mirrorGroup = new THREE.Group();
+const MIRROR = { w: 1.1, h: 1.7 };
+const mirror = new Reflector(new THREE.PlaneGeometry(MIRROR.w, MIRROR.h), {
+  textureWidth: IS_TOUCH ? 256 : 512,
+  textureHeight: IS_TOUCH ? 256 : 512,
+  color: 0x9999bb,
+  clipBias: 0.003,
+});
+const mirrorFrame = new THREE.Mesh(
+  new THREE.PlaneGeometry(MIRROR.w + 0.16, MIRROR.h + 0.16),
+  new THREE.MeshBasicMaterial({ color: 0xff2d95 })
+);
+mirrorFrame.position.z = -0.02;
+mirrorGroup.add(mirror, mirrorFrame);
+mirrorGroup.position.set(-ROOM.halfW + 1.1, 1.5, ROOM.halfD - 1.1);
+mirrorGroup.rotation.y = Math.PI * 0.75; // span the corner, facing room center
+scene.add(mirrorGroup);
+// Show the local player's avatar only inside the reflection.
+// Perf: skip the reflection render when far away (fog hides it) and
+// refresh it at a capped rate instead of every frame.
+const MIRROR_MAX_DIST_SQ = 9 * 9;
+const MIRROR_REFRESH_MS = IS_TOUCH ? 100 : 50;
+let lastMirrorRender = 0;
+const mirrorCamPos = new THREE.Vector3();
+const mirrorReflectRender = mirror.onBeforeRender;
+mirror.onBeforeRender = function (renderer, scn, cam) {
+  mirrorCamPos.setFromMatrixPosition(cam.matrixWorld);
+  if (mirrorCamPos.distanceToSquared(mirrorGroup.position) > MIRROR_MAX_DIST_SQ) return;
+  const now = performance.now();
+  if (now - lastMirrorRender < MIRROR_REFRESH_MS) return;
+  lastMirrorRender = now;
+  if (joined && selfAvatar) {
+    selfAvatar.group.position.set(pos.x, 0, pos.z);
+    selfAvatar.group.rotation.y = yaw;
+    selfAvatar.group.visible = true;
+    mirrorReflectRender.call(this, renderer, scn, cam);
+    selfAvatar.group.visible = false;
+  } else {
+    mirrorReflectRender.call(this, renderer, scn, cam);
+  }
+};
+
+// ---------- Disco ball ----------
+const discoBall = new THREE.Group();
+const dbSphere = new THREE.Mesh(
+  new THREE.SphereGeometry(0.45, 16, 12),
+  new THREE.MeshStandardMaterial({
+    color: 0xcccccc, metalness: 1, roughness: 0.15,
+    emissive: 0xffffff, emissiveIntensity: 0.08, flatShading: true
+  })
+);
+const dbRod = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.02, 0.02, 0.6, 6),
+  new THREE.MeshStandardMaterial({ color: 0x222233, roughness: 0.6, metalness: 0.8 })
+);
+dbRod.position.y = 0.72;
+const dbLight = new THREE.PointLight(0xffffff, 7, 18, 1.5);
+discoBall.add(dbSphere, dbRod, dbLight);
+discoBall.position.set(0, ROOM.height - 1.1, 0);
+scene.add(discoBall);
+const dbColor = new THREE.Color();
+let discoHue = 0;
+
+const paintSurfaces = new Map([['board', { mesh: boardMesh }]]);
+boardMesh.userData.paintSurface = 'board';
+
+function paintLayer(surface) {
+  if (surface.ctx) return surface;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024; canvas.height = 512;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const layer = new THREE.Mesh(surface.mesh.geometry, new THREE.MeshBasicMaterial({
+    map: texture, transparent: true, side: THREE.DoubleSide, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+  }));
+  surface.mesh.add(layer);
+  Object.assign(surface, { canvas, ctx: canvas.getContext('2d'), texture });
+  return surface;
+}
+
+function drawSeg(segment) {
+  const surface = paintSurfaces.get(segment.surface || 'board');
+  if (!surface) return;
+  const { canvas, ctx, texture } = paintLayer(surface);
+  const tool = segment.tool || 'round';
+  ctx.globalCompositeOperation = tool === 'eraser' ? 'destination-out' : 'source-over';
+  ctx.globalAlpha = tool === 'eraser' ? 1 : (segment.opacity ?? 1) * (tool === 'marker' ? 0.35 : 1);
+  ctx.strokeStyle = ctx.fillStyle = segment.color;
+  ctx.lineWidth = segment.size * canvas.width / 1024;
+  ctx.lineCap = tool === 'square' || tool === 'marker' ? 'square' : 'round';
+  const x0 = segment.x0 * canvas.width, y0 = segment.y0 * canvas.height;
+  const x1 = segment.x1 * canvas.width, y1 = segment.y1 * canvas.height;
+  if (x0 === x1 && y0 === y1) {
+    if (ctx.lineCap === 'square') ctx.fillRect(x0 - ctx.lineWidth / 2, y0 - ctx.lineWidth / 2, ctx.lineWidth, ctx.lineWidth);
+    else { ctx.beginPath(); ctx.arc(x0, y0, ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fill(); }
+  } else {
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  }
+  texture.needsUpdate = true;
+}
+
 // ---------- Music ----------
 let musicAudio = null;
 let musicAnalyser = null;
@@ -290,26 +408,139 @@ document.getElementById('musicBtn').addEventListener('click', e => {
   toggleMusic();
 });
 
+// ---------- Sound effects (synthesized, no files) ----------
+function sfx(fn) {
+  const ctx = THREE.AudioContext.getContext();
+  if (ctx && ctx.state === 'running') fn(ctx);
+}
+function sfxVol(x, y, z, base) {
+  const d = camera.position.distanceTo(new THREE.Vector3(x, y, z));
+  return Math.max(0.02, base * (1 - d / 22));
+}
+function playBounceSfx(x, y, z, s) {
+  sfx(ctx => {
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(140 + Math.min(260, s * 22), t);
+    o.frequency.exponentialRampToValueAtTime(65, t + 0.12);
+    g.gain.setValueAtTime(sfxVol(x, y, z, Math.min(0.5, 0.1 + s * 0.035)), t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    o.connect(g).connect(ctx.destination);
+    o.start(t); o.stop(t + 0.17);
+  });
+}
+function playKickSfx(x, y, z, p) {
+  sfx(ctx => {
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(150 + p * 6, t);
+    o.frequency.exponentialRampToValueAtTime(40, t + 0.18);
+    g.gain.setValueAtTime(sfxVol(x, y, z, Math.min(0.7, 0.2 + p * 0.02)), t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    o.connect(g).connect(ctx.destination);
+    o.start(t); o.stop(t + 0.21);
+    // percussive snap
+    const len = (ctx.sampleRate * 0.06) | 0;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const n = ctx.createBufferSource(); n.buffer = buf;
+    const ng = ctx.createGain(); ng.gain.value = sfxVol(x, y, z, 0.22);
+    n.connect(ng).connect(ctx.destination); n.start(t);
+  });
+}
+function playBoingSfx(x, z, mega) {
+  sfx(ctx => {
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(mega ? 90 : 130, t);
+    o.frequency.exponentialRampToValueAtTime(mega ? 500 : 380, t + 0.08);
+    o.frequency.exponentialRampToValueAtTime(mega ? 120 : 170, t + 0.3);
+    g.gain.setValueAtTime(sfxVol(x, 1, z, mega ? 0.6 : 0.4), t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+    o.connect(g).connect(ctx.destination);
+    o.start(t); o.stop(t + 0.36);
+  });
+}
+
+// ---------- Particle bursts ----------
+const bursts = [];
+function burst(x, y, z, color, count = 14) {
+  const positions = new Float32Array(count * 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const mat = new THREE.PointsMaterial({ color, size: 0.14, transparent: true, opacity: 1 });
+  const pts = new THREE.Points(geo, mat);
+  pts.position.set(x, y, z);
+  const vels = [];
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const u = Math.random() * 2 - 1;
+    const r = Math.sqrt(1 - u * u);
+    const sp = 2 + Math.random() * 3.5;
+    vels.push(new THREE.Vector3(Math.cos(a) * r * sp, (u * 0.6 + 0.6) * sp, Math.sin(a) * r * sp));
+  }
+  scene.add(pts);
+  bursts.push({ pts, vels, t: 0, life: 0.7 });
+}
+function updateBursts(dt) {
+  for (let i = bursts.length - 1; i >= 0; i--) {
+    const b = bursts[i];
+    b.t += dt;
+    if (b.t >= b.life) {
+      scene.remove(b.pts);
+      b.pts.geometry.dispose();
+      b.pts.material.dispose();
+      bursts.splice(i, 1);
+      continue;
+    }
+    const arr = b.pts.geometry.attributes.position.array;
+    for (let j = 0; j < b.vels.length; j++) {
+      const v = b.vels[j];
+      v.y -= 9 * dt;
+      arr[j * 3] += v.x * dt;
+      arr[j * 3 + 1] += v.y * dt;
+      arr[j * 3 + 2] += v.z * dt;
+    }
+    b.pts.geometry.attributes.position.needsUpdate = true;
+    b.pts.material.opacity = 1 - b.t / b.life;
+  }
+}
+
 // ---------- Remote players ----------
 const remotes = new Map(); // id -> { group, target: {pos, ry}, name }
 
 function makeNameSprite(text, color) {
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 64;
+  c.width = 512; c.height = 128;
   const ctx = c.getContext('2d');
-  ctx.font = 'bold 32px sans-serif';
+  ctx.font = 'bold 52px sans-serif';
+  const w = Math.min(492, ctx.measureText(text).width + 56);
+  const x = (512 - w) / 2;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, 20, w, 88, 44);
+  else ctx.rect(x, 20, w, 88);
+  ctx.fillStyle = 'rgba(8, 4, 18, 0.75)';
+  ctx.fill();
+  ctx.shadowColor = color; ctx.shadowBlur = 18;
+  ctx.strokeStyle = color; ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.shadowBlur = 10;
+  ctx.font = 'bold 52px sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.shadowColor = color; ctx.shadowBlur = 12;
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(text, 128, 32);
+  ctx.fillText(text, 256, 65);
   const tex = new THREE.CanvasTexture(c);
   const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
-  spr.scale.set(2, 0.5, 1);
+  spr.scale.set(2.6, 0.65, 1);
   return spr;
 }
 
-function addRemote(p) {
-  const color = new THREE.Color(p.color);
+function buildAvatarParts(colorHex) {
+  const color = new THREE.Color(colorHex);
   const group = new THREE.Group();
   const body = new THREE.Mesh(
     new THREE.CapsuleGeometry(0.32, 0.85, 6, 14),
@@ -317,17 +548,55 @@ function addRemote(p) {
   );
   body.position.y = 0.95;
   const visor = new THREE.Mesh(
-    new THREE.BoxGeometry(0.34, 0.1, 0.1),
+    new THREE.BoxGeometry(0.42, 0.17, 0.1),
     new THREE.MeshBasicMaterial({ color: 0xffffff })
   );
   visor.position.set(0, 1.5, -0.28);
+  // googly eyes on the goggles
+  const eyes = [];
+  for (const sx of [-0.1, 0.1]) {
+    const sclera = new THREE.Mesh(
+      new THREE.CircleGeometry(0.07, 16),
+      new THREE.MeshBasicMaterial({ color: 0xffffff })
+    );
+    sclera.position.set(sx, 1.5, -0.335);
+    sclera.rotation.y = Math.PI;
+    const pupil = new THREE.Mesh(
+      new THREE.CircleGeometry(0.034, 12),
+      new THREE.MeshBasicMaterial({ color: 0x000000 })
+    );
+    pupil.position.set(0, 0, 0.004);
+    sclera.add(pupil);
+    group.add(sclera);
+    eyes.push(pupil);
+  }
+  group.add(body, visor);
+  return { group, eyes };
+}
+
+// Local player's avatar: hidden from the first-person view, shown only
+// while the corner mirror renders its reflection.
+let selfAvatar = null;
+function refreshSelfAvatar() {
+  if (selfAvatar) scene.remove(selfAvatar.group);
+  selfAvatar = buildAvatarParts(myColor);
+  selfAvatar.group.visible = false;
+  scene.add(selfAvatar.group);
+}
+
+function addRemote(p) {
+  const { group, eyes } = buildAvatarParts(p.color);
   const tag = makeNameSprite(p.name, p.color);
   tag.position.y = 2.15;
-  group.add(body, visor, tag);
+  group.add(tag);
   group.position.set(p.pos.x, 0, p.pos.z);
   group.rotation.y = p.ry || 0;
   scene.add(group);
-  remotes.set(p.id, { group, target: { pos: new THREE.Vector3(p.pos.x, 0, p.pos.z), ry: p.ry || 0 }, name: p.name });
+  remotes.set(p.id, {
+    group, eyes, eyePhase: Math.random() * 10,
+    target: { pos: new THREE.Vector3(p.pos.x, 0, p.pos.z), ry: p.ry || 0 },
+    name: p.name,
+  });
   updateStatus();
 }
 
@@ -344,25 +613,38 @@ let locked = false;
 const pos = new THREE.Vector3(0, EYE, 6);
 let myColor = '#ff2d95';
 let brushColor = PALETTE[0];
+let brushSize = 5;
+let brushOpacity = 1;
+let brushTool = 'round';
+let paintEnabled = !IS_TOUCH;
+const paintPanel = document.getElementById('paintPanel');
+const paintTray = document.getElementById('paintTray');
 let drawing = false;
 let lastUV = null;
+const bumpVel = new THREE.Vector3(); // knockback from player collisions
 
 addEventListener('keydown', e => {
-  keys[e.code] = true;
   if (!joined) return;
+  if (e.code === 'Escape' && !paintPanel.hidden) { setPaintPanel(false); return; }
+  if (e.target.closest('input, button') || !paintPanel.hidden) return;
+  keys[e.code] = true;
+  if (e.code === 'KeyB') { setPaintPanel(true); return; }
   if (e.code === 'KeyE') tryKick();
   if (e.code === 'KeyM') toggleMusic();
-  if (e.code === 'KeyX') { resetBoard(); boardTex.needsUpdate = true; wsSend({ t: 'clearBoard' }); toast('Board cleared'); }
   const n = parseInt(e.key, 10);
-  if (n >= 1 && n <= 8) { brushColor = PALETTE[n - 1]; updateBrushHud(); }
+  if (n >= 1 && n <= 8) { brushColor = PALETTE[n - 1]; updateBrushHud(); updateSwatches(); }
 });
 addEventListener('keyup', e => keys[e.code] = false);
 
 renderer.domElement.addEventListener('click', () => {
-  if (joined && !locked && !IS_TOUCH) renderer.domElement.requestPointerLock();
+  if (joined && !paintPanel.hidden) { setPaintPanel(false); return; }
+  renderer.domElement.focus();
+  if (joined && !locked && !IS_TOUCH) renderer.domElement.requestPointerLock()?.catch(() => {});
 });
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
+  if (locked) renderer.domElement.focus();
+  drawing = false; lastUV = null;
 });
 addEventListener('mousemove', e => {
   if (!locked) return;
@@ -371,9 +653,9 @@ addEventListener('mousemove', e => {
   pitch = Math.max(-1.45, Math.min(1.45, pitch));
 });
 addEventListener('mousedown', e => {
-  if (!locked || e.button !== 0) return;
-  const uv = boardHit();
-  if (uv) { drawing = true; lastUV = uv; }
+  if (!locked || e.button !== 0 || !paintPanel.hidden) return;
+  const uv = paintEnabled ? surfaceHit() : null;
+  if (uv) { drawing = true; lastUV = uv; queuePaint(uv, uv); }
   else tryKick();
 });
 addEventListener('mouseup', () => { drawing = false; lastUV = null; });
@@ -384,16 +666,77 @@ addEventListener('resize', () => {
 });
 
 const raycaster = new THREE.Raycaster();
-function boardHit(nx = 0, ny = 0) {
+function surfaceHit(nx = 0, ny = 0) {
   raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
-  const hits = raycaster.intersectObject(boardMesh);
-  if (hits.length && hits[0].distance < 6.5) {
-    return { x: hits[0].uv.x, y: 1 - hits[0].uv.y };
+  const hits = raycaster.intersectObject(boardMesh, false);
+  if (hits.length && hits[0].distance < 6.5 && hits[0].uv) {
+    return { surface: hits[0].object.userData.paintSurface, x: hits[0].uv.x, y: 1 - hits[0].uv.y, face: hits[0].face.materialIndex };
   }
   return null;
 }
-function screenBoardHit(cx, cy) {
-  return boardHit((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1);
+function screenSurfaceHit(cx, cy) {
+  return surfaceHit((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1);
+}
+
+function queuePaint(from, to) {
+  if (!ws || ws.readyState !== WebSocket.OPEN || !from || !to) return;
+  if (from.surface !== to.surface || from.face !== to.face || Math.abs(from.x - to.x) > 0.5 || Math.abs(from.y - to.y) > 0.5) from = to;
+  pendingSegs.push({ surface: to.surface, x0: from.x, y0: from.y, x1: to.x, y1: to.y,
+    color: brushColor, size: brushSize, opacity: brushOpacity, tool: brushTool });
+  setPaintState('Saving...');
+}
+
+function setPaintPanel(open) {
+  paintPanel.hidden = !open;
+  paintTray.setAttribute('aria-expanded', String(open));
+  drawing = false; lastUV = null;
+  for (const key of Object.keys(keys)) keys[key] = false;
+  if (open) {
+    document.exitPointerLock?.();
+    document.getElementById('closePaint').focus();
+  } else renderer.domElement.focus();
+}
+
+function setPaintMode(enabled) {
+  paintEnabled = enabled;
+  document.getElementById('paintMode').setAttribute('aria-pressed', String(enabled));
+  document.getElementById('lookMode').setAttribute('aria-pressed', String(!enabled));
+}
+
+paintTray.onclick = () => setPaintPanel(paintPanel.hidden);
+document.getElementById('closePaint').onclick = () => setPaintPanel(false);
+document.getElementById('paintMode').onclick = () => setPaintMode(true);
+document.getElementById('lookMode').onclick = () => setPaintMode(false);
+document.querySelectorAll('[data-tool]').forEach(button => {
+  button.onclick = () => {
+    brushTool = button.dataset.tool;
+    setPaintMode(true);
+    document.querySelectorAll('[data-tool]').forEach(tool => tool.setAttribute('aria-pressed', String(tool === button)));
+    updateSwatches();
+  };
+});
+for (const color of PALETTE) {
+  const button = document.createElement('button');
+  button.className = 'swatch'; button.style.background = color; button.dataset.color = color;
+  button.title = color; button.setAttribute('aria-label', `Color ${color}`);
+  button.onclick = () => { brushColor = color; updateBrushHud(); updateSwatches(); };
+  document.getElementById('colorBar').appendChild(button);
+}
+document.getElementById('customColor').oninput = event => {
+  brushColor = event.target.value; updateBrushHud(); updateSwatches();
+};
+document.getElementById('brushSize').oninput = event => {
+  brushSize = Number(event.target.value); document.getElementById('sizeValue').value = brushSize;
+};
+document.getElementById('brushOpacity').oninput = event => {
+  brushOpacity = Number(event.target.value) / 100; document.getElementById('opacityValue').value = `${event.target.value}%`;
+};
+setPaintMode(paintEnabled);
+lucide.createIcons();
+
+function setPaintState(text) {
+  document.getElementById('paintState').textContent = text;
+  paintTray.title = `Paint tray (B) - ${text}`;
 }
 
 function tryKick() {
@@ -445,11 +788,11 @@ function setupTouch() {
   }, { passive: false });
 
   renderer.domElement.addEventListener('touchstart', e => {
-    if (!joined) return;
+    if (!joined || !paintPanel.hidden) return;
     e.preventDefault();
     for (const t of e.changedTouches) {
-      const uv = screenBoardHit(t.clientX, t.clientY);
-      if (uv) roles.set(t.identifier, { role: 'draw', lastUV: uv });
+      const uv = paintEnabled ? screenSurfaceHit(t.clientX, t.clientY) : null;
+      if (uv) { roles.set(t.identifier, { role: 'draw', lastUV: uv }); queuePaint(uv, uv); }
       else roles.set(t.identifier, { role: 'look', x: t.clientX, y: t.clientY });
     }
   }, { passive: false });
@@ -459,6 +802,7 @@ function setupTouch() {
     for (const t of e.changedTouches) {
       const s = roles.get(t.identifier);
       if (!s) continue;
+      if (!paintPanel.hidden) { roles.delete(t.identifier); resetJoy(); continue; }
       handled = true;
       if (s.role === 'joy') {
         updateJoy(t);
@@ -468,12 +812,8 @@ function setupTouch() {
         pitch = Math.max(-1.45, Math.min(1.45, pitch));
         s.x = t.clientX; s.y = t.clientY;
       } else if (s.role === 'draw') {
-        const uv = screenBoardHit(t.clientX, t.clientY);
-        if (uv && s.lastUV) {
-          const seg = { x0: s.lastUV.x, y0: s.lastUV.y, x1: uv.x, y1: uv.y, color: brushColor, size: 5 };
-          drawSeg(seg);
-          pendingSegs.push(seg);
-        }
+        const uv = screenSurfaceHit(t.clientX, t.clientY);
+        if (uv) queuePaint(s.lastUV || uv, uv);
         s.lastUV = uv;
       }
     }
@@ -495,36 +835,14 @@ function setupTouch() {
     tryKick();
   }, { passive: false });
 
-  // Color palette + clear button
-  const bar = document.getElementById('colorBar');
-  for (const c of PALETTE) {
-    const b = document.createElement('button');
-    b.className = 'swatch';
-    b.style.background = c;
-    b.dataset.color = c;
-    b.addEventListener('touchstart', e => {
-      e.preventDefault();
-      brushColor = c;
-      updateSwatches();
-    }, { passive: false });
-    bar.appendChild(b);
-  }
-  const clearBtn = document.createElement('button');
-  clearBtn.id = 'clearBtn';
-  clearBtn.textContent = 'CLEAR';
-  clearBtn.addEventListener('touchstart', e => {
-    e.preventDefault();
-    resetBoard(); boardTex.needsUpdate = true;
-    wsSend({ t: 'clearBoard' });
-    toast('Board cleared');
-  }, { passive: false });
-  bar.appendChild(clearBtn);
 }
 
 function updateSwatches() {
   for (const b of document.querySelectorAll('.swatch')) {
     b.classList.toggle('sel', b.dataset.color === brushColor);
+    b.setAttribute('aria-pressed', String(b.dataset.color === brushColor));
   }
+  document.getElementById('customColor').value = brushColor;
 }
 
 // ---------- Networking ----------
@@ -557,19 +875,30 @@ function connect(name) {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(`${proto}://${location.host}`);
   ws.onopen = () => wsSend({ t: 'join', name });
-  ws.onclose = () => { if (joined) toast('Disconnected from server'); };
+  ws.onclose = () => {
+    drawing = false; lastUV = null;
+    setPaintState('Reconnecting...');
+    toast('Connection lost. Reconnecting...');
+    setTimeout(() => connect(name), 2000);
+  };
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
     switch (msg.t) {
       case 'init':
+        const reconnecting = joined;
         myId = msg.id;
         myColor = msg.color;
-        brushColor = myColor;
+        refreshSelfAvatar();
+        if (!reconnecting) brushColor = myColor;
         pos.set(msg.pos.x, EYE, msg.pos.z);
         yaw = Math.atan2(-msg.pos.x, -msg.pos.z); // face room center
+        for (const id of [...remotes.keys()]) removeRemote(id);
         msg.players.forEach(addRemote);
-        resetBoard();
+        for (const surface of paintSurfaces.values()) {
+          if (surface.ctx) { surface.ctx.clearRect(0, 0, surface.canvas.width, surface.canvas.height); surface.texture.needsUpdate = true; }
+        }
         msg.strokes.forEach(drawSeg);
+        setPaintState('Saved');
         if (Array.isArray(msg.balls)) {
           msg.balls.forEach(u => {
             const b = balls[u.i];
@@ -587,7 +916,8 @@ function connect(name) {
           startMusic(msg.music);
         }
         updateBrushHud(); updateStatus(); updateSwatches();
-        if (!IS_TOUCH) renderer.domElement.requestPointerLock();
+        if (!reconnecting) renderer.domElement.focus();
+        if (!IS_TOUCH && !reconnecting) renderer.domElement.requestPointerLock()?.catch(() => {});
         break;
       case 'playerJoined': addRemote(msg); toast(`${msg.name} joined`); break;
       case 'playerLeft': {
@@ -601,8 +931,8 @@ function connect(name) {
         if (r) { r.target.pos.set(msg.pos.x, 0, msg.pos.z); r.target.ry = msg.ry; }
         break;
       }
-      case 'draw': msg.segs.forEach(drawSeg); break;
-      case 'clearBoard': resetBoard(); boardTex.needsUpdate = true; break;
+      case 'draw': msg.segs.forEach(drawSeg); if (!pendingSegs.length) setPaintState('Saved'); break;
+      case 'paintError': setPaintState('Not saved'); toast(msg.message); break;
       case 'balls':
         msg.b.forEach(u => {
           const b = balls[u.i];
@@ -611,6 +941,24 @@ function connect(name) {
           b.target.vel.set(u.vel.x, u.vel.y, u.vel.z);
         });
         break;
+      case 'bounce':
+        msg.e.forEach(e => {
+          playBounceSfx(e.x, e.y, e.z, e.s);
+        });
+        break;
+      case 'kicked':
+        playKickSfx(msg.x, msg.y, msg.z, msg.p);
+        break;
+      case 'bump': {
+        toast(msg.msg);
+        playBoingSfx(msg.x, msg.z, msg.mega);
+        burst(msg.x, 1.2, msg.z, 0xffffff, msg.mega ? 26 : 14);
+        if (msg.aId === myId || msg.bId === myId) {
+          const s = (msg.aId === myId ? 1 : -1) * (msg.mega ? 9 : 4.5);
+          bumpVel.set(msg.nx * s, 0, msg.nz * s);
+        }
+        break;
+      }
     }
   };
 }
@@ -639,7 +987,8 @@ function animate() {
   const now = performance.now();
 
   if (joined) {
-    // Movement
+    // Movement (touch joystick: X turns the view, Y moves forward/back)
+    if (IS_TOUCH && joyVec.x && paintPanel.hidden) yaw -= joyVec.x * dt * 2.4;
     const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
     const move = new THREE.Vector3();
@@ -647,14 +996,20 @@ function animate() {
     if (keys.KeyS) move.sub(fwd);
     if (keys.KeyD) move.add(right);
     if (keys.KeyA) move.sub(right);
-    if (IS_TOUCH && (joyVec.x || joyVec.y)) {
+    if (IS_TOUCH && joyVec.y && paintPanel.hidden) {
       move.addScaledVector(fwd, -joyVec.y);
-      move.addScaledVector(right, joyVec.x);
     }
     if (move.lengthSq() > 0) {
       const mag = Math.min(1, move.length());
       move.normalize().multiplyScalar(SPEED * dt * mag);
       pos.add(move);
+      pos.x = Math.max(-ROOM.halfW + 0.4, Math.min(ROOM.halfW - 0.4, pos.x));
+      pos.z = Math.max(-ROOM.halfD + 0.4, Math.min(ROOM.halfD - 0.4, pos.z));
+    }
+    // Bump knockback
+    if (bumpVel.lengthSq() > 0.0004) {
+      pos.addScaledVector(bumpVel, dt);
+      bumpVel.multiplyScalar(Math.exp(-5 * dt));
       pos.x = Math.max(-ROOM.halfW + 0.4, Math.min(ROOM.halfW - 0.4, pos.x));
       pos.z = Math.max(-ROOM.halfD + 0.4, Math.min(ROOM.halfD - 0.4, pos.z));
     }
@@ -675,19 +1030,11 @@ function animate() {
 
     // Drawing
     if (drawing) {
-      const uv = boardHit();
-      if (uv && lastUV) {
-        const seg = { x0: lastUV.x, y0: lastUV.y, x1: uv.x, y1: uv.y, color: brushColor, size: 5 };
-        drawSeg(seg);
-        pendingSegs.push(seg);
-        lastUV = uv;
-      } else if (uv) {
-        lastUV = uv;
-      } else {
-        lastUV = null;
-      }
+      const uv = surfaceHit();
+      if (uv && (!lastUV || uv.surface !== lastUV.surface || uv.x !== lastUV.x || uv.y !== lastUV.y)) queuePaint(lastUV || uv, uv);
+      lastUV = uv;
     }
-    if (pendingSegs.length && now - lastDrawSent > 80) {
+    if (pendingSegs.length && ws?.readyState === WebSocket.OPEN && now - lastDrawSent > 80) {
       wsSend({ t: 'draw', segs: pendingSegs.splice(0, 50) });
       lastDrawSent = now;
     }
@@ -699,12 +1046,20 @@ function animate() {
       b.mesh.rotation.z -= b.target.vel.x * dt * 2;
     }
 
-    // Remote player interpolation
+    // Remote player interpolation + googly eye jiggle
+    const tSec = now / 1000;
     for (const r of remotes.values()) {
+      const moving = r.group.position.distanceToSquared(r.target.pos) > 0.0004;
       r.group.position.lerp(r.target.pos, Math.min(1, dt * 10));
       let d = r.target.ry - r.group.rotation.y;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       r.group.rotation.y += d * Math.min(1, dt * 10);
+      const amp = moving ? 0.032 : 0.012;
+      r.eyes.forEach((pupil, i) => {
+        const ph = r.eyePhase + i * 1.7;
+        pupil.position.x = (Math.sin(tSec * 13 + ph) + Math.sin(tSec * 7.3 + ph * 2) * 0.5) * amp;
+        pupil.position.y = (Math.cos(tSec * 11 + ph) + Math.cos(tSec * 8.1 + ph * 3) * 0.5) * amp;
+      });
     }
   } else {
     // Idle orbit while on the join screen
@@ -717,6 +1072,16 @@ function animate() {
   const pulse = 1 + Math.sin(now * 0.002) * 0.12;
   pink.intensity = 40 * pulse;
   cyan.intensity = 40 * (2 - pulse) * 0.5 + 20;
+
+  // Disco ball: slow spin, gentle fade between colors
+  dbSphere.rotation.y += dt * 0.3;
+  discoHue = (discoHue + dt * 0.04) % 1;
+  dbColor.setHSL(discoHue, 0.65, 0.6);
+  dbLight.color.copy(dbColor);
+  dbLight.intensity = 6 + Math.sin(now * 0.0011) * 1.5;
+  dbSphere.material.emissive.copy(dbColor);
+
+  updateBursts(dt);
 
   // Jukebox reacts to the music
   if (musicAnalyser && !musicMuted) {

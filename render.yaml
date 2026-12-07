@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: rumpus-room
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: node server.js

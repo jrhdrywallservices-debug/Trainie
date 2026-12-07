@@ -13,16 +13,27 @@ const BALL_RADIUS = 0.45;
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules/three')));
+app.use('/vendor/lucide', express.static(path.join(__dirname, 'node_modules/lucide/dist/umd')));
 
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ server, maxPayload: 64 * 1024 });
 
 const NEON_COLORS = ['#ff2d95', '#00f0ff', '#39ff14', '#ffe900', '#ff6a00', '#b026ff', '#00ff9f', '#ff3131'];
 
 let nextId = 1;
 const players = new Map(); // id -> { id, name, color, pos, ry, ws }
-const strokes = [];        // whiteboard history: { x0,y0,x1,y1,color,size }
-const MAX_STROKES = 20000;
+const paintDir = process.env.PAINT_DATA_DIR || path.join(__dirname, 'data');
+fs.mkdirSync(paintDir, { recursive: true });
+const paintFile = path.join(paintDir, 'paint.jsonl');
+const strokes = [];
+if (fs.existsSync(paintFile)) {
+  for (const line of fs.readFileSync(paintFile, 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    try { strokes.push(...JSON.parse(line)); }
+    catch { throw new Error('Paint history is damaged; restore paint.jsonl from backup before starting.'); }
+  }
+}
+const paintFd = fs.openSync(paintFile, 'a');
 
 const BALL_COLORS = ['#ffe900', '#00f0ff', '#ff2d95', '#39ff14', '#b026ff'];
 const balls = BALL_COLORS.map((color, i) => ({
@@ -59,15 +70,17 @@ const AIR_FRICTION = 0.995;
 const GROUND_FRICTION = 0.985;
 const DT = 1 / 30;
 
-function stepBall(b) {
+function stepBall(b, events) {
   b.vel.y += GRAVITY * DT;
   b.pos.x += b.vel.x * DT;
   b.pos.y += b.vel.y * DT;
   b.pos.z += b.vel.z * DT;
 
+  let impact = 0;
   // floor
   if (b.pos.y < BALL_RADIUS) {
     b.pos.y = BALL_RADIUS;
+    impact = Math.max(impact, Math.abs(b.vel.y));
     b.vel.y = Math.abs(b.vel.y) > 0.8 ? -b.vel.y * BOUNCE : 0;
     b.vel.x *= GROUND_FRICTION;
     b.vel.z *= GROUND_FRICTION;
@@ -75,15 +88,18 @@ function stepBall(b) {
   // ceiling
   if (b.pos.y > ROOM.height - BALL_RADIUS) {
     b.pos.y = ROOM.height - BALL_RADIUS;
+    impact = Math.max(impact, Math.abs(b.vel.y));
     b.vel.y = -Math.abs(b.vel.y) * BOUNCE;
   }
   // walls
   const limX = ROOM.halfW - BALL_RADIUS;
   const limZ = ROOM.halfD - BALL_RADIUS;
-  if (b.pos.x > limX) { b.pos.x = limX; b.vel.x = -Math.abs(b.vel.x) * BOUNCE; }
-  if (b.pos.x < -limX) { b.pos.x = -limX; b.vel.x = Math.abs(b.vel.x) * BOUNCE; }
-  if (b.pos.z > limZ) { b.pos.z = limZ; b.vel.z = -Math.abs(b.vel.z) * BOUNCE; }
-  if (b.pos.z < -limZ) { b.pos.z = -limZ; b.vel.z = Math.abs(b.vel.z) * BOUNCE; }
+  if (b.pos.x > limX) { b.pos.x = limX; impact = Math.max(impact, Math.abs(b.vel.x)); b.vel.x = -Math.abs(b.vel.x) * BOUNCE; }
+  if (b.pos.x < -limX) { b.pos.x = -limX; impact = Math.max(impact, Math.abs(b.vel.x)); b.vel.x = Math.abs(b.vel.x) * BOUNCE; }
+  if (b.pos.z > limZ) { b.pos.z = limZ; impact = Math.max(impact, Math.abs(b.vel.z)); b.vel.z = -Math.abs(b.vel.z) * BOUNCE; }
+  if (b.pos.z < -limZ) { b.pos.z = -limZ; impact = Math.max(impact, Math.abs(b.vel.z)); b.vel.z = Math.abs(b.vel.z) * BOUNCE; }
+
+  if (impact > 2.2) events.push({ i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, s: impact });
 
   b.vel.x *= AIR_FRICTION;
   b.vel.z *= AIR_FRICTION;
@@ -95,7 +111,7 @@ function stepBall(b) {
   }
 }
 
-function collideBalls(a, b) {
+function collideBalls(a, b, events) {
   const dx = b.pos.x - a.pos.x;
   const dy = b.pos.y - a.pos.y;
   const dz = b.pos.z - a.pos.z;
@@ -114,29 +130,97 @@ function collideBalls(a, b) {
     const j = rel * 0.88;
     a.vel.x -= j * nx; a.vel.y -= j * ny; a.vel.z -= j * nz;
     b.vel.x += j * nx; b.vel.y += j * ny; b.vel.z += j * nz;
+    if (j > 1.5) events.push({ i: a.i, x: a.pos.x, y: a.pos.y, z: a.pos.z, s: j });
   }
   a.awake = b.awake = true;
   return true;
 }
 
+// --- Funny player-vs-player bump events ---
+const BUMP_LINES = [
+  '💥 {a} and {b} bonked heads!',
+  '🏈 {a} body-slammed {b}!',
+  '🕺 {a} and {b} did the bump!',
+  '🚀 {b} got yeeted by {a}!',
+  '🏒 {a} hip-checked {b} into next week!',
+  '🐥 {a} and {b} bounced off each other like rubber ducks!',
+  '⚡ Static shock! {a} zapped {b}!',
+  '🤖 {a} and {b} collided. Insurance info exchanged.',
+];
+const bumpCooldown = new Map();
+
 setInterval(() => {
+  const events = [];
   const moved = new Set();
   for (const b of balls) {
     if (!b.awake) continue;
-    stepBall(b);
+    stepBall(b, events);
     moved.add(b);
   }
   for (let i = 0; i < balls.length; i++) {
     for (let j = i + 1; j < balls.length; j++) {
       if (!balls[i].awake && !balls[j].awake) continue;
-      if (collideBalls(balls[i], balls[j])) {
+      if (collideBalls(balls[i], balls[j], events)) {
         moved.add(balls[i]);
         moved.add(balls[j]);
       }
     }
   }
+  // players dribble balls by walking into them
+  for (const p of players.values()) {
+    for (const b of balls) {
+      if (b.pos.y > 1.6) continue;
+      const dx = b.pos.x - p.pos.x;
+      const dz = b.pos.z - p.pos.z;
+      const d2 = dx * dx + dz * dz;
+      const minD = 0.75;
+      if (d2 > minD * minD) continue;
+      const d = Math.sqrt(d2) || 0.001;
+      const nx = dx / d, nz = dz / d;
+      const wasAsleep = !b.awake;
+      b.pos.x = p.pos.x + nx * minD;
+      b.pos.z = p.pos.z + nz * minD;
+      const push = 3.2 + Math.random() * 1.5;
+      const vn = b.vel.x * nx + b.vel.z * nz;
+      if (vn < push) {
+        b.vel.x += (push - vn) * nx;
+        b.vel.z += (push - vn) * nz;
+        b.vel.y = Math.max(b.vel.y, 1 + Math.random() * 0.8);
+      }
+      b.awake = true;
+      moved.add(b);
+      if (wasAsleep) events.push({ i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, s: 2.5 });
+    }
+  }
+
   if (moved.size) {
     broadcast({ t: 'balls', b: [...moved].map(b => ({ i: b.i, pos: b.pos, vel: b.vel })) });
+  }
+  if (events.length) broadcast({ t: 'bounce', e: events.slice(0, 10) });
+
+  // player bumps
+  const ps = [...players.values()];
+  const now = Date.now();
+  for (let i = 0; i < ps.length; i++) {
+    for (let j = i + 1; j < ps.length; j++) {
+      const a = ps[i], c = ps[j];
+      const dx = a.pos.x - c.pos.x;
+      const dz = a.pos.z - c.pos.z;
+      if (dx * dx + dz * dz > 0.9 * 0.9) continue;
+      const key = `${a.id}:${c.id}`;
+      if (now - (bumpCooldown.get(key) || 0) < 3000) continue;
+      bumpCooldown.set(key, now);
+      const mega = Math.random() < 0.25;
+      let msg = BUMP_LINES[(Math.random() * BUMP_LINES.length) | 0]
+        .replace('{a}', a.name).replace('{b}', c.name);
+      if (mega) msg = '💢 MEGA BONK! ' + msg;
+      const len = Math.hypot(dx, dz) || 1;
+      broadcast({
+        t: 'bump', aId: a.id, bId: c.id, msg, mega,
+        x: (a.pos.x + c.pos.x) / 2, z: (a.pos.z + c.pos.z) / 2,
+        nx: dx / len, nz: dz / len,
+      });
+    }
   }
 }, DT * 1000);
 
@@ -147,6 +231,7 @@ wss.on('connection', (ws) => {
   ws.on('message', (raw) => {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
+    if (!msg || typeof msg !== 'object') return;
 
     if (msg.t === 'join' && !joined) {
       joined = true;
@@ -194,22 +279,29 @@ wss.on('connection', (ws) => {
       }
       case 'draw': {
         if (Array.isArray(msg.segs)) {
-          const segs = msg.segs.slice(0, 50).map(s => ({
-            x0: +s.x0, y0: +s.y0, x1: +s.x1, y1: +s.y1,
-            color: String(s.color || '#fff').slice(0, 9),
-            size: Math.max(1, Math.min(30, +s.size || 4)),
-          })).filter(s => [s.x0, s.y0, s.x1, s.y1].every(Number.isFinite));
+          const segs = msg.segs.slice(0, 50).filter(s => s &&
+            [s.x0, s.y0, s.x1, s.y1].every(value => Number.isFinite(value) && value >= 0 && value <= 1) &&
+            s.surface === 'board' && /^#[\da-f]{6}$/i.test(s.color) &&
+            Number.isFinite(s.size) && Number.isFinite(s.opacity) &&
+            ['round', 'square', 'marker', 'eraser'].includes(s.tool)
+          ).map(s => ({
+            surface: s.surface, x0: s.x0, y0: s.y0, x1: s.x1, y1: s.y1,
+            color: s.color, size: Math.max(1, Math.min(80, s.size)),
+            opacity: Math.max(0.05, Math.min(1, s.opacity)), tool: s.tool,
+          }));
           if (segs.length) {
+            try {
+              fs.writeSync(paintFd, JSON.stringify(segs) + '\n');
+              fs.fsyncSync(paintFd);
+            } catch (error) {
+              console.error('Could not save paint:', error.message);
+              send(ws, { t: 'paintError', message: 'Paint could not be saved. Please try again later.' });
+              break;
+            }
             strokes.push(...segs);
-            if (strokes.length > MAX_STROKES) strokes.splice(0, strokes.length - MAX_STROKES);
-            broadcast({ t: 'draw', segs }, id);
+            broadcast({ t: 'draw', segs });
           }
         }
-        break;
-      }
-      case 'clearBoard': {
-        strokes.length = 0;
-        broadcast({ t: 'clearBoard' });
         break;
       }
       case 'kick': {
@@ -231,6 +323,7 @@ wss.on('connection', (ws) => {
         b.vel.z += ((+dir.z || 0) / len) * power;
         b.vel.y += up * power * 0.7;
         b.awake = true;
+        broadcast({ t: 'kicked', i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, p: power });
         break;
       }
     }
@@ -242,5 +335,5 @@ wss.on('connection', (ws) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Neon room running at http://localhost:${PORT}`);
+  console.log(`Neon room running at http://localhost:${server.address().port}`);
 });
