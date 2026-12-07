@@ -271,7 +271,73 @@ jukebox.position.set(ROOM.halfW - 1.6, 0, ROOM.halfD - 1.6);
 jukebox.rotation.y = -Math.PI * 0.75; // face room center
 scene.add(jukebox);
 
-// ---------- Corner mirror ----------
+// ---------- Dressing room (front-left corner, houses the mirror) ----------
+const DRESS = {
+  minX: -ROOM.halfW, maxX: -ROOM.halfW + 3.4,
+  minZ: ROOM.halfD - 3.4, maxZ: ROOM.halfD,
+  height: 2.8, doorX: -ROOM.halfW + 1.8, // solid front wall spans minX..doorX; doorway doorX..maxX
+  wallT: 0.12,
+};
+function partition(len, px, pz, ry) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(len, DRESS.height, DRESS.wallT), wallMat);
+  m.position.set(px, DRESS.height / 2, pz); m.rotation.y = ry;
+  scene.add(m);
+}
+partition(DRESS.maxZ - DRESS.minZ, DRESS.maxX, (DRESS.minZ + DRESS.maxZ) / 2, Math.PI / 2); // side wall
+partition(DRESS.doorX - DRESS.minX, (DRESS.minX + DRESS.doorX) / 2, DRESS.minZ, 0); // front wall (doorway beside it)
+// neon trim along the partition tops + glowing doorway posts
+strip(DRESS.maxZ - DRESS.minZ, 0xff2d95, DRESS.maxX, DRESS.height + 0.03, (DRESS.minZ + DRESS.maxZ) / 2, Math.PI / 2);
+strip(DRESS.maxX - DRESS.minX, 0xff2d95, (DRESS.minX + DRESS.maxX) / 2, DRESS.height + 0.03, DRESS.minZ, 0);
+for (const x of [DRESS.doorX, DRESS.maxX - 0.08]) {
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, DRESS.height, 0.06), new THREE.MeshBasicMaterial({ color: 0x00f0ff }));
+  post.position.set(x, DRESS.height / 2, DRESS.minZ);
+  scene.add(post);
+}
+// warm vanity light
+const dressLight = new THREE.PointLight(0xffb3d1, 10, 7);
+dressLight.position.set((DRESS.minX + DRESS.maxX) / 2, DRESS.height - 0.4, (DRESS.minZ + DRESS.maxZ) / 2);
+scene.add(dressLight);
+// clothes rack along the left wall
+const rack = new THREE.Group();
+const rackMat = new THREE.MeshStandardMaterial({ color: 0x8899aa, metalness: 0.9, roughness: 0.3 });
+const rackBar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.7, 8), rackMat);
+rackBar.rotation.x = Math.PI / 2; rackBar.position.y = 1.7;
+rack.add(rackBar);
+for (const dz of [-0.85, 0.85]) {
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.7, 8), rackMat);
+  post.position.set(0, 0.85, dz);
+  rack.add(post);
+}
+[0xff2d95, 0x00f0ff, 0x39ff14, 0xffe900, 0xb026ff].forEach((c, i) => {
+  const cloth = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.26, 0.8),
+    new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, side: THREE.DoubleSide, emissive: c, emissiveIntensity: 0.15 })
+  );
+  cloth.rotation.y = Math.PI / 2;
+  cloth.position.set(0, 1.28, -0.6 + i * 0.3);
+  rack.add(cloth);
+});
+rack.position.set(DRESS.minX + 0.45, 0, DRESS.minZ + 1.1);
+scene.add(rack);
+// partition walls are solid: push the local player out if they walk into one
+const DRESS_WALLS = [
+  { minX: DRESS.maxX - DRESS.wallT / 2, maxX: DRESS.maxX + DRESS.wallT / 2, minZ: DRESS.minZ, maxZ: DRESS.maxZ },
+  { minX: DRESS.minX, maxX: DRESS.doorX, minZ: DRESS.minZ - DRESS.wallT / 2, maxZ: DRESS.minZ + DRESS.wallT / 2 },
+];
+function collideDressing(p, r = 0.4) {
+  for (const w of DRESS_WALLS) {
+    const minX = w.minX - r, maxX = w.maxX + r, minZ = w.minZ - r, maxZ = w.maxZ + r;
+    if (p.x <= minX || p.x >= maxX || p.z <= minZ || p.z >= maxZ) continue;
+    const dxl = p.x - minX, dxr = maxX - p.x, dzl = p.z - minZ, dzr = maxZ - p.z;
+    const m = Math.min(dxl, dxr, dzl, dzr);
+    if (m === dxl) p.x = minX;
+    else if (m === dxr) p.x = maxX;
+    else if (m === dzl) p.z = minZ;
+    else p.z = maxZ;
+  }
+}
+
+// ---------- Mirror (inside the dressing room) ----------
 const mirrorGroup = new THREE.Group();
 const MIRROR = { w: 1.1, h: 1.7 };
 const mirror = new Reflector(new THREE.PlaneGeometry(MIRROR.w, MIRROR.h), {
@@ -287,7 +353,7 @@ const mirrorFrame = new THREE.Mesh(
 mirrorFrame.position.z = -0.02;
 mirrorGroup.add(mirror, mirrorFrame);
 mirrorGroup.position.set(-ROOM.halfW + 1.1, 1.5, ROOM.halfD - 1.1);
-mirrorGroup.rotation.y = Math.PI * 0.75; // span the corner, facing room center
+mirrorGroup.rotation.y = Math.PI * 0.75; // span the corner, facing the dressing-room doorway
 scene.add(mirrorGroup);
 // Show the local player's avatar only inside the reflection.
 // Perf: skip the reflection render when far away (fog hides it) and
@@ -1005,6 +1071,7 @@ function animate() {
       pos.add(move);
       pos.x = Math.max(-ROOM.halfW + 0.4, Math.min(ROOM.halfW - 0.4, pos.x));
       pos.z = Math.max(-ROOM.halfD + 0.4, Math.min(ROOM.halfD - 0.4, pos.z));
+      collideDressing(pos);
     }
     // Bump knockback
     if (bumpVel.lengthSq() > 0.0004) {
@@ -1012,6 +1079,7 @@ function animate() {
       bumpVel.multiplyScalar(Math.exp(-5 * dt));
       pos.x = Math.max(-ROOM.halfW + 0.4, Math.min(ROOM.halfW - 0.4, pos.x));
       pos.z = Math.max(-ROOM.halfD + 0.4, Math.min(ROOM.halfD - 0.4, pos.z));
+      collideDressing(pos);
     }
     camera.position.copy(pos);
     camera.rotation.set(0, 0, 0);

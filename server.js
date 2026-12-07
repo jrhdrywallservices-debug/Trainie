@@ -43,6 +43,17 @@ const balls = BALL_COLORS.map((color, i) => ({
   awake: false,
 }));
 
+// Dressing room partitions in the front-left corner (kept in sync with public/index.html)
+const DRESS = {
+  minX: -ROOM.halfW, maxX: -ROOM.halfW + 3.4,
+  minZ: ROOM.halfD - 3.4, maxZ: ROOM.halfD,
+  height: 2.8, doorX: -ROOM.halfW + 1.8, wallT: 0.12,
+};
+const DRESS_WALLS = [
+  { minX: DRESS.maxX - DRESS.wallT / 2, maxX: DRESS.maxX + DRESS.wallT / 2, minZ: DRESS.minZ, maxZ: DRESS.maxZ },
+  { minX: DRESS.minX, maxX: DRESS.doorX, minZ: DRESS.minZ - DRESS.wallT / 2, maxZ: DRESS.minZ + DRESS.wallT / 2 },
+];
+
 // --- Music (first .mp3 in public/music, playback position shared via start time) ---
 let musicUrl = null;
 try {
@@ -98,6 +109,20 @@ function stepBall(b, events) {
   if (b.pos.x < -limX) { b.pos.x = -limX; impact = Math.max(impact, Math.abs(b.vel.x)); b.vel.x = Math.abs(b.vel.x) * BOUNCE; }
   if (b.pos.z > limZ) { b.pos.z = limZ; impact = Math.max(impact, Math.abs(b.vel.z)); b.vel.z = -Math.abs(b.vel.z) * BOUNCE; }
   if (b.pos.z < -limZ) { b.pos.z = -limZ; impact = Math.max(impact, Math.abs(b.vel.z)); b.vel.z = Math.abs(b.vel.z) * BOUNCE; }
+  // dressing-room partitions (mirrors public/index.html DRESS; balls can fly over the top)
+  if (b.pos.y - BALL_RADIUS < DRESS.height) {
+    for (const w of DRESS_WALLS) {
+      const minX = w.minX - BALL_RADIUS, maxX = w.maxX + BALL_RADIUS;
+      const minZ = w.minZ - BALL_RADIUS, maxZ = w.maxZ + BALL_RADIUS;
+      if (b.pos.x <= minX || b.pos.x >= maxX || b.pos.z <= minZ || b.pos.z >= maxZ) continue;
+      const dxl = b.pos.x - minX, dxr = maxX - b.pos.x, dzl = b.pos.z - minZ, dzr = maxZ - b.pos.z;
+      const m = Math.min(dxl, dxr, dzl, dzr);
+      if (m === dxl) { b.pos.x = minX; impact = Math.max(impact, Math.abs(b.vel.x)); b.vel.x = -Math.abs(b.vel.x) * BOUNCE; }
+      else if (m === dxr) { b.pos.x = maxX; impact = Math.max(impact, Math.abs(b.vel.x)); b.vel.x = Math.abs(b.vel.x) * BOUNCE; }
+      else if (m === dzl) { b.pos.z = minZ; impact = Math.max(impact, Math.abs(b.vel.z)); b.vel.z = -Math.abs(b.vel.z) * BOUNCE; }
+      else { b.pos.z = maxZ; impact = Math.max(impact, Math.abs(b.vel.z)); b.vel.z = Math.abs(b.vel.z) * BOUNCE; }
+    }
+  }
 
   if (impact > 2.2) events.push({ i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, s: impact });
 
