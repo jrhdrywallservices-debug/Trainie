@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: rumpus-room
+    name: jrh-rumpus-room
     runtime: node
     plan: free
     buildCommand: npm ci
