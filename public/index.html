@@ -204,6 +204,9 @@ import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Constants ----------
 const ROOM = { halfW: 10, halfD: 10, height: 6 };
+// Dressing-room annex attached outside the left wall, entered through a doorway
+const ANNEX = { minX: -ROOM.halfW - 3.4, maxX: -ROOM.halfW, minZ: ROOM.halfD - 3.4, maxZ: ROOM.halfD, height: 3.2 };
+const DOOR = { z0: ROOM.halfD - 2.8, z1: ROOM.halfD - 1.0, height: 2.3 };
 const EYE = 1.6;
 const SPEED = 5.2;
 const BALL_RADIUS = 0.45;
@@ -251,7 +254,10 @@ function wall(w, h, px, py, pz, ry) {
 }
 wall(ROOM.halfW * 2, ROOM.height, 0, ROOM.height / 2, -ROOM.halfD, 0);
 wall(ROOM.halfW * 2, ROOM.height, 0, ROOM.height / 2, ROOM.halfD, Math.PI);
-wall(ROOM.halfD * 2, ROOM.height, -ROOM.halfW, ROOM.height / 2, 0, Math.PI / 2);
+// left wall is split around the dressing-room doorway
+wall(DOOR.z0 + ROOM.halfD, ROOM.height, -ROOM.halfW, ROOM.height / 2, (DOOR.z0 - ROOM.halfD) / 2, Math.PI / 2);
+wall(ROOM.halfD - DOOR.z1, ROOM.height, -ROOM.halfW, ROOM.height / 2, (DOOR.z1 + ROOM.halfD) / 2, Math.PI / 2);
+wall(DOOR.z1 - DOOR.z0, ROOM.height - DOOR.height, -ROOM.halfW, (DOOR.height + ROOM.height) / 2, (DOOR.z0 + DOOR.z1) / 2, Math.PI / 2);
 wall(ROOM.halfD * 2, ROOM.height, ROOM.halfW, ROOM.height / 2, 0, -Math.PI / 2);
 const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.halfW * 2, ROOM.halfD * 2), wallMat);
 ceil.rotation.x = Math.PI / 2; ceil.position.y = ROOM.height;
@@ -323,33 +329,36 @@ jukebox.position.set(ROOM.halfW - 1.6, 0, ROOM.halfD - 1.6);
 jukebox.rotation.y = -Math.PI * 0.75; // face room center
 scene.add(jukebox);
 
-// ---------- Dressing room (front-left corner, houses the mirror) ----------
-const DRESS = {
-  minX: -ROOM.halfW, maxX: -ROOM.halfW + 3.4,
-  minZ: ROOM.halfD - 3.4, maxZ: ROOM.halfD,
-  height: 2.8, doorX: -ROOM.halfW + 1.8, // solid front wall spans minX..doorX; doorway doorX..maxX
-  wallT: 0.12,
-};
-function partition(len, px, pz, ry) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(len, DRESS.height, DRESS.wallT), wallMat);
-  m.position.set(px, DRESS.height / 2, pz); m.rotation.y = ry;
-  scene.add(m);
-}
-partition(DRESS.maxZ - DRESS.minZ, DRESS.maxX, (DRESS.minZ + DRESS.maxZ) / 2, Math.PI / 2); // side wall
-partition(DRESS.doorX - DRESS.minX, (DRESS.minX + DRESS.doorX) / 2, DRESS.minZ, 0); // front wall (doorway beside it)
-// neon trim along the partition tops + glowing doorway posts
-strip(DRESS.maxZ - DRESS.minZ, 0xff2d95, DRESS.maxX, DRESS.height + 0.03, (DRESS.minZ + DRESS.maxZ) / 2, Math.PI / 2);
-strip(DRESS.maxX - DRESS.minX, 0xff2d95, (DRESS.minX + DRESS.maxX) / 2, DRESS.height + 0.03, DRESS.minZ, 0);
-for (const x of [DRESS.doorX, DRESS.maxX - 0.08]) {
-  const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, DRESS.height, 0.06), new THREE.MeshBasicMaterial({ color: 0x00f0ff }));
-  post.position.set(x, DRESS.height / 2, DRESS.minZ);
+// ---------- Dressing room (separate annex through the doorway in the left wall) ----------
+const AN = { cx: (ANNEX.minX + ANNEX.maxX) / 2, cz: (ANNEX.minZ + ANNEX.maxZ) / 2, w: ANNEX.maxX - ANNEX.minX, d: ANNEX.maxZ - ANNEX.minZ };
+// floor + ceiling
+const annexFloor = new THREE.Mesh(new THREE.PlaneGeometry(AN.w, AN.d), floor.material);
+annexFloor.rotation.x = -Math.PI / 2;
+annexFloor.position.set(AN.cx, 0, AN.cz);
+scene.add(annexFloor);
+const annexCeil = new THREE.Mesh(new THREE.PlaneGeometry(AN.w, AN.d), wallMat);
+annexCeil.rotation.x = Math.PI / 2;
+annexCeil.position.set(AN.cx, ANNEX.height, AN.cz);
+scene.add(annexCeil);
+// walls (the shared wall with the doorway belongs to the main room)
+wall(AN.d, ANNEX.height, ANNEX.minX, ANNEX.height / 2, AN.cz, Math.PI / 2);
+wall(AN.w, ANNEX.height, AN.cx, ANNEX.height / 2, ANNEX.minZ, 0);
+wall(AN.w, ANNEX.height, AN.cx, ANNEX.height / 2, ANNEX.maxZ, Math.PI);
+// neon trim along the annex floor edges + glowing door frame
+strip(AN.d, 0xff2d95, ANNEX.minX + 0.04, 0.04, AN.cz, Math.PI / 2);
+strip(AN.w, 0xff2d95, AN.cx, 0.04, ANNEX.minZ + 0.04, 0);
+strip(AN.w, 0xff2d95, AN.cx, 0.04, ANNEX.maxZ - 0.04, 0);
+for (const z of [DOOR.z0, DOOR.z1]) {
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, DOOR.height, 0.08), new THREE.MeshBasicMaterial({ color: 0x00f0ff }));
+  post.position.set(-ROOM.halfW, DOOR.height / 2, z);
   scene.add(post);
 }
+strip(DOOR.z1 - DOOR.z0, 0x00f0ff, -ROOM.halfW, DOOR.height, (DOOR.z0 + DOOR.z1) / 2, Math.PI / 2);
 // warm vanity light
-const dressLight = new THREE.PointLight(0xffb3d1, 10, 7);
-dressLight.position.set((DRESS.minX + DRESS.maxX) / 2, DRESS.height - 0.4, (DRESS.minZ + DRESS.maxZ) / 2);
+const dressLight = new THREE.PointLight(0xffb3d1, 12, 8);
+dressLight.position.set(AN.cx, ANNEX.height - 0.5, AN.cz);
 scene.add(dressLight);
-// clothes rack along the left wall
+// clothes rack along the annex's north wall
 const rack = new THREE.Group();
 const rackMat = new THREE.MeshStandardMaterial({ color: 0x8899aa, metalness: 0.9, roughness: 0.3 });
 const rackBar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.7, 8), rackMat);
@@ -369,23 +378,23 @@ for (const dz of [-0.85, 0.85]) {
   cloth.position.set(0, 1.28, -0.6 + i * 0.3);
   rack.add(cloth);
 });
-rack.position.set(DRESS.minX + 0.45, 0, DRESS.minZ + 1.1);
+rack.rotation.y = Math.PI / 2; // bar runs along x, against the north wall
+rack.position.set(AN.cx, 0, ANNEX.minZ + 0.45);
 scene.add(rack);
-// partition walls are solid: push the local player out if they walk into one
-const DRESS_WALLS = [
-  { minX: DRESS.maxX - DRESS.wallT / 2, maxX: DRESS.maxX + DRESS.wallT / 2, minZ: DRESS.minZ, maxZ: DRESS.maxZ },
-  { minX: DRESS.minX, maxX: DRESS.doorX, minZ: DRESS.minZ - DRESS.wallT / 2, maxZ: DRESS.minZ + DRESS.wallT / 2 },
-];
-function collideDressing(p, r = 0.4) {
-  for (const w of DRESS_WALLS) {
-    const minX = w.minX - r, maxX = w.maxX + r, minZ = w.minZ - r, maxZ = w.maxZ + r;
-    if (p.x <= minX || p.x >= maxX || p.z <= minZ || p.z >= maxZ) continue;
-    const dxl = p.x - minX, dxr = maxX - p.x, dzl = p.z - minZ, dzr = maxZ - p.z;
-    const m = Math.min(dxl, dxr, dzl, dzr);
-    if (m === dxl) p.x = minX;
-    else if (m === dxr) p.x = maxX;
-    else if (m === dzl) p.z = minZ;
-    else p.z = maxZ;
+
+// Keep the local player inside the two connected rooms.
+function clampPlayer(p, r = 0.4) {
+  if (p.x > -ROOM.halfW) {
+    p.x = Math.min(ROOM.halfW - r, p.x);
+    p.z = Math.max(-ROOM.halfD + r, Math.min(ROOM.halfD - r, p.z));
+  } else {
+    p.x = Math.max(ANNEX.minX + r, p.x);
+    p.z = Math.max(ANNEX.minZ + r, Math.min(ANNEX.maxZ - r, p.z));
+  }
+  // shared wall is solid except the doorway
+  const inDoorZ = p.z >= DOOR.z0 + r && p.z <= DOOR.z1 - r;
+  if (!inDoorZ && Math.abs(p.x + ROOM.halfW) < r) {
+    p.x = p.x > -ROOM.halfW ? -ROOM.halfW + r : -ROOM.halfW - r;
   }
 }
 
@@ -404,8 +413,8 @@ const mirrorFrame = new THREE.Mesh(
 );
 mirrorFrame.position.z = -0.02;
 mirrorGroup.add(mirror, mirrorFrame);
-mirrorGroup.position.set(-ROOM.halfW + 1.1, 1.5, ROOM.halfD - 1.1);
-mirrorGroup.rotation.y = Math.PI * 0.75; // span the corner, facing the dressing-room doorway
+mirrorGroup.position.set(ANNEX.minX + 0.07, 1.45, AN.cz);
+mirrorGroup.rotation.y = Math.PI / 2; // on the far wall, facing the doorway
 scene.add(mirrorGroup);
 // Show the local player's avatar only inside the reflection.
 // Perf: skip the reflection render when far away (fog hides it) and
@@ -1380,17 +1389,13 @@ function animate() {
       const mag = Math.min(1, move.length());
       move.normalize().multiplyScalar(SPEED * dt * mag);
       pos.add(move);
-      pos.x = Math.max(-ROOM.halfW + 0.4, Math.min(ROOM.halfW - 0.4, pos.x));
-      pos.z = Math.max(-ROOM.halfD + 0.4, Math.min(ROOM.halfD - 0.4, pos.z));
-      collideDressing(pos);
+      clampPlayer(pos);
     }
     // Bump knockback
     if (bumpVel.lengthSq() > 0.0004) {
       pos.addScaledVector(bumpVel, dt);
       bumpVel.multiplyScalar(Math.exp(-5 * dt));
-      pos.x = Math.max(-ROOM.halfW + 0.4, Math.min(ROOM.halfW - 0.4, pos.x));
-      pos.z = Math.max(-ROOM.halfD + 0.4, Math.min(ROOM.halfD - 0.4, pos.z));
-      collideDressing(pos);
+      clampPlayer(pos);
     }
     camera.position.copy(pos);
     camera.rotation.set(0, 0, 0);
