@@ -36,6 +36,11 @@
   #hud b { color: #00f0ff; }
   #brush { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; }
   #status { position: fixed; top: 12px; right: 14px; z-index: 5; font-size: 13px; color: #8d86b8; display: none; }
+  #musicBtn {
+    position: fixed; top: 34px; right: 14px; z-index: 5; display: none;
+    width: 40px; height: 40px; border-radius: 50%; border: 1px solid #b026ff;
+    background: #b026ff22; font-size: 18px; cursor: pointer; touch-action: none;
+  }
   #crosshair {
     position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 5;
     width: 6px; height: 6px; border-radius: 50%; background: #ffffffbb;
@@ -98,6 +103,7 @@
   <b>1&ndash;8</b> color <span id="brush"></span> &nbsp;|&nbsp; <b>X</b> clear board &nbsp;|&nbsp; <b>Esc</b> release mouse
 </div>
 <div id="status"></div>
+<button id="musicBtn" title="Toggle music">🔊</button>
 <div id="crosshair"></div>
 <div id="toast"></div>
 <div id="colorBar" class="touch-ui"></div>
@@ -223,6 +229,64 @@ ballMesh.position.set(0, BALL_RADIUS, 0);
 scene.add(ballMesh);
 const ballTarget = { pos: new THREE.Vector3(0, BALL_RADIUS, 0), vel: new THREE.Vector3() };
 
+// ---------- Jukebox ----------
+const jukebox = new THREE.Group();
+const jbBody = new THREE.Mesh(
+  new THREE.BoxGeometry(1.1, 1.6, 0.8),
+  new THREE.MeshStandardMaterial({ color: 0x0c0820, roughness: 0.4, metalness: 0.5, emissive: 0xb026ff, emissiveIntensity: 0.25 })
+);
+jbBody.position.y = 0.8;
+const jbRing = new THREE.Mesh(
+  new THREE.TorusGeometry(0.34, 0.05, 10, 32),
+  new THREE.MeshBasicMaterial({ color: 0xb026ff })
+);
+jbRing.position.set(0, 0.85, 0.42);
+const jbCone = new THREE.Mesh(
+  new THREE.CircleGeometry(0.3, 24),
+  new THREE.MeshStandardMaterial({ color: 0x05030a, emissive: 0xb026ff, emissiveIntensity: 0.5 })
+);
+jbCone.position.set(0, 0.85, 0.41);
+const jbLight = new THREE.PointLight(0xb026ff, 6, 10);
+jbLight.position.set(0, 1.4, 0.6);
+jukebox.add(jbBody, jbRing, jbCone, jbLight);
+jukebox.position.set(ROOM.halfW - 1.6, 0, ROOM.halfD - 1.6);
+jukebox.rotation.y = -Math.PI * 0.75; // face room center
+scene.add(jukebox);
+
+// ---------- Music ----------
+let musicAudio = null;
+let musicAnalyser = null;
+let musicMuted = false;
+
+function startMusic(music) {
+  if (!music || !music.url || musicAudio) return;
+  const listener = new THREE.AudioListener();
+  camera.add(listener);
+  musicAudio = new THREE.PositionalAudio(listener);
+  jukebox.add(musicAudio);
+  musicAudio.position.set(0, 0.85, 0.5);
+  new THREE.AudioLoader().load(music.url, buffer => {
+    musicAudio.setBuffer(buffer);
+    musicAudio.setLoop(true);
+    musicAudio.setRefDistance(5);
+    musicAudio.setRolloffFactor(1.1);
+    musicAudio.setVolume(musicMuted ? 0 : 0.9);
+    musicAudio.offset = (music.elapsed || 0) % buffer.duration;
+    musicAudio.play();
+    musicAnalyser = new THREE.AudioAnalyser(musicAudio, 32);
+  });
+}
+
+function toggleMusic() {
+  musicMuted = !musicMuted;
+  if (musicAudio && musicAudio.buffer) musicAudio.setVolume(musicMuted ? 0 : 0.9);
+  document.getElementById('musicBtn').textContent = musicMuted ? '🔇' : '🔊';
+}
+document.getElementById('musicBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  toggleMusic();
+});
+
 // ---------- Remote players ----------
 const remotes = new Map(); // id -> { group, target: {pos, ry}, name }
 
@@ -284,6 +348,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (!joined) return;
   if (e.code === 'KeyE') tryKick();
+  if (e.code === 'KeyM') toggleMusic();
   if (e.code === 'KeyX') { resetBoard(); boardTex.needsUpdate = true; wsSend({ t: 'clearBoard' }); toast('Board cleared'); }
   const n = parseInt(e.key, 10);
   if (n >= 1 && n <= 8) { brushColor = PALETTE[n - 1]; updateBrushHud(); }
@@ -502,6 +567,10 @@ function connect(name) {
         document.body.classList.add('joined');
         document.getElementById('overlay').style.display = 'none';
         for (const id of ['hud', 'status', 'crosshair']) document.getElementById(id).style.display = 'block';
+        if (msg.music) {
+          document.getElementById('musicBtn').style.display = 'block';
+          startMusic(msg.music);
+        }
         updateBrushHud(); updateStatus(); updateSwatches();
         if (!IS_TOUCH) renderer.domElement.requestPointerLock();
         break;
@@ -532,6 +601,9 @@ document.getElementById('nameInput').onkeydown = e => { if (e.key === 'Enter') j
 function join() {
   const name = document.getElementById('nameInput').value.trim() || 'Guest';
   document.getElementById('joinBtn').disabled = true;
+  // Unlock audio during this user gesture so the jukebox can start later.
+  const ctx = THREE.AudioContext.getContext();
+  if (ctx.state === 'suspended') ctx.resume();
   connect(name);
 }
 
@@ -624,6 +696,14 @@ function animate() {
   const pulse = 1 + Math.sin(now * 0.002) * 0.12;
   pink.intensity = 40 * pulse;
   cyan.intensity = 40 * (2 - pulse) * 0.5 + 20;
+
+  // Jukebox reacts to the music
+  if (musicAnalyser && !musicMuted) {
+    const level = musicAnalyser.getAverageFrequency() / 255;
+    jbRing.scale.setScalar(1 + level * 0.45);
+    jbCone.material.emissiveIntensity = 0.3 + level * 2.2;
+    jbLight.intensity = 4 + level * 22;
+  }
 
   renderer.render(scene, camera);
 }

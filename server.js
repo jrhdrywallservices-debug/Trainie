@@ -1,4 +1,5 @@
 const path = require('path');
+const fs = require('fs');
 const http = require('http');
 const express = require('express');
 const { WebSocketServer } = require('ws');
@@ -27,6 +28,15 @@ const ball = {
   pos: { x: 0, y: BALL_RADIUS, z: 0 },
   vel: { x: 0, y: 0, z: 0 },
 };
+
+// --- Music (first .mp3 in public/music, playback position shared via start time) ---
+let musicUrl = null;
+try {
+  const files = fs.readdirSync(path.join(__dirname, 'public', 'music'))
+    .filter(f => f.toLowerCase().endsWith('.mp3')).sort();
+  if (files.length) musicUrl = '/music/' + encodeURIComponent(files[0]);
+} catch {}
+const musicStart = Date.now();
 
 function send(ws, msg) {
   if (ws.readyState === 1) ws.send(JSON.stringify(msg));
@@ -114,6 +124,7 @@ wss.on('connection', (ws) => {
           .map(p => ({ id: p.id, name: p.name, color: p.color, pos: p.pos, ry: p.ry })),
         strokes,
         ball: { pos: ball.pos, vel: ball.vel },
+        music: musicUrl ? { url: musicUrl, elapsed: (Date.now() - musicStart) / 1000 } : null,
         room: ROOM,
       });
       broadcast({ t: 'playerJoined', id, name, color, pos: player.pos, ry: player.ry }, id);
