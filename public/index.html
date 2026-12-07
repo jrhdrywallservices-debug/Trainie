@@ -218,16 +218,19 @@ function drawSeg(s) {
   boardTex.needsUpdate = true;
 }
 
-// ---------- Ball ----------
-const ballMesh = new THREE.Mesh(
-  new THREE.SphereGeometry(BALL_RADIUS, 32, 24),
-  new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffe900, emissiveIntensity: 1.6, roughness: 0.3 })
-);
-const ballLight = new THREE.PointLight(0xffe900, 10, 8);
-ballMesh.add(ballLight);
-ballMesh.position.set(0, BALL_RADIUS, 0);
-scene.add(ballMesh);
-const ballTarget = { pos: new THREE.Vector3(0, BALL_RADIUS, 0), vel: new THREE.Vector3() };
+// ---------- Balls ----------
+const BALL_COLORS = [0xffe900, 0x00f0ff, 0xff2d95, 0x39ff14, 0xb026ff];
+const balls = BALL_COLORS.map((color, i) => {
+  const mesh = new THREE.Mesh(
+    new THREE.SphereGeometry(BALL_RADIUS, 32, 24),
+    new THREE.MeshStandardMaterial({ color: 0x111111, emissive: color, emissiveIntensity: 1.6, roughness: 0.3 })
+  );
+  const light = new THREE.PointLight(color, 6, 6);
+  mesh.add(light);
+  mesh.position.set((i - 2) * 1.8, BALL_RADIUS, i % 2 ? 2.2 : -2.2);
+  scene.add(mesh);
+  return { mesh, target: { pos: mesh.position.clone(), vel: new THREE.Vector3() } };
+});
 
 // ---------- Jukebox ----------
 const jukebox = new THREE.Group();
@@ -394,13 +397,19 @@ function screenBoardHit(cx, cy) {
 }
 
 function tryKick() {
-  const dx = ballTarget.pos.x - pos.x;
-  const dz = ballTarget.pos.z - pos.z;
-  if (dx * dx + dz * dz > 3 * 3) return;
+  // Kick the nearest ball within reach.
+  let best = -1, bestD = 3 * 3;
+  balls.forEach((b, i) => {
+    const dx = b.target.pos.x - pos.x;
+    const dz = b.target.pos.z - pos.z;
+    const d = dx * dx + dz * dz;
+    if (d < bestD) { bestD = d; best = i; }
+  });
+  if (best < 0) return;
   const dir = new THREE.Vector3();
   camera.getWorldDirection(dir);
   dir.y = Math.max(dir.y, 0.1) + 0.25;
-  wsSend({ t: 'kick', dir: { x: dir.x, y: dir.y, z: dir.z }, power: 9 });
+  wsSend({ t: 'kick', i: best, dir: { x: dir.x, y: dir.y, z: dir.z } });
 }
 
 // ---------- Touch controls ----------
@@ -561,8 +570,14 @@ function connect(name) {
         msg.players.forEach(addRemote);
         resetBoard();
         msg.strokes.forEach(drawSeg);
-        ballTarget.pos.set(msg.ball.pos.x, msg.ball.pos.y, msg.ball.pos.z);
-        ballMesh.position.copy(ballTarget.pos);
+        if (Array.isArray(msg.balls)) {
+          msg.balls.forEach(u => {
+            const b = balls[u.i];
+            if (!b) return;
+            b.target.pos.set(u.pos.x, u.pos.y, u.pos.z);
+            b.mesh.position.copy(b.target.pos);
+          });
+        }
         joined = true;
         document.body.classList.add('joined');
         document.getElementById('overlay').style.display = 'none';
@@ -588,9 +603,13 @@ function connect(name) {
       }
       case 'draw': msg.segs.forEach(drawSeg); break;
       case 'clearBoard': resetBoard(); boardTex.needsUpdate = true; break;
-      case 'ball':
-        ballTarget.pos.set(msg.pos.x, msg.pos.y, msg.pos.z);
-        ballTarget.vel.set(msg.vel.x, msg.vel.y, msg.vel.z);
+      case 'balls':
+        msg.b.forEach(u => {
+          const b = balls[u.i];
+          if (!b) return;
+          b.target.pos.set(u.pos.x, u.pos.y, u.pos.z);
+          b.target.vel.set(u.vel.x, u.vel.y, u.vel.z);
+        });
         break;
     }
   };
@@ -673,10 +692,12 @@ function animate() {
       lastDrawSent = now;
     }
 
-    // Ball interpolation + local extrapolation
-    ballMesh.position.lerp(ballTarget.pos, Math.min(1, dt * 12));
-    ballMesh.rotation.x += ballTarget.vel.z * dt * 2;
-    ballMesh.rotation.z -= ballTarget.vel.x * dt * 2;
+    // Ball interpolation + spin
+    for (const b of balls) {
+      b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 12));
+      b.mesh.rotation.x += b.target.vel.z * dt * 2;
+      b.mesh.rotation.z -= b.target.vel.x * dt * 2;
+    }
 
     // Remote player interpolation
     for (const r of remotes.values()) {
