@@ -68,10 +68,10 @@ function broadcast(msg, exceptId = null) {
 }
 
 // --- Ball physics (server-authoritative) ---
-const GRAVITY = -18;
-const BOUNCE = 0.72;
+const GRAVITY = -22;
+const BOUNCE = 0.75;
 const AIR_FRICTION = 0.995;
-const GROUND_FRICTION = 0.985;
+const GROUND_FRICTION = 0.982;
 const DT = 1 / 30;
 
 function stepBall(b, events) {
@@ -327,20 +327,31 @@ wss.on('connection', (ws) => {
         // Only allow kicks when the player is actually near that ball.
         const dx = b.pos.x - p.pos.x;
         const dz = b.pos.z - p.pos.z;
-        if (dx * dx + dz * dz > 3.2 * 3.2) break;
+        if (dx * dx + dz * dz > 3.6 * 3.6) break;
         const dir = msg.dir || {};
         const len = Math.hypot(+dir.x || 0, +dir.y || 0, +dir.z || 0) || 1;
-        // Randomized strength: ~30% of kicks are rockets that send the ball flying.
-        const rocket = Math.random() < 0.3;
-        const power = rocket ? 16 + Math.random() * 8 : 7 + Math.random() * 6;
+        // Randomized strength: ~35% of kicks are rockets that send the ball flying.
+        const rocket = Math.random() < 0.35;
+        const power = rocket ? 18 + Math.random() * 8 : 9 + Math.random() * 6;
         const up = rocket
-          ? 0.5 + Math.random() * 0.45
-          : Math.max(0.15, (+dir.y || 0) / len);
-        b.vel.x += ((+dir.x || 0) / len) * power;
-        b.vel.z += ((+dir.z || 0) / len) * power;
-        b.vel.y += up * power * 0.7;
+          ? 0.55 + Math.random() * 0.4
+          : Math.max(0.18, (+dir.y || 0) / len);
+        b.vel.x = b.vel.x * 0.2 + ((+dir.x || 0) / len) * power;
+        b.vel.z = b.vel.z * 0.2 + ((+dir.z || 0) / len) * power;
+        b.vel.y = Math.max(b.vel.y, 0) + up * power * 0.75;
         b.awake = true;
         broadcast({ t: 'kicked', i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, p: power });
+        break;
+      }
+      case 'signal': {
+        const targetPlayer = players.get(msg.target);
+        if (targetPlayer && targetPlayer.ws) {
+          send(targetPlayer.ws, { t: 'signal', from: id, signal: msg.signal });
+        }
+        break;
+      }
+      case 'speaking': {
+        broadcast({ t: 'speaking', id, speaking: !!msg.speaking }, id);
         break;
       }
     }

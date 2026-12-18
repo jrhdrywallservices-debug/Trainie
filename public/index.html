@@ -41,8 +41,17 @@
     width: 40px; height: 40px; border-radius: 50%; border: 1px solid #b026ff;
     background: #b026ff22; font-size: 18px; cursor: pointer; touch-action: none;
   }
-  #exitBtn {
+  #micBtn {
     position: fixed; top: 84px; right: 14px; z-index: 5; display: none;
+    width: 40px; height: 40px; border-radius: 50%; border: 1px solid #39ff14;
+    background: #39ff1422; font-size: 18px; cursor: pointer; touch-action: none;
+    color: #39ff14;
+  }
+  #micBtn.muted {
+    border-color: #ff3131; background: #ff313122; color: #ff3131;
+  }
+  #exitBtn {
+    position: fixed; top: 134px; right: 14px; z-index: 5; display: none;
     width: 40px; height: 40px; border-radius: 50%; border: 1px solid #ff3131;
     background: #ff313122; font-size: 18px; cursor: pointer; touch-action: none;
   }
@@ -77,6 +86,12 @@
     color: #ffe900; font-size: 15px; font-weight: bold; letter-spacing: 1px;
     z-index: 5; text-shadow: 0 0 8px #ffe900; touch-action: none;
   }
+  #jumpBtn {
+    position: fixed; right: 116px; bottom: 46px; width: 72px; height: 72px;
+    border-radius: 50%; border: 2px solid #00f0ff; background: #00f0ff1e;
+    color: #00f0ff; font-size: 14px; font-weight: bold; letter-spacing: 1px;
+    z-index: 5; text-shadow: 0 0 8px #00f0ff; touch-action: none;
+  }
   [hidden] { display: none !important; }
   #mirrorHint {
     position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 6;
@@ -94,10 +109,16 @@
   }
   #overlay #avatarBtn:hover { background: #00f0ff22; }
   #avatarPanel {
-    position: fixed; top: 14px; left: 14px; z-index: 9; width: min(300px, calc(100vw - 28px));
-    max-height: calc(100dvh - 28px); overflow-y: auto; padding: 16px; border-radius: 8px;
-    border: 1px solid #ff2d9566; background: #0a0514f5; box-shadow: 0 12px 32px #0008;
-    display: grid; gap: 14px; font-size: 13px;
+    position: fixed; top: 16px; left: 16px; z-index: 9; width: min(280px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px); overflow-y: auto; padding: 14px; border-radius: 10px;
+    border: 1px solid #ff2d9588; background: #0a0514f5; box-shadow: 0 12px 32px #000c;
+    display: grid; gap: 12px; font-size: 13px;
+  }
+  @media (max-width: 720px) {
+    #avatarPanel {
+      top: auto; bottom: 12px; left: 12px; right: 12px;
+      width: auto; max-height: 40dvh; padding: 12px; gap: 10px; font-size: 12px;
+    }
   }
   #avatarColors { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
   #avatarPanel .hint { color: #8d86b8; font-size: 12px; line-height: 1.5; }
@@ -108,7 +129,7 @@
   .ed-btn[aria-pressed="true"] { border-color: #00f0ff; background: #164046; color: #00f0ff; }
   #avatarDone { background: #ff2d95; border: none; color: #fff; }
   body.editor .touch-ui, body.editor #paintTray, body.editor #paintPanel, body.editor #hud,
-  body.editor #crosshair, body.editor #status, body.editor #musicBtn, body.editor #exitBtn,
+  body.editor #crosshair, body.editor #status, body.editor #musicBtn, body.editor #micBtn, body.editor #exitBtn,
   body.editor #mirrorBtn, body.editor #mirrorHint { display: none !important; }
   #paintTray {
     position: fixed; top: 14px; left: 14px; z-index: 8; display: none;
@@ -157,6 +178,7 @@
 </div>
 <div id="status"></div>
 <button id="musicBtn" title="Toggle music">🔊</button>
+<button id="micBtn" class="muted" title="Toggle mic (V)">🔇</button>
 <button id="exitBtn" title="Exit room">🚪</button>
 <div id="mirrorHint">Press <b>E</b> to use the mirror</div>
 <button id="mirrorBtn" class="touch-ui" title="Use mirror" hidden>🪞</button>
@@ -182,6 +204,7 @@
 </section>
 <div id="joy" class="touch-ui"><div id="joyKnob"></div></div>
 <button id="kickBtn" class="touch-ui">KICK</button>
+<button id="jumpBtn" class="touch-ui">JUMP</button>
 <section id="avatarPanel" aria-label="Avatar body paint" hidden>
   <div class="paint-heading"><h2>Body Paint</h2><button id="avatarDone" class="ed-btn">Done</button></div>
   <div id="avatarColors" aria-label="Body paint colors"></div>
@@ -208,7 +231,16 @@ const ROOM = { halfW: 10, halfD: 10, height: 6 };
 const ANNEX = { minX: -ROOM.halfW - 3.4, maxX: -ROOM.halfW, minZ: ROOM.halfD - 3.4, maxZ: ROOM.halfD, height: 3.2 };
 const DOOR = { z0: ROOM.halfD - 2.8, z1: ROOM.halfD - 1.0, height: 2.3 };
 const EYE = 1.6;
-const SPEED = 5.2;
+const WALK_SPEED = 5.2;
+const SPRINT_SPEED = 8.5;
+const JUMP_FORCE = 7.8;
+const PLAYER_GRAVITY = -22.0;
+const ACCEL = 38.0;
+const FRICTION = 16.0;
+const MOUSE_SENS = 0.0020;
+let isGrounded = true;
+let playerVy = 0;
+const currentVel = new THREE.Vector3();
 const BALL_RADIUS = 0.45;
 const BOARD = { w: 8, h: 4, y: 2.6, z: -ROOM.halfD + 0.06 };
 const PALETTE = ['#ff2d95', '#00f0ff', '#39ff14', '#ffe900', '#ff6a00', '#b026ff', '#ffffff', '#ff3131',
@@ -384,17 +416,20 @@ scene.add(rack);
 
 // Keep the local player inside the two connected rooms.
 function clampPlayer(p, r = 0.4) {
-  if (p.x > -ROOM.halfW) {
-    p.x = Math.min(ROOM.halfW - r, p.x);
-    p.z = Math.max(-ROOM.halfD + r, Math.min(ROOM.halfD - r, p.z));
-  } else {
+  if (p.x < -ROOM.halfW) {
     p.x = Math.max(ANNEX.minX + r, p.x);
     p.z = Math.max(ANNEX.minZ + r, Math.min(ANNEX.maxZ - r, p.z));
+  } else {
+    p.x = Math.min(ROOM.halfW - r, p.x);
+    p.z = Math.max(-ROOM.halfD + r, Math.min(ROOM.halfD - r, p.z));
   }
-  // shared wall is solid except the doorway
   const inDoorZ = p.z >= DOOR.z0 + r && p.z <= DOOR.z1 - r;
-  if (!inDoorZ && Math.abs(p.x + ROOM.halfW) < r) {
-    p.x = p.x > -ROOM.halfW ? -ROOM.halfW + r : -ROOM.halfW - r;
+  if (!inDoorZ) {
+    if (p.x > -ROOM.halfW && p.x < -ROOM.halfW + r) {
+      p.x = -ROOM.halfW + r;
+    } else if (p.x < -ROOM.halfW && p.x > -ROOM.halfW - r) {
+      p.x = -ROOM.halfW - r;
+    }
   }
 }
 
@@ -547,6 +582,215 @@ document.getElementById('musicBtn').addEventListener('click', e => {
   e.stopPropagation();
   toggleMusic();
 });
+
+// ---------- WebRTC Live Voice Chat & 3D Spatial Audio ----------
+let localStream = null;
+let micEnabled = false;
+const peers = new Map(); // remoteId -> { pc, posAudio, audioEl, stream }
+const rtcConfig = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' }
+  ]
+};
+
+function makeMicSprite() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#39ff14';
+  ctx.shadowColor = '#39ff14';
+  ctx.shadowBlur = 12;
+  ctx.beginPath(); ctx.arc(64, 64, 32, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#0a0514';
+  ctx.font = 'bold 36px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('🎤', 64, 66);
+  const tex = new THREE.CanvasTexture(c);
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  spr.scale.set(0.6, 0.6, 1);
+  spr.position.y = 2.55;
+  spr.visible = false;
+  return spr;
+}
+
+async function initLocalStream() {
+  if (localStream) return localStream;
+  try {
+    localStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    });
+    localStream.getAudioTracks().forEach(t => t.enabled = micEnabled);
+    setupVoiceVAD(localStream);
+    return localStream;
+  } catch (err) {
+    console.warn('Microphone access unavailable or denied:', err);
+    toast('Microphone unavailable or permission denied');
+    return null;
+  }
+}
+
+async function setMicEnabled(enabled) {
+  micEnabled = enabled;
+  if (micEnabled && !localStream) {
+    await initLocalStream();
+  }
+  if (localStream) {
+    localStream.getAudioTracks().forEach(t => t.enabled = micEnabled);
+    for (const [remoteId, pData] of peers) {
+      if (pData.pc) {
+        const senders = pData.pc.getSenders();
+        const hasTrack = senders.some(s => s.track && s.track.kind === 'audio');
+        if (!hasTrack) {
+          localStream.getAudioTracks().forEach(t => pData.pc.addTrack(t, localStream));
+        }
+      }
+    }
+  }
+  const btn = document.getElementById('micBtn');
+  if (btn) {
+    btn.classList.toggle('muted', !micEnabled);
+    btn.textContent = micEnabled ? '🎙️' : '🔇';
+    btn.title = micEnabled ? 'Mute Mic (V)' : 'Unmute Mic (V)';
+  }
+  toast(micEnabled ? 'Microphone enabled' : 'Microphone muted');
+}
+
+async function toggleMic() {
+  await setMicEnabled(!micEnabled);
+}
+
+document.getElementById('micBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  toggleMic();
+});
+
+function createPeerConnection(remoteId, isInitiator) {
+  closePeer(remoteId);
+  const pc = new RTCPeerConnection(rtcConfig);
+  const pData = { pc, posAudio: null, audioEl: null, stream: null };
+  peers.set(remoteId, pData);
+
+  if (localStream) {
+    localStream.getAudioTracks().forEach(track => pc.addTrack(track, localStream));
+  }
+
+  pc.onicecandidate = e => {
+    if (e.candidate) {
+      wsSend({ t: 'signal', target: remoteId, signal: { type: 'candidate', candidate: e.candidate } });
+    }
+  };
+
+  pc.ontrack = e => {
+    attachRemoteVoiceStream(remoteId, e.streams[0]);
+  };
+
+  if (isInitiator) {
+    pc.createOffer().then(async offer => {
+      await pc.setLocalDescription(offer);
+      wsSend({ t: 'signal', target: remoteId, signal: { type: 'offer', sdp: offer.sdp } });
+    }).catch(err => console.error('Voice offer error:', err));
+  }
+
+  return pData;
+}
+
+async function handleSignalMessage(fromId, signal) {
+  let pData = peers.get(fromId);
+  if (!pData) {
+    pData = createPeerConnection(fromId, false);
+  }
+  const pc = pData.pc;
+  if (signal.sdp) {
+    await pc.setRemoteDescription(new RTCSessionDescription(signal));
+    if (signal.type === 'offer') {
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      wsSend({ t: 'signal', target: fromId, signal: { type: 'answer', sdp: answer.sdp } });
+    }
+  } else if (signal.candidate) {
+    try {
+      await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+    } catch (err) {
+      console.warn('ICE candidate error:', err);
+    }
+  }
+}
+
+function attachRemoteVoiceStream(remoteId, mediaStream) {
+  const r = remotes.get(remoteId);
+  if (!r) return;
+
+  if (!musicListener) {
+    musicListener = new THREE.AudioListener();
+    camera.add(musicListener);
+  }
+
+  const posAudio = new THREE.PositionalAudio(musicListener);
+  posAudio.setMediaStreamSource(mediaStream);
+  posAudio.setRefDistance(3.0);
+  posAudio.setRolloffFactor(1.2);
+  posAudio.setMaxDistance(28);
+  r.group.add(posAudio);
+
+  const audioEl = new Audio();
+  audioEl.srcObject = mediaStream;
+  audioEl.volume = 0.0001;
+  audioEl.play().catch(() => {});
+
+  const pData = peers.get(remoteId) || {};
+  pData.posAudio = posAudio;
+  pData.audioEl = audioEl;
+  pData.stream = mediaStream;
+  peers.set(remoteId, pData);
+}
+
+function closePeer(remoteId) {
+  const p = peers.get(remoteId);
+  if (p) {
+    if (p.pc) p.pc.close();
+    if (p.posAudio) { try { p.posAudio.disconnect(); } catch {} }
+    if (p.audioEl) { p.audioEl.srcObject = null; }
+    peers.delete(remoteId);
+  }
+}
+
+let vadAnalyser = null;
+let vadCheckInterval = null;
+let isSpeaking = false;
+
+function setupVoiceVAD(stream) {
+  try {
+    const audioCtx = THREE.AudioContext.getContext();
+    const source = audioCtx.createMediaStreamSource(stream);
+    vadAnalyser = audioCtx.createAnalyser();
+    vadAnalyser.fftSize = 256;
+    source.connect(vadAnalyser);
+    const dataArray = new Uint8Array(vadAnalyser.frequencyBinCount);
+
+    if (vadCheckInterval) clearInterval(vadCheckInterval);
+    vadCheckInterval = setInterval(() => {
+      if (!micEnabled || !joined) {
+        if (isSpeaking) {
+          isSpeaking = false;
+          wsSend({ t: 'speaking', speaking: false });
+        }
+        return;
+      }
+      vadAnalyser.getByteFrequencyData(dataArray);
+      let sum = 0;
+      for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
+      const avg = sum / dataArray.length;
+      const speakingNow = avg > 12;
+      if (speakingNow !== isSpeaking) {
+        isSpeaking = speakingNow;
+        wsSend({ t: 'speaking', speaking: isSpeaking });
+      }
+    }, 120);
+  } catch (err) {
+    console.warn('VAD error:', err);
+  }
+}
 
 // ---------- Sound effects (synthesized, no files) ----------
 function sfx(fn) {
@@ -755,22 +999,25 @@ function addRemote(p) {
   const { group, eyes, paint } = buildAvatarParts(p.color);
   const tag = makeNameSprite(p.name, p.color);
   tag.position.y = 2.15;
-  group.add(tag);
+  const micSpr = makeMicSprite();
+  group.add(tag, micSpr);
   group.position.set(p.pos.x, 0, p.pos.z);
   group.rotation.y = p.ry || 0;
   scene.add(group);
   remotes.set(p.id, {
-    group, eyes, paint, eyePhase: Math.random() * 10,
+    group, eyes, paint, micSpr, eyePhase: Math.random() * 10,
     target: { pos: new THREE.Vector3(p.pos.x, 0, p.pos.z), ry: p.ry || 0 },
     name: p.name,
   });
   if (p.avatar) applyBodyPaintImage({ paint }, p.avatar);
   updateStatus();
+  if (joined) createPeerConnection(p.id, true);
 }
 
 function removeRemote(id) {
   const r = remotes.get(id);
   if (r) { scene.remove(r.group); remotes.delete(id); }
+  closePeer(id);
   updateStatus();
 }
 
@@ -803,9 +1050,15 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && !paintPanel.hidden) { setPaintPanel(false); return; }
   if (e.target.closest('input, button') || !paintPanel.hidden) return;
   keys[e.code] = true;
+  if (e.code === 'Space' && isGrounded) {
+    playerVy = JUMP_FORCE;
+    isGrounded = false;
+    e.preventDefault();
+  }
   if (e.code === 'KeyB') { setPaintPanel(true); return; }
   if (e.code === 'KeyE') { if (nearMirror()) openAvatarEditor(); else tryKick(); }
   if (e.code === 'KeyM') toggleMusic();
+  if (e.code === 'KeyV') { toggleMic(); return; }
   const n = parseInt(e.key, 10);
   if (n >= 1 && n <= 8) { brushColor = PALETTE[n - 1]; updateBrushHud(); updateSwatches(); }
 });
@@ -824,9 +1077,9 @@ document.addEventListener('pointerlockchange', () => {
 });
 addEventListener('mousemove', e => {
   if (!locked) return;
-  yaw -= e.movementX * 0.0024;
-  pitch -= e.movementY * 0.0024;
-  pitch = Math.max(-1.45, Math.min(1.45, pitch));
+  yaw -= e.movementX * MOUSE_SENS;
+  pitch -= e.movementY * MOUSE_SENS;
+  pitch = Math.max(-1.48, Math.min(1.48, pitch));
 });
 addEventListener('mousedown', e => {
   if (!locked || e.button !== 0 || !paintPanel.hidden) return;
@@ -839,8 +1092,11 @@ addEventListener('mouseup', () => { drawing = false; lastUV = null; });
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  editorCam.aspect = innerWidth / innerHeight;
-  editorCam.updateProjectionMatrix();
+  if (typeof updateEditorCam === 'function' && editorOpen) updateEditorCam();
+  else {
+    editorCam.aspect = innerWidth / innerHeight;
+    editorCam.updateProjectionMatrix();
+  }
   renderer.setSize(innerWidth, innerHeight);
 });
 
@@ -931,7 +1187,7 @@ function mirrorLookHit() {
 
 function tryKick() {
   // Kick the nearest ball within reach.
-  let best = -1, bestD = 3 * 3;
+  let best = -1, bestD = 3.6 * 3.6;
   balls.forEach((b, i) => {
     const dx = b.target.pos.x - pos.x;
     const dz = b.target.pos.z - pos.z;
@@ -941,7 +1197,18 @@ function tryKick() {
   if (best < 0) return;
   const dir = new THREE.Vector3();
   camera.getWorldDirection(dir);
-  dir.y = Math.max(dir.y, 0.1) + 0.25;
+  dir.y = Math.max(dir.y, 0.18) + 0.25;
+
+  // Local client prediction for zero-latency kick feedback
+  const b = balls[best];
+  if (b) {
+    const pSpeed = currentVel.length();
+    const power = 10 + Math.min(pSpeed, 6);
+    b.target.vel.x = b.target.vel.x * 0.2 + dir.x * power;
+    b.target.vel.z = b.target.vel.z * 0.2 + dir.z * power;
+    b.target.vel.y = Math.max(b.target.vel.y, 0) + dir.y * power * 0.7;
+  }
+
   wsSend({ t: 'kick', i: best, dir: { x: dir.x, y: dir.y, z: dir.z } });
 }
 
@@ -997,9 +1264,9 @@ function setupTouch() {
       if (s.role === 'joy') {
         updateJoy(t);
       } else if (s.role === 'look') {
-        yaw -= (t.clientX - s.x) * 0.005;
-        pitch -= (t.clientY - s.y) * 0.005;
-        pitch = Math.max(-1.45, Math.min(1.45, pitch));
+        yaw -= (t.clientX - s.x) * 0.004;
+        pitch -= (t.clientY - s.y) * 0.004;
+        pitch = Math.max(-1.48, Math.min(1.48, pitch));
         s.x = t.clientX; s.y = t.clientY;
       } else if (s.role === 'draw') {
         const uv = screenSurfaceHit(t.clientX, t.clientY);
@@ -1020,9 +1287,17 @@ function setupTouch() {
     });
   }
 
-  document.getElementById('kickBtn').addEventListener('touchstart', e => {
+  document.getElementById('kickBtn')?.addEventListener('touchstart', e => {
     e.preventDefault();
     tryKick();
+  }, { passive: false });
+
+  document.getElementById('jumpBtn')?.addEventListener('touchstart', e => {
+    e.preventDefault();
+    if (isGrounded) {
+      playerVy = JUMP_FORCE;
+      isGrounded = false;
+    }
   }, { passive: false });
 
 }
@@ -1099,8 +1374,22 @@ function updateBodyUi() {
   document.getElementById('avatarEraser').setAttribute('aria-pressed', String(bodyEraser));
 }
 
+function updateEditorCam() {
+  const isMobile = innerWidth <= 720;
+  if (isMobile) {
+    editorCam.position.set(0, 1.35, 2.7);
+    editorCam.lookAt(0, 0.82, 0);
+  } else {
+    editorCam.position.set(-0.55, 1.35, 2.6);
+    editorCam.lookAt(-0.55, 1.05, 0);
+  }
+  editorCam.aspect = innerWidth / innerHeight;
+  editorCam.updateProjectionMatrix();
+}
+
 function openAvatarEditor() {
   if (editorOpen) return;
+  setPaintPanel(false);
   editorOpen = true;
   document.body.classList.add('editor');
   document.getElementById('overlay').style.display = 'none';
@@ -1114,6 +1403,7 @@ function openAvatarEditor() {
   editorScene.add(editorAvatar.group);
   if (myBodyPaint) applyBodyPaintImage(editorAvatar, myBodyPaint);
   updateBodyUi();
+  updateEditorCam();
 }
 
 function closeAvatarEditor() {
@@ -1255,7 +1545,7 @@ function connect(name) {
         joined = true;
         document.body.classList.add('joined');
         document.getElementById('overlay').style.display = 'none';
-        for (const id of ['hud', 'status', 'crosshair', 'exitBtn']) document.getElementById(id).style.display = 'block';
+        for (const id of ['hud', 'status', 'crosshair', 'micBtn', 'exitBtn']) document.getElementById(id).style.display = 'block';
         if (msg.music) {
           document.getElementById('musicBtn').style.display = 'block';
           startMusic(msg.music);
@@ -1273,12 +1563,18 @@ function connect(name) {
       }
       case 'playerMoved': {
         const r = remotes.get(msg.id);
-        if (r) { r.target.pos.set(msg.pos.x, 0, msg.pos.z); r.target.ry = msg.ry; }
+        if (r) { r.target.pos.set(msg.pos.x, msg.pos.y || 0, msg.pos.z); r.target.ry = msg.ry; }
         break;
       }
       case 'avatarUpdated': {
         const r = remotes.get(msg.id);
         if (r) applyBodyPaintImage(r, msg.img);
+        break;
+      }
+      case 'signal': handleSignalMessage(msg.from, msg.signal); break;
+      case 'speaking': {
+        const r = remotes.get(msg.id);
+        if (r && r.micSpr) r.micSpr.visible = msg.speaking;
         break;
       }
       case 'draw': msg.segs.forEach(drawSeg); if (!pendingSegs.length) setPaintState('Saved'); break;
@@ -1329,6 +1625,8 @@ let reconnectTimer = null;
 function leaveRoom() {
   if (!joined) return;
   clearTimeout(reconnectTimer);
+  setMicEnabled(false);
+  for (const remoteId of [...peers.keys()]) closePeer(remoteId);
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
     leaving = true;
     try { ws.close(); } catch {}
@@ -1343,7 +1641,7 @@ function leaveRoom() {
   stopMusic();
   setPaintPanel(false);
   document.body.classList.remove('joined');
-  for (const id of ['hud', 'status', 'crosshair', 'exitBtn', 'musicBtn']) document.getElementById(id).style.display = 'none';
+  for (const id of ['hud', 'status', 'crosshair', 'exitBtn', 'musicBtn', 'micBtn']) document.getElementById(id).style.display = 'none';
   document.getElementById('mirrorHint').style.display = 'none';
   document.getElementById('mirrorBtn').hidden = true;
   wasNearMirror = false;
@@ -1373,24 +1671,47 @@ function animate() {
   }
 
   if (joined) {
-    // Movement (touch joystick: X turns the view, Y moves forward/back)
-    if (IS_TOUCH && joyVec.x && paintPanel.hidden) yaw -= joyVec.x * dt * 2.4;
+    // Movement with smooth acceleration & momentum
+    const isSprinting = keys.ShiftLeft || keys.ShiftRight;
+    const targetSpeed = isSprinting ? SPRINT_SPEED : WALK_SPEED;
+
     const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
-    const move = new THREE.Vector3();
-    if (keys.KeyW) move.add(fwd);
-    if (keys.KeyS) move.sub(fwd);
-    if (keys.KeyD) move.add(right);
-    if (keys.KeyA) move.sub(right);
-    if (IS_TOUCH && joyVec.y && paintPanel.hidden) {
-      move.addScaledVector(fwd, -joyVec.y);
+    const moveDir = new THREE.Vector3();
+
+    if (keys.KeyW) moveDir.add(fwd);
+    if (keys.KeyS) moveDir.sub(fwd);
+    if (keys.KeyD) moveDir.add(right);
+    if (keys.KeyA) moveDir.sub(right);
+
+    if (IS_TOUCH && paintPanel.hidden) {
+      if (joyVec.y) moveDir.addScaledVector(fwd, -joyVec.y);
+      if (joyVec.x) moveDir.addScaledVector(right, joyVec.x);
     }
-    if (move.lengthSq() > 0) {
-      const mag = Math.min(1, move.length());
-      move.normalize().multiplyScalar(SPEED * dt * mag);
-      pos.add(move);
+
+    if (moveDir.lengthSq() > 0) {
+      moveDir.normalize().multiplyScalar(targetSpeed);
+      currentVel.lerp(moveDir, Math.min(1, ACCEL * dt));
+    } else {
+      currentVel.lerp(new THREE.Vector3(0, 0, 0), Math.min(1, FRICTION * dt));
+    }
+
+    if (currentVel.lengthSq() > 0.0001) {
+      pos.addScaledVector(currentVel, dt);
       clampPlayer(pos);
     }
+
+    // Gravity & Vertical Jumping
+    if (!isGrounded || pos.y > EYE) {
+      playerVy += PLAYER_GRAVITY * dt;
+      pos.y += playerVy * dt;
+      if (pos.y <= EYE) {
+        pos.y = EYE;
+        playerVy = 0;
+        isGrounded = true;
+      }
+    }
+
     // Bump knockback
     if (bumpVel.lengthSq() > 0.0004) {
       pos.addScaledVector(bumpVel, dt);
@@ -1413,7 +1734,7 @@ function animate() {
     // Send movement at ~15 Hz when changed
     if (now - lastMoveSent > 66) {
       if (pos.distanceToSquared(lastSentPos) > 1e-6 || Math.abs(yaw - lastSentYaw) > 1e-4) {
-        wsSend({ t: 'move', pos: { x: pos.x, y: 0, z: pos.z }, ry: yaw });
+        wsSend({ t: 'move', pos: { x: pos.x, y: Math.max(0, pos.y - EYE), z: pos.z }, ry: yaw });
         lastSentPos.copy(pos);
         lastSentYaw = yaw;
       }
