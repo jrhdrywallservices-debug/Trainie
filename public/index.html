@@ -589,46 +589,134 @@ function drawSeg(segment) {
   texture.needsUpdate = true;
 }
 
-// ---------- Music ----------
+// ---------- Music (Soft Low Dubstep Instrumental) ----------
 let musicAudio = null;
 let musicAnalyser = null;
 let musicMuted = false;
 let musicListener = null;
+let dubstepInterval = null;
+let dubstepGain = null;
+
+function startDubstepMusic() {
+  if (dubstepInterval) return;
+  const ctx = THREE.AudioContext.getContext();
+  if (!ctx) return;
+
+  dubstepGain = ctx.createGain();
+  dubstepGain.gain.setValueAtTime(musicMuted ? 0 : 0.4, ctx.currentTime);
+  dubstepGain.connect(ctx.destination);
+
+  let step = 0;
+  dubstepInterval = setInterval(() => {
+    if (musicMuted || !joined) return;
+    const t = ctx.currentTime;
+    const barStep = step % 16;
+
+    // Sub-bass wobble
+    if (barStep === 0 || barStep === 4 || barStep === 8 || barStep === 12) {
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc.type = 'sawtooth';
+      const rootFreq = barStep === 8 ? 43.65 : 32.7; // F1 or C1
+      osc.frequency.setValueAtTime(rootFreq, t);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(120, t);
+      filter.frequency.exponentialRampToValueAtTime(450, t + 0.15);
+      filter.frequency.exponentialRampToValueAtTime(100, t + 0.35);
+      filter.Q.value = 6;
+
+      gain.gain.setValueAtTime(0.5, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+
+      osc.connect(filter).connect(gain).connect(dubstepGain);
+      osc.start(t);
+      osc.stop(t + 0.42);
+    }
+
+    // Soft kick drum
+    if (barStep === 0) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(120, t);
+      osc.frequency.exponentialRampToValueAtTime(40, t + 0.1);
+      gain.gain.setValueAtTime(0.7, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      osc.connect(gain).connect(dubstepGain);
+      osc.start(t); osc.stop(t + 0.16);
+    }
+
+    // Snare / Clap on halftime beats
+    if (barStep === 4 || barStep === 12) {
+      const bufferSize = ctx.sampleRate * 0.2;
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.value = 1000;
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.35, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+
+      noise.connect(filter).connect(gain).connect(dubstepGain);
+      noise.start(t);
+      noise.stop(t + 0.2);
+    }
+
+    // Atmospheric pad chords
+    if (barStep === 0 && (step % 32 === 0)) {
+      [130.81, 164.81, 196.00, 233.08].forEach(freq => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.08, t + 1.0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 3.5);
+        osc.connect(gain).connect(dubstepGain);
+        osc.start(t);
+        osc.stop(t + 3.6);
+      });
+    }
+
+    step++;
+  }, 180);
+}
+
+function stopDubstepMusic() {
+  if (dubstepInterval) {
+    clearInterval(dubstepInterval);
+    dubstepInterval = null;
+  }
+  if (dubstepGain) {
+    try { dubstepGain.disconnect(); } catch {}
+    dubstepGain = null;
+  }
+}
 
 function startMusic(music) {
-  if (!music || !music.url || musicAudio) return;
-  if (!musicListener) {
-    musicListener = new THREE.AudioListener();
-    camera.add(musicListener);
-  }
-  const audio = new THREE.PositionalAudio(musicListener);
-  musicAudio = audio;
-  jukebox.add(audio);
-  audio.position.set(0, 0.85, 0.5);
-  new THREE.AudioLoader().load(music.url, buffer => {
-    if (musicAudio !== audio) return; // left the room while loading
-    audio.setBuffer(buffer);
-    audio.setLoop(true);
-    audio.setRefDistance(5);
-    audio.setRolloffFactor(1.1);
-    audio.setVolume(musicMuted ? 0 : 0.9);
-    audio.offset = (music.elapsed || 0) % buffer.duration;
-    audio.play();
-    musicAnalyser = new THREE.AudioAnalyser(audio, 32);
-  });
+  startDubstepMusic();
 }
 
 function stopMusic() {
-  if (!musicAudio) return;
-  try { if (musicAudio.isPlaying) musicAudio.stop(); } catch {}
-  jukebox.remove(musicAudio);
-  musicAudio = null;
-  musicAnalyser = null;
+  stopDubstepMusic();
 }
 
 function toggleMusic() {
   musicMuted = !musicMuted;
-  if (musicAudio && musicAudio.buffer) musicAudio.setVolume(musicMuted ? 0 : 0.9);
+  if (dubstepGain) {
+    const ctx = THREE.AudioContext.getContext();
+    if (ctx) dubstepGain.gain.setValueAtTime(musicMuted ? 0 : 0.4, ctx.currentTime);
+  }
   document.getElementById('musicBtn').textContent = musicMuted ? '🔇' : '🔊';
 }
 document.getElementById('musicBtn').addEventListener('click', e => {
