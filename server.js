@@ -40,20 +40,8 @@ let audioBubbles = [
 ];
 let nextBubbleId = 2;
 
-const BALL_COLORS = ['#ffe900', '#00f0ff', '#ff2d95', '#39ff14', '#b026ff'];
-const balls = BALL_COLORS.map((color, i) => ({
-  i, color,
-  pos: { x: (i - 2) * 1.8, y: BALL_RADIUS, z: i % 2 ? 2.2 : -2.2 },
-  vel: { x: 0, y: 0, z: 0 },
-  awake: false,
-  heldBy: null
-}));
-
-// Dressing-room annex outside the left wall (kept in sync with public/index.html).
-// Balls stay in the main room: the x = -halfW bounce below covers the doorway too.
 const ANNEX = { minX: -ROOM.halfW - 3.4, minZ: ROOM.halfD - 3.4, maxZ: ROOM.halfD };
 
-// --- Music (first .mp3 in public/music, playback position shared via start time) ---
 let musicUrl = null;
 try {
   const files = fs.readdirSync(path.join(__dirname, 'public', 'music'))
@@ -61,6 +49,24 @@ try {
   if (files.length) musicUrl = '/music/' + encodeURIComponent(files[0]);
 } catch {}
 const musicStart = Date.now();
+
+let kuubBlocks = [];
+let kuubSticks = [];
+let nextStickId = 1;
+let contestState = 'idle'; // 'idle', 'active', 'over'
+let contestWinner = null;
+
+function resetKuubs() {
+  kuubBlocks = [];
+  for (let i = 0; i < 4; i++) {
+    kuubBlocks.push({ id: i, type: 'mushroom', x: (i - 1.5) * 1.6, y: 0.35, z: -5, fallen: false });
+  }
+  for (let i = 0; i < 4; i++) {
+    kuubBlocks.push({ id: i + 4, type: 'mushroom', x: (i - 1.5) * 1.6, y: 0.35, z: 5, fallen: false });
+  }
+  kuubBlocks.push({ id: 8, type: 'king', x: 0, y: 0.5, z: 0, fallen: false });
+}
+resetKuubs();
 
 function send(ws, msg) {
   if (ws.readyState === 1) ws.send(JSON.stringify(msg));
@@ -74,22 +80,6 @@ function broadcast(msg, exceptId = null, roomName = null) {
     }
   }
 }
-
-let kuubBlocks = [];
-let kuubSticks = [];
-let nextStickId = 1;
-
-function resetKuubs() {
-  kuubBlocks = [];
-  for (let i = 0; i < 4; i++) {
-    kuubBlocks.push({ id: i, type: 'mushroom', x: (i - 1.5) * 1.6, y: 0.35, z: -5, fallen: false });
-  }
-  for (let i = 0; i < 4; i++) {
-    kuubBlocks.push({ id: i + 4, type: 'mushroom', x: (i - 1.5) * 1.6, y: 0.35, z: 5, fallen: false });
-  }
-  kuubBlocks.push({ id: 8, type: 'king', x: 0, y: 0.5, z: 0, fallen: false });
-}
-resetKuubs();
 
 function broadcastKuubState() {
   const msg = { t: 'kuubState', blocks: kuubBlocks };
@@ -105,9 +95,12 @@ function broadcastKuubSticks() {
   }
 }
 
-// --- Ball physics (server-authoritative) ---
-const GRAVITY = -22;
-const BOUNCE = 0.75;
+function broadcastContestStatus() {
+  const msg = { t: 'contestStatus', state: contestState, winner: contestWinner };
+  for (const p of players.values()) {
+    if (p.room === 'kuub' && p.ws.readyState === 1) p.ws.send(JSON.stringify(msg));
+  }
+}
 const AIR_FRICTION = 0.995;
 const GROUND_FRICTION = 0.982;
 const DT = 1 / 30;
@@ -204,46 +197,7 @@ resetFrog();
 setInterval(() => {
   const events = [];
   const moved = new Set();
-  for (const b of balls) {
-    if (!b.awake) continue;
-    stepBall(b, events);
-    moved.add(b);
-  }
-  for (let i = 0; i < balls.length; i++) {
-    for (let j = i + 1; j < balls.length; j++) {
-      if (!balls[i].awake && !balls[j].awake) continue;
-      if (collideBalls(balls[i], balls[j], events)) {
-        moved.add(balls[i]);
-        moved.add(balls[j]);
-      }
-    }
-  }
-  // players dribble balls by walking into them
   for (const p of players.values()) {
-    for (const b of balls) {
-      if (b.pos.y > 1.6) continue;
-      const dx = b.pos.x - p.pos.x;
-      const dz = b.pos.z - p.pos.z;
-      const d2 = dx * dx + dz * dz;
-      const minD = 0.75;
-      if (d2 > minD * minD) continue;
-      const d = Math.sqrt(d2) || 0.001;
-      const nx = dx / d, nz = dz / d;
-      const wasAsleep = !b.awake;
-      b.pos.x = p.pos.x + nx * minD;
-      b.pos.z = p.pos.z + nz * minD;
-      const push = 3.2 + Math.random() * 1.5;
-      const vn = b.vel.x * nx + b.vel.z * nz;
-      if (vn < push) {
-        b.vel.x += (push - vn) * nx;
-        b.vel.z += (push - vn) * nz;
-        b.vel.y = Math.max(b.vel.y, 1 + Math.random() * 0.8);
-      }
-      b.awake = true;
-      moved.add(b);
-      if (wasAsleep) events.push({ i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, s: 2.5 });
-    }
-
     // player grabs the frog hat by walking over it
     if (!frog.wearer && frog.y < 1.6) {
       const fdx = p.pos.x - frog.x;
@@ -304,20 +258,33 @@ setInterval(() => {
       }
     }
 
-    for (const block of kuubBlocks) {
-      if (block.fallen) continue;
-      const dx = s.x - block.x;
-      const dy = s.y - block.y;
-      const dz = s.z - block.z;
-      if (dx * dx + dy * dy + dz * dz < 0.8 * 0.8) {
-        block.fallen = true;
-        s.active = false;
-        broadcastKuubState();
-        if (kuubBlocks.every(bl => bl.fallen)) {
-          setTimeout(() => {
-            resetKuubs();
-            broadcastKuubState();
-          }, 4000);
+    if (contestState === 'active') {
+      const thrower = players.get(s.throwerId);
+      const throwerTeam = thrower ? thrower.team : 0;
+
+      for (const block of kuubBlocks) {
+        if (block.fallen) continue;
+        const dx = s.x - block.x;
+        const dy = s.y - block.y;
+        const dz = s.z - block.z;
+        if (dx * dx + dy * dy + dz * dz < 0.8 * 0.8) {
+          if (block.type === 'king') {
+            const targetTeamMushroomsFallen = throwerTeam === 1
+              ? kuubBlocks.slice(4, 8).every(b => b.fallen)
+              : kuubBlocks.slice(0, 4).every(b => b.fallen);
+
+            block.fallen = true;
+            contestState = 'over';
+            contestWinner = targetTeamMushroomsFallen ? throwerTeam : (throwerTeam === 1 ? 2 : 1);
+          } else {
+            const isOpponentMushroom = (throwerTeam === 1 && block.id >= 4) || (throwerTeam === 2 && block.id < 4);
+            if (isOpponentMushroom) {
+              block.fallen = true;
+            }
+          }
+          s.active = false;
+          broadcastKuubState();
+          broadcastContestStatus();
         }
       }
     }
@@ -407,8 +374,6 @@ wss.on('connection', (ws) => {
           .filter(p => p.id !== id && p.room === roomName)
           .map(p => ({ id: p.id, name: p.name, color: p.color, pos: p.pos, ry: p.ry, avatar: p.avatar })),
         strokes,
-        ball: { pos: balls[0].pos, vel: balls[0].vel }, // legacy field for older clients
-        balls: (roomName === 'kuub' ? [] : balls).map(b => ({ i: b.i, color: b.color, pos: b.pos, vel: b.vel })),
         music: musicUrl ? { url: musicUrl, elapsed: (Date.now() - musicStart) / 1000 } : null,
         room: ROOM,
         frog: frog,
@@ -480,8 +445,6 @@ wss.on('connection', (ws) => {
             .filter(player => player.id !== id && player.room === targetRoom)
             .map(player => ({ id: player.id, name: player.name, color: player.color, pos: player.pos, ry: player.ry, avatar: player.avatar })),
           strokes,
-          ball: { pos: balls[0].pos, vel: balls[0].vel },
-          balls: (targetRoom === 'kuub' ? [] : balls).map(b => ({ i: b.i, color: b.color, pos: b.pos, vel: b.vel })),
           music: musicUrl ? { url: musicUrl, elapsed: (Date.now() - musicStart) / 1000 } : null,
           room: ROOM,
           frog: frog,
