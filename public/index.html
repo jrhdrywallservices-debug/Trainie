@@ -12,12 +12,6 @@
     align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, #16082b, #050208 70%);
     z-index: 10;
   }
-  .room-selector { display: flex; gap: 10px; margin-bottom: 4px; }
-  .room-btn {
-    padding: 10px 18px; border-radius: 8px; border: 1px solid #00f0ff; background: #0a0514;
-    color: #00f0ff; font-size: 14px; font-weight: bold; cursor: pointer; transition: all 0.2s;
-  }
-  .room-btn.sel { background: #00f0ff22; box-shadow: 0 0 14px #00f0ff66; border-color: #00f0ff; }
   #overlay h1 {
     font-size: 42px; letter-spacing: 6px; text-transform: uppercase;
     color: #00f0ff; text-shadow: 0 0 12px #00f0ff, 0 0 40px #0ff;
@@ -213,10 +207,6 @@
 <body>
 <div id="overlay">
   <h1>Neon Room</h1>
-  <div class="room-selector">
-    <button type="button" class="room-btn sel" data-room="ball">Ball-Room</button>
-    <button type="button" class="room-btn" data-room="kuub">Kuub Room</button>
-  </div>
   <input id="nameInput" maxlength="20" placeholder="Your name" autocomplete="off" />
   <button id="joinBtn">Enter Room</button>
   <button id="avatarBtn">🎨 Edit Avatar</button>
@@ -447,6 +437,39 @@ function spawnAudioBubble(b) {
   scene.add(group);
   activeBubbles.set(b.id, { group, data: b, sphere, ring });
 }
+
+// ---------- Room Portal Signs ----------
+const signGeo = new THREE.PlaneGeometry(2.4, 0.8);
+
+const kuubSignCanvas = document.createElement('canvas');
+kuubSignCanvas.width = 512; kuubSignCanvas.height = 128;
+const ksCtx = kuubSignCanvas.getContext('2d');
+ksCtx.fillStyle = '#050208'; ksCtx.fillRect(0,0,512,128);
+ksCtx.font = 'bold 44px sans-serif';
+ksCtx.fillStyle = '#39ff14'; ksCtx.shadowColor = '#39ff14'; ksCtx.shadowBlur = 14;
+ksCtx.textAlign = 'center'; ksCtx.textBaseline = 'middle';
+ksCtx.fillText('KUUB ARENA ➔', 256, 64);
+const kuubSignTex = new THREE.CanvasTexture(kuubSignCanvas);
+const kuubPortalMesh = new THREE.Mesh(signGeo, new THREE.MeshBasicMaterial({ map: kuubSignTex, transparent: true }));
+kuubPortalMesh.position.set(ROOM.halfW - 0.04, 2.2, 0);
+kuubPortalMesh.rotation.y = -Math.PI / 2;
+scene.add(kuubPortalMesh);
+
+const ballSignCanvas = document.createElement('canvas');
+ballSignCanvas.width = 512; ballSignCanvas.height = 128;
+const bsCtx = ballSignCanvas.getContext('2d');
+bsCtx.fillStyle = '#050208'; bsCtx.fillRect(0,0,512,128);
+bsCtx.font = 'bold 44px sans-serif';
+bsCtx.fillStyle = '#00f0ff'; bsCtx.shadowColor = '#00f0ff'; bsCtx.shadowBlur = 14;
+bsCtx.textAlign = 'center'; bsCtx.textBaseline = 'middle';
+bsCtx.fillText('⬅ BALL ROOM', 256, 64);
+const ballSignTex = new THREE.CanvasTexture(ballSignCanvas);
+const ballPortalMesh = new THREE.Mesh(signGeo, new THREE.MeshBasicMaterial({ map: ballSignTex, transparent: true }));
+ballPortalMesh.position.set(ROOM.halfW - 0.04, 2.2, 0);
+ballPortalMesh.rotation.y = -Math.PI / 2;
+kuubGroup.add(ballPortalMesh);
+
+let activeThrowerPos = null;
 
 function removeAudioBubble(id) {
   const item = activeBubbles.get(id);
@@ -2102,6 +2125,13 @@ function connect(name) {
         removeAudioBubble(msg.id);
         break;
       }
+      case 'activeThrower': {
+        if (msg.pos) {
+          if (!activeThrowerPos) activeThrowerPos = new THREE.Vector3();
+          activeThrowerPos.set(msg.pos.x, msg.pos.y || 1.6, msg.pos.z);
+        }
+        break;
+      }
       case 'draw': msg.segs.forEach(drawSeg); if (!pendingSegs.length) setPaintState('Saved'); break;
       case 'paintError': setPaintState('Not saved'); toast(msg.message); break;
       case 'balls':
@@ -2363,11 +2393,21 @@ function animate() {
       }
     }
 
-    // Make Kuub eyes look at player camera
+    // Portal Signs Proximity Check
+    if (currentRoom === 'ball' && camera.position.distanceTo(kuubPortalMesh.position) < 2.0) {
+      wsSend({ t: 'switchRoom', room: 'kuub' });
+      toast('🏟️ Entering Kuub Arena...');
+    } else if (currentRoom === 'kuub' && camera.position.distanceTo(ballPortalMesh.position) < 2.0) {
+      wsSend({ t: 'switchRoom', room: 'ball' });
+      toast('⚽ Returning to Ball-Room...');
+    }
+
+    // Make Kuub eyes look ONLY at the active thrower (or camera if none)
     for (const mesh of kuubMeshes.values()) {
       if (mesh.userData && mesh.userData.eyes) {
         mesh.userData.eyes.forEach(eye => {
-          eye.lookAt(camera.position);
+          if (activeThrowerPos) eye.lookAt(activeThrowerPos);
+          else eye.lookAt(camera.position);
         });
       }
     }

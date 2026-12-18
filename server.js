@@ -325,6 +325,24 @@ setInterval(() => {
   if (kuubSticks.length > 15) kuubSticks.shift();
   broadcastKuubSticks();
 
+  // Kuub room teams & active thrower tracking
+  const kuubPlayers = [...players.values()].filter(p => p.room === 'kuub');
+  if (kuubPlayers.length > 0) {
+    for (const p of kuubPlayers) {
+      if (p.pos.z < -4.5) p.team = 1;
+      else if (p.pos.z > 4.5) p.team = 2;
+      else p.team = 0;
+    }
+    const teamPlayers = kuubPlayers.filter(p => p.team === 1 || p.team === 2);
+    const activeThrower = teamPlayers[Math.floor(Date.now() / 8000) % teamPlayers.length] || kuubPlayers[0];
+    if (activeThrower) {
+      const throwerMsg = { t: 'activeThrower', id: activeThrower.id, pos: activeThrower.pos };
+      for (const p of kuubPlayers) {
+        if (p.ws.readyState === 1) p.ws.send(JSON.stringify(throwerMsg));
+      }
+    }
+  }
+
   // player bumps
   const ps = [...players.values()];
   const now = Date.now();
@@ -444,6 +462,33 @@ wss.on('connection', (ws) => {
             broadcast({ t: 'draw', segs });
           }
         }
+        break;
+      }
+      case 'switchRoom': {
+        const targetRoom = msg.room === 'kuub' ? 'kuub' : 'ball';
+        if (p.room === targetRoom) break;
+        const oldRoom = p.room;
+        broadcast({ t: 'playerLeft', id }, id, oldRoom);
+        p.room = targetRoom;
+
+        send(ws, {
+          t: 'init',
+          id, color: p.color,
+          pos: p.pos,
+          roomName: targetRoom,
+          players: [...players.values()]
+            .filter(player => player.id !== id && player.room === targetRoom)
+            .map(player => ({ id: player.id, name: player.name, color: player.color, pos: player.pos, ry: player.ry, avatar: player.avatar })),
+          strokes,
+          ball: { pos: balls[0].pos, vel: balls[0].vel },
+          balls: (targetRoom === 'kuub' ? [] : balls).map(b => ({ i: b.i, color: b.color, pos: b.pos, vel: b.vel })),
+          music: musicUrl ? { url: musicUrl, elapsed: (Date.now() - musicStart) / 1000 } : null,
+          room: ROOM,
+          frog: frog,
+          bubbles: audioBubbles.filter(b => !p.consumedBubbles.has(b.id)),
+          kuubBlocks: targetRoom === 'kuub' ? kuubBlocks : undefined,
+        });
+        broadcast({ t: 'playerJoined', id, name: p.name, color: p.color, pos: p.pos, ry: p.ry, avatar: p.avatar, room: targetRoom }, id, targetRoom);
         break;
       }
       case 'avatar': {
