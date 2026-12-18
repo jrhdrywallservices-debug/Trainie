@@ -76,12 +76,8 @@ function broadcast(msg, exceptId = null, roomName = null) {
 }
 
 let kuubBlocks = [];
-let kuubBalls = BALL_COLORS.map((color, i) => ({
-  i, color,
-  pos: { x: (i - 2) * 1.5, y: BALL_RADIUS, z: 4 },
-  vel: { x: 0, y: 0, z: 0 },
-  awake: false
-}));
+let kuubSticks = [];
+let nextStickId = 1;
 
 function resetKuubs() {
   kuubBlocks = [];
@@ -97,6 +93,13 @@ resetKuubs();
 
 function broadcastKuubState() {
   const msg = { t: 'kuubState', blocks: kuubBlocks };
+  for (const p of players.values()) {
+    if (p.room === 'kuub' && p.ws.readyState === 1) p.ws.send(JSON.stringify(msg));
+  }
+}
+
+function broadcastKuubSticks() {
+  const msg = { t: 'kuubSticks', sticks: kuubSticks };
   for (const p of players.values()) {
     if (p.room === 'kuub' && p.ws.readyState === 1) p.ws.send(JSON.stringify(msg));
   }
@@ -282,20 +285,33 @@ setInterval(() => {
   }
   if (events.length) broadcast({ t: 'bounce', e: events.slice(0, 10) });
 
-  // Kuub room balls & block interactions
-  const kuubMoved = new Set();
-  for (const b of kuubBalls) {
-    if (!b.awake) continue;
-    stepBall(b, events);
+  // Kuub room sticks physics & block collisions
+  for (const s of kuubSticks) {
+    if (!s.active) continue;
+    s.vy += -22 * (1 / 30);
+    s.x += s.vx * (1 / 30);
+    s.y += s.vy * (1 / 30);
+    s.z += s.vz * (1 / 30);
+    s.rx += 0.2; s.ry += 0.1;
+
+    if (s.y <= 0.15) {
+      s.y = 0.15;
+      s.vy = 0;
+      s.vx *= 0.5;
+      s.vz *= 0.5;
+      if (Math.abs(s.vx) < 0.2 && Math.abs(s.vz) < 0.2) {
+        s.active = false;
+      }
+    }
+
     for (const block of kuubBlocks) {
       if (block.fallen) continue;
-      const dx = b.pos.x - block.x;
-      const dy = b.pos.y - block.y;
-      const dz = b.pos.z - block.z;
-      if (dx * dx + dy * dy + dz * dz < 0.7 * 0.7) {
+      const dx = s.x - block.x;
+      const dy = s.y - block.y;
+      const dz = s.z - block.z;
+      if (dx * dx + dy * dy + dz * dz < 0.8 * 0.8) {
         block.fallen = true;
-        b.vel.x *= -0.5;
-        b.vel.z *= -0.5;
+        s.active = false;
         broadcastKuubState();
         if (kuubBlocks.every(bl => bl.fallen)) {
           setTimeout(() => {
@@ -305,33 +321,9 @@ setInterval(() => {
         }
       }
     }
-    kuubMoved.add(b);
   }
-  for (const p of players.values()) {
-    if (p.room !== 'kuub') continue;
-    for (const b of kuubBalls) {
-      if (b.pos.y > 1.6) continue;
-      const dx = b.pos.x - p.pos.x;
-      const dz = b.pos.z - p.pos.z;
-      const d2 = dx * dx + dz * dz;
-      const minD = 0.75;
-      if (d2 > minD * minD) continue;
-      const d = Math.sqrt(d2) || 0.001;
-      const nx = dx / d, nz = dz / d;
-      b.pos.x = p.pos.x + nx * minD;
-      b.pos.z = p.pos.z + nz * minD;
-      b.vel.x += 3 * nx;
-      b.vel.z += 3 * nz;
-      b.awake = true;
-      kuubMoved.add(b);
-    }
-  }
-  if (kuubMoved.size) {
-    const data = JSON.stringify({ t: 'kuubBalls', b: [...kuubMoved].map(b => ({ i: b.i, pos: b.pos, vel: b.vel })) });
-    for (const p of players.values()) {
-      if (p.room === 'kuub' && p.ws.readyState === 1) p.ws.send(data);
-    }
-  }
+  if (kuubSticks.length > 15) kuubSticks.shift();
+  broadcastKuubSticks();
 
   // player bumps
   const ps = [...players.values()];
@@ -398,7 +390,7 @@ wss.on('connection', (ws) => {
           .map(p => ({ id: p.id, name: p.name, color: p.color, pos: p.pos, ry: p.ry, avatar: p.avatar })),
         strokes,
         ball: { pos: balls[0].pos, vel: balls[0].vel }, // legacy field for older clients
-        balls: (roomName === 'kuub' ? kuubBalls : balls).map(b => ({ i: b.i, color: b.color, pos: b.pos, vel: b.vel })),
+        balls: (roomName === 'kuub' ? [] : balls).map(b => ({ i: b.i, color: b.color, pos: b.pos, vel: b.vel })),
         music: musicUrl ? { url: musicUrl, elapsed: (Date.now() - musicStart) / 1000 } : null,
         room: ROOM,
         frog: frog,
@@ -472,6 +464,28 @@ wss.on('connection', (ws) => {
           frog.vz = ((+dir.z || 0) / len) * 16;
           broadcast({ t: 'frog', wearer: null, x: frog.x, y: frog.y, z: frog.z });
         }
+        break;
+      }
+      case 'throwStick': {
+        if (p.room !== 'kuub') break;
+        const dir = msg.dir || { x: 0, y: 0, z: 0 };
+        const len = Math.hypot(+dir.x || 0, +dir.y || 0, +dir.z || 0) || 1;
+        const power = 15;
+        const stick = {
+          id: nextStickId++,
+          x: p.pos.x - Math.sin(p.ry) * 0.9,
+          y: p.pos.y + 1.2,
+          z: p.pos.z - Math.cos(p.ry) * 0.9,
+          vx: ((+dir.x || 0) / len) * power,
+          vy: Math.max(3, ((+dir.y || 0) / len) * power + 4),
+          vz: ((+dir.z || 0) / len) * power,
+          rx: Math.random() * Math.PI,
+          ry: p.ry,
+          rz: 0,
+          active: true
+        };
+        kuubSticks.push(stick);
+        broadcastKuubSticks();
         break;
       }
       case 'dropBubble': {

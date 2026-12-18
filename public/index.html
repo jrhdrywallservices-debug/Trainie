@@ -547,6 +547,7 @@ function playBubbleAudio(item) {
 let currentRoom = 'ball';
 const kuubGroup = new THREE.Group();
 const kuubMeshes = new Map();
+const kuubStickMeshes = new Map(); // id -> mesh
 
 function buildMushroomKuub() {
   const g = new THREE.Group();
@@ -566,6 +567,7 @@ function buildMushroomKuub() {
     spot.rotation.x = -Math.PI / 4;
     g.add(spot);
   }
+  const eyes = [];
   [-0.08, 0.08].forEach(x => {
     const eye = new THREE.Mesh(new THREE.CircleGeometry(0.04, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
     eye.position.set(x, 0.35, -0.27);
@@ -574,8 +576,10 @@ function buildMushroomKuub() {
     pupil.position.set(0, 0, 0.002);
     eye.add(pupil);
     g.add(eye);
+    eyes.push(eye);
   });
   g.add(stem, cap);
+  g.userData = { eyes };
   return g;
 }
 
@@ -591,6 +595,7 @@ function buildBroccoliKing() {
     new THREE.MeshStandardMaterial({ color: 0x16854b, roughness: 0.5, emissive: 0x16854b, emissiveIntensity: 0.4 })
   );
   crown.position.y = 0.7;
+  const eyes = [];
   [-0.12, 0.12].forEach(x => {
     const eye = new THREE.Mesh(new THREE.CircleGeometry(0.06, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
     eye.position.set(x, 0.75, -0.4);
@@ -599,8 +604,10 @@ function buildBroccoliKing() {
     pupil.position.set(0, 0, 0.002);
     eye.add(pupil);
     g.add(eye);
+    eyes.push(eye);
   });
   g.add(stem, crown);
+  g.userData = { eyes };
   return g;
 }
 
@@ -1590,6 +1597,13 @@ function mirrorLookHit() {
 }
 
 function tryKick() {
+  if (currentRoom === 'kuub') {
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    wsSend({ t: 'throwStick', dir: { x: dir.x, y: dir.y, z: dir.z } });
+    playKickSfx(pos.x, pos.y, pos.z, 15);
+    return;
+  }
   // Kick the nearest ball within reach.
   let best = -1, bestD = 3.6 * 3.6;
   balls.forEach((b, i) => {
@@ -2119,6 +2133,29 @@ function connect(name) {
         });
         break;
       }
+      case 'kuubSticks': {
+        const activeIds = new Set(msg.sticks.map(s => s.id));
+        for (const [id, mesh] of kuubStickMeshes) {
+          if (!activeIds.has(id)) {
+            scene.remove(mesh);
+            kuubStickMeshes.delete(id);
+          }
+        }
+        msg.sticks.forEach(s => {
+          let mesh = kuubStickMeshes.get(s.id);
+          if (!mesh) {
+            mesh = new THREE.Mesh(
+              new THREE.BoxGeometry(0.12, 0.12, 0.6),
+              new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 0.7 })
+            );
+            scene.add(mesh);
+            kuubStickMeshes.set(s.id, mesh);
+          }
+          mesh.position.set(s.x, s.y, s.z);
+          mesh.rotation.set(s.rx, s.ry, s.rz);
+        });
+        break;
+      }
       case 'kuubKicked': {
         playKickSfx(msg.x, msg.y, msg.z, msg.p);
         break;
@@ -2323,6 +2360,15 @@ function animate() {
         playBubbleAudio(item);
         wsSend({ t: 'consumeBubble', id: item.data.id });
         removeAudioBubble(id);
+      }
+    }
+
+    // Make Kuub eyes look at player camera
+    for (const mesh of kuubMeshes.values()) {
+      if (mesh.userData && mesh.userData.eyes) {
+        mesh.userData.eyes.forEach(eye => {
+          eye.lookAt(camera.position);
+        });
       }
     }
 
