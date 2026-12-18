@@ -76,7 +76,7 @@
   .touch-ui { display: none; }
   body.touch #hud { display: none !important; }
   body.touch #toast { top: 60px; }
-  body.touch.joined .touch-ui { display: block; }
+  body.joined .touch-ui { display: block; }
   #joy {
     position: fixed; left: 22px; bottom: 26px; width: 124px; height: 124px;
     border-radius: 50%; border: 2px solid #00f0ff55; background: #0a051455;
@@ -1730,10 +1730,16 @@ function connect(name) {
   };
 }
 
+try {
+  const savedName = localStorage.getItem('playerName');
+  if (savedName) document.getElementById('nameInput').value = savedName;
+} catch {}
+
 document.getElementById('joinBtn').onclick = join;
 document.getElementById('nameInput').onkeydown = e => { if (e.key === 'Enter') join(); };
 function join() {
   const name = document.getElementById('nameInput').value.trim() || 'Guest';
+  try { localStorage.setItem('playerName', name); } catch {}
   document.getElementById('joinBtn').disabled = true;
   // Unlock audio during this user gesture so the jukebox can start later.
   const ctx = THREE.AudioContext.getContext();
