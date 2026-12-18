@@ -2003,9 +2003,23 @@ document.querySelectorAll('.room-btn').forEach(btn => {
 
 function connect(name) {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  document.getElementById('joinBtn').textContent = 'Connecting...';
   ws = new WebSocket(`${proto}://${location.host}`);
-  ws.onopen = () => wsSend({ t: 'join', name, avatar: myBodyPaint, room: selectedRoom });
+
+  ws.onopen = () => {
+    document.getElementById('joinBtn').textContent = 'Enter Room';
+    wsSend({ t: 'join', name, avatar: myBodyPaint, room: selectedRoom });
+  };
+
+  ws.onerror = () => {
+    document.getElementById('joinBtn').disabled = false;
+    document.getElementById('joinBtn').textContent = 'Enter Room';
+    toast('Connection error. Please try again.');
+  };
+
   ws.onclose = () => {
+    document.getElementById('joinBtn').disabled = false;
+    document.getElementById('joinBtn').textContent = 'Enter Room';
     if (leaving) { leaving = false; return; }
     drawing = false; lastUV = null;
     setPaintState('Reconnecting...');
