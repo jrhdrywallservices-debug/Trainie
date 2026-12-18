@@ -675,6 +675,20 @@ function createPeerConnection(remoteId, isInitiator) {
     localStream.getAudioTracks().forEach(track => pc.addTrack(track, localStream));
   }
 
+  let makingOffer = false;
+  pc.onnegotiationneeded = async () => {
+    try {
+      makingOffer = true;
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      wsSend({ t: 'signal', target: remoteId, signal: { type: 'offer', sdp: pc.localDescription.sdp } });
+    } catch (err) {
+      console.warn('Renegotiation error:', err);
+    } finally {
+      makingOffer = false;
+    }
+  };
+
   pc.onicecandidate = e => {
     if (e.candidate) {
       wsSend({ t: 'signal', target: remoteId, signal: { type: 'candidate', candidate: e.candidate } });
@@ -684,13 +698,6 @@ function createPeerConnection(remoteId, isInitiator) {
   pc.ontrack = e => {
     attachRemoteVoiceStream(remoteId, e.streams[0]);
   };
-
-  if (isInitiator) {
-    pc.createOffer().then(async offer => {
-      await pc.setLocalDescription(offer);
-      wsSend({ t: 'signal', target: remoteId, signal: { type: 'offer', sdp: offer.sdp } });
-    }).catch(err => console.error('Voice offer error:', err));
-  }
 
   return pData;
 }
@@ -702,11 +709,16 @@ async function handleSignalMessage(fromId, signal) {
   }
   const pc = pData.pc;
   if (signal.sdp) {
+    // Basic polite/impolite glare handling
+    const offerCollision = signal.type === 'offer' && (pc.signalingState !== 'stable' || pc.pendingLocalDescription);
+    const ignoreOffer = offerCollision && myId > fromId; // higher ID is impolite and ignores
+    if (ignoreOffer) return;
+
     await pc.setRemoteDescription(new RTCSessionDescription(signal));
     if (signal.type === 'offer') {
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
-      wsSend({ t: 'signal', target: fromId, signal: { type: 'answer', sdp: answer.sdp } });
+      wsSend({ t: 'signal', target: fromId, signal: { type: 'answer', sdp: pc.localDescription.sdp } });
     }
   } else if (signal.candidate) {
     try {
