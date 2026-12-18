@@ -746,6 +746,18 @@ function createPeerConnection(remoteId, isInitiator) {
     }
   };
 
+  pc.oniceconnectionstatechange = () => {
+    if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'disconnected') {
+      try {
+        if (isInitiator && typeof pc.restartIce === 'function') {
+          pc.restartIce();
+        }
+      } catch (err) {
+        console.warn('ICE restart error:', err);
+      }
+    }
+  };
+
   pc.ontrack = e => {
     attachRemoteVoiceStream(remoteId, e.streams[0]);
   };
@@ -800,6 +812,9 @@ function attachRemoteVoiceStream(remoteId, mediaStream) {
   audioEl.playsInline = true;
   audioEl.muted = false;
   audioEl.volume = 1.0;
+  audioEl.onpause = () => {
+    audioEl.play().catch(() => {});
+  };
   audioEl.play().catch(err => console.warn('Audio play error:', err));
 
   pData.audioEl = audioEl;
@@ -1638,6 +1653,7 @@ function connect(name) {
         pos.set(msg.pos.x, EYE, msg.pos.z);
         yaw = Math.atan2(-msg.pos.x, -msg.pos.z); // face room center
         if (msg.frog) frogState = msg.frog;
+        for (const id of [...peers.keys()]) closePeer(id);
         for (const id of [...remotes.keys()]) removeRemote(id);
         msg.players.forEach(addRemote);
         for (const surface of paintSurfaces.values()) {
