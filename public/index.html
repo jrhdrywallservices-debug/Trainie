@@ -1506,7 +1506,7 @@ function openAvatarEditor() {
   editorAvatar = buildAvatarParts(myColor);
   if (frogState.wearer === myId) {
     const hat = frogGroup.clone();
-    hat.position.set(0, 2.45, 0);
+    hat.position.set(0, 1.90, 0);
     editorAvatar.group.add(hat);
   }
   editorAvatar.group.rotation.y = Math.PI; // face the camera, like a mirror
@@ -1884,12 +1884,12 @@ function animate() {
     // Frog Hat Animation
     if (frogState.wearer === myId) {
       frogGroup.position.copy(pos);
-      frogGroup.position.y += 0.85;
+      frogGroup.position.y += 0.25;
       frogGroup.rotation.y = yaw;
     } else if (frogState.wearer && remotes.has(frogState.wearer)) {
       const r = remotes.get(frogState.wearer);
       frogGroup.position.copy(r.group.position);
-      frogGroup.position.y += 2.45; // above nameplate (2.15)
+      frogGroup.position.y += 1.90; // tight on head, below nameplate (2.15)
       frogGroup.rotation.y = r.group.rotation.y;
     } else {
       if (frogState.targetPos) {
