@@ -691,24 +691,22 @@ document.getElementById('micBtn').addEventListener('click', e => {
 function createPeerConnection(remoteId, isInitiator) {
   closePeer(remoteId);
   const pc = new RTCPeerConnection(rtcConfig);
-  const pData = { pc, posAudio: null, audioEl: null, stream: null };
+  const pData = { pc, posAudio: null, audioEl: null, stream: null, makingOffer: false, ignoreOffer: false };
   peers.set(remoteId, pData);
 
   if (localStream) {
     localStream.getAudioTracks().forEach(track => pc.addTrack(track, localStream));
   }
 
-  let makingOffer = false;
   pc.onnegotiationneeded = async () => {
     try {
-      makingOffer = true;
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
+      pData.makingOffer = true;
+      await pc.setLocalDescription();
       wsSend({ t: 'signal', target: remoteId, signal: { type: 'offer', sdp: pc.localDescription.sdp } });
     } catch (err) {
       console.warn('Renegotiation error:', err);
     } finally {
-      makingOffer = false;
+      pData.makingOffer = false;
     }
   };
 
@@ -731,18 +729,19 @@ async function handleSignalMessage(fromId, signal) {
     pData = createPeerConnection(fromId, false);
   }
   const pc = pData.pc;
-  if (signal.sdp) {
-    // Basic polite/impolite glare handling
-    const offerCollision = signal.type === 'offer' && (pc.signalingState !== 'stable' || pc.pendingLocalDescription);
-    const ignoreOffer = offerCollision && myId > fromId; // higher ID is impolite and ignores
-    if (ignoreOffer) return;
+  const isPolite = myId < fromId; // Polite peer resolves offer collisions by yielding
 
-    await pc.setRemoteDescription(new RTCSessionDescription(signal));
-    if (signal.type === 'offer') {
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-      wsSend({ t: 'signal', target: fromId, signal: { type: 'answer', sdp: pc.localDescription.sdp } });
-    }
+  try {
+    if (signal.sdp) {
+      const offerCollision = signal.type === 'offer' && (pData.makingOffer || pc.signalingState !== 'stable');
+      pData.ignoreOffer = !isPolite && offerCollision;
+      if (pData.ignoreOffer) return;
+
+      await pc.setRemoteDescription(new RTCSessionDescription(signal));
+      if (signal.type === 'offer') {
+        await pc.setLocalDescription();
+        wsSend({ t: 'signal', target: fromId, signal: { type: 'answer', sdp: pc.localDescription.sdp } });
+      }
   } else if (signal.candidate) {
     try {
       await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
@@ -753,8 +752,23 @@ async function handleSignalMessage(fromId, signal) {
 }
 
 function attachRemoteVoiceStream(remoteId, mediaStream) {
+  const pData = peers.get(remoteId);
+  if (!pData) return;
+  if (pData.stream === mediaStream) return; // already attached
+
   const r = remotes.get(remoteId);
   if (!r) return;
+
+  // Clean up any old audio objects if they exist
+  if (pData.posAudio) {
+    try { pData.posAudio.disconnect(); } catch {}
+    r.group.remove(pData.posAudio);
+    pData.posAudio = null;
+  }
+  if (pData.audioEl) {
+    pData.audioEl.srcObject = null;
+    pData.audioEl = null;
+  }
 
   if (!musicListener) {
     musicListener = new THREE.AudioListener();
@@ -778,11 +792,9 @@ function attachRemoteVoiceStream(remoteId, mediaStream) {
   audioEl.muted = true; // MUST be muted; the PositionalAudio handles the actual playback volume
   audioEl.play().catch(() => {});
 
-  const pData = peers.get(remoteId) || {};
   pData.posAudio = posAudio;
   pData.audioEl = audioEl;
   pData.stream = mediaStream;
-  peers.set(remoteId, pData);
 }
 
 function closePeer(remoteId) {
@@ -1051,7 +1063,11 @@ function addRemote(p) {
   });
   if (p.avatar) applyBodyPaintImage({ paint }, p.avatar);
   updateStatus();
-  if (joined) createPeerConnection(p.id, true);
+
+  // Create peer connection immediately for everyone to prevent race conditions
+  if (myId !== p.id) {
+    createPeerConnection(p.id, myId > p.id); // Higher ID always initiates
+  }
 }
 
 function removeRemote(id) {
