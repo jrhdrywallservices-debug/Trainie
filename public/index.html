@@ -2218,13 +2218,20 @@ function connect(name) {
   };
 }
 
-try {
-  const savedName = localStorage.getItem('playerName');
-  if (savedName) document.getElementById('nameInput').value = savedName;
-} catch {}
+window.addEventListener('DOMContentLoaded', () => {
+  try {
+    const savedName = localStorage.getItem('playerName');
+    if (savedName) {
+      const nameInput = document.getElementById('nameInput');
+      if (nameInput) nameInput.value = savedName;
+    }
+  } catch {}
 
-document.getElementById('joinBtn').onclick = join;
-document.getElementById('nameInput').onkeydown = e => { if (e.key === 'Enter') join(); };
+  const joinBtn = document.getElementById('joinBtn');
+  if (joinBtn) joinBtn.onclick = join;
+  const nameInput = document.getElementById('nameInput');
+  if (nameInput) nameInput.onkeydown = e => { if (e.key === 'Enter') join(); };
+});
 function join() {
   const name = document.getElementById('nameInput').value.trim() || 'Guest';
   try { localStorage.setItem('playerName', name); } catch {}
