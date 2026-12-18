@@ -2218,7 +2218,7 @@ function connect(name) {
   };
 }
 
-window.addEventListener('DOMContentLoaded', () => {
+function initApp() {
   try {
     const savedName = localStorage.getItem('playerName');
     if (savedName) {
@@ -2231,7 +2231,13 @@ window.addEventListener('DOMContentLoaded', () => {
   if (joinBtn) joinBtn.onclick = join;
   const nameInput = document.getElementById('nameInput');
   if (nameInput) nameInput.onkeydown = e => { if (e.key === 'Enter') join(); };
-});
+}
+
+if (document.readyState === 'loading') {
+  window.addEventListener('DOMContentLoaded', initApp);
+} else {
+  initApp();
+}
 function join() {
   const name = document.getElementById('nameInput').value.trim() || 'Guest';
   try { localStorage.setItem('playerName', name); } catch {}
