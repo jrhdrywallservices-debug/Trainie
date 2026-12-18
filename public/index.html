@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.2";
+    content: "v1.0.3";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2002,24 +2002,41 @@ document.querySelectorAll('.room-btn').forEach(btn => {
 });
 
 function connect(name) {
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  document.getElementById('joinBtn').textContent = 'Connecting...';
-  ws = new WebSocket(`${proto}://${location.host}`);
+  const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  const proto = isLocal ? 'ws' : (location.protocol === 'https:' ? 'wss' : 'ws');
+  const joinBtn = document.getElementById('joinBtn');
+  if (joinBtn) joinBtn.textContent = 'Connecting...';
+
+  try {
+    ws = new WebSocket(`${proto}://${location.host}`);
+  } catch (err) {
+    console.error('WebSocket creation failed:', err);
+    if (joinBtn) {
+      joinBtn.disabled = false;
+      joinBtn.textContent = 'Enter Room';
+    }
+    toast('Connection failed.');
+    return;
+  }
 
   ws.onopen = () => {
-    document.getElementById('joinBtn').textContent = 'Enter Room';
+    if (joinBtn) joinBtn.textContent = 'Enter Room';
     wsSend({ t: 'join', name, avatar: myBodyPaint, room: selectedRoom });
   };
 
   ws.onerror = () => {
-    document.getElementById('joinBtn').disabled = false;
-    document.getElementById('joinBtn').textContent = 'Enter Room';
+    if (joinBtn) {
+      joinBtn.disabled = false;
+      joinBtn.textContent = 'Enter Room';
+    }
     toast('Connection error. Please try again.');
   };
 
   ws.onclose = () => {
-    document.getElementById('joinBtn').disabled = false;
-    document.getElementById('joinBtn').textContent = 'Enter Room';
+    if (joinBtn) {
+      joinBtn.disabled = false;
+      joinBtn.textContent = 'Enter Room';
+    }
     if (leaving) { leaving = false; return; }
     drawing = false; lastUV = null;
     setPaintState('Reconnecting...');
