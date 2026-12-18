@@ -780,43 +780,19 @@ function attachRemoteVoiceStream(remoteId, mediaStream) {
   if (!pData) return;
   if (pData.stream === mediaStream) return; // already attached
 
-  const r = remotes.get(remoteId);
-  if (!r) return;
-
-  // Clean up any old audio objects if they exist
-  if (pData.posAudio) {
-    try { pData.posAudio.disconnect(); } catch {}
-    r.group.remove(pData.posAudio);
-    pData.posAudio = null;
-  }
   if (pData.audioEl) {
     pData.audioEl.srcObject = null;
     pData.audioEl = null;
   }
 
-  if (!musicListener) {
-    musicListener = new THREE.AudioListener();
-    camera.add(musicListener);
-  }
-
-  // We attach it to the remote's head level so it sounds like it's coming from them
-  const posAudio = new THREE.PositionalAudio(musicListener);
-  posAudio.setMediaStreamSource(mediaStream);
-  posAudio.setDistanceModel('inverse'); // Standard natural sound falloff
-  posAudio.setRefDistance(8.0); // Distance where volume begins to drop
-  posAudio.setRolloffFactor(0.8); // How steep the volume drops off (lower = sounds travel further)
-  posAudio.setMaxDistance(100);
-  posAudio.position.set(0, 1.5, 0); // Put the audio emitter at head-height
-  r.group.add(posAudio);
-
-  // A dummy HTML5 audio element is required by many browsers to keep WebRTC audio flowing
   const audioEl = new Audio();
   audioEl.srcObject = mediaStream;
   audioEl.autoplay = true;
-  audioEl.muted = true; // MUST be muted; the PositionalAudio handles the actual playback volume
-  audioEl.play().catch(() => {});
+  audioEl.playsInline = true;
+  audioEl.muted = false;
+  audioEl.volume = 1.0;
+  audioEl.play().catch(err => console.warn('Audio play error:', err));
 
-  pData.posAudio = posAudio;
   pData.audioEl = audioEl;
   pData.stream = mediaStream;
 }
@@ -825,8 +801,7 @@ function closePeer(remoteId) {
   const p = peers.get(remoteId);
   if (p) {
     if (p.pc) p.pc.close();
-    if (p.posAudio) { try { p.posAudio.disconnect(); } catch {} }
-    if (p.audioEl) { p.audioEl.srcObject = null; }
+    if (p.audioEl) { p.audioEl.srcObject = null; p.audioEl = null; }
     peers.delete(remoteId);
   }
 }
@@ -1933,6 +1908,17 @@ function animate() {
     jbRing.scale.setScalar(1 + level * 0.45);
     jbCone.material.emissiveIntensity = 0.3 + level * 2.2;
     jbLight.intensity = 4 + level * 22;
+  }
+
+  // Update remote voice volumes based on 3D distance for mobile compatibility
+  for (const [remoteId, pData] of peers) {
+    if (pData.audioEl && remotes.has(remoteId)) {
+      const r = remotes.get(remoteId);
+      const dist = camera.position.distanceTo(r.group.position);
+      const maxDist = 20;
+      const vol = Math.max(0, Math.min(1, 1 - (dist / maxDist)));
+      pData.audioEl.volume = vol;
+    }
   }
 
   renderer.render(scene, camera);
