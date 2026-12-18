@@ -113,6 +113,14 @@
   }
   body.swap-touch #grabBtn { right: auto; left: 68px; }
 
+  #dropAudioBtn {
+    position: fixed; right: 150px; bottom: 128px; width: 72px; height: 72px;
+    border-radius: 50%; border: 2px solid #00f0ff; background: #00f0ff1e;
+    color: #00f0ff; font-size: 11px; font-weight: bold; letter-spacing: 0.5px;
+    z-index: 5; text-shadow: 0 0 8px #00f0ff; touch-action: none;
+  }
+  body.swap-touch #dropAudioBtn { right: auto; left: 150px; }
+
   #swapControlsBtn {
     position: fixed; left: 50%; bottom: 24px; width: 44px; height: 44px; margin-left: -22px;
     border-radius: 50%; border: 1px solid #ff2d95; background: #ff2d9522;
@@ -236,6 +244,7 @@
 <button id="kickBtn" class="touch-ui">KICK</button>
 <button id="jumpBtn" class="touch-ui">JUMP</button>
 <button id="grabBtn" class="touch-ui" hidden>TOSS</button>
+<button id="dropAudioBtn" class="touch-ui">DROP AUDIO</button>
 <button id="swapControlsBtn" class="touch-ui" title="Swap Controls">↔</button>
 <section id="avatarPanel" aria-label="Avatar body paint" hidden>
   <div class="paint-heading"><h2>Body Paint</h2><button id="avatarDone" class="ed-btn">Done</button></div>
@@ -389,6 +398,57 @@ const frogPupilMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
   frogGroup.add(eye);
 });
 scene.add(frogGroup);
+
+// ---------- Audio Bubbles ----------
+const activeBubbles = new Map(); // id -> { group, data, sphere, ring }
+
+function spawnAudioBubble(b) {
+  if (activeBubbles.has(b.id)) return;
+  const group = new THREE.Group();
+  const sphere = new THREE.Mesh(
+    new THREE.SphereGeometry(0.35, 24, 24),
+    new THREE.MeshStandardMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.65, roughness: 0.2, emissive: 0x00f0ff, emissiveIntensity: 0.8 })
+  );
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.45, 0.03, 8, 32),
+    new THREE.MeshBasicMaterial({ color: 0xff2d95 })
+  );
+  ring.rotation.x = Math.PI / 2;
+  group.add(sphere, ring);
+  group.position.set(b.x, b.y || 0.6, b.z);
+  scene.add(group);
+  activeBubbles.set(b.id, { group, data: b, sphere, ring });
+}
+
+function removeAudioBubble(id) {
+  const item = activeBubbles.get(id);
+  if (item) {
+    scene.remove(item.group);
+    activeBubbles.delete(id);
+  }
+}
+
+function playBubbleChime() {
+  sfx(ctx => {
+    const t = ctx.currentTime;
+    [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t + idx * 0.06);
+      gain.gain.setValueAtTime(0.2, t + idx * 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.06 + 0.3);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t + idx * 0.06);
+      osc.stop(t + idx * 0.06 + 0.35);
+    });
+  });
+}
+
+function dropAudioBubble() {
+  wsSend({ t: 'dropBubble' });
+  toast('🎵 Audio drop placed!');
+}
 
 // ---------- Jukebox ----------
 const jukebox = new THREE.Group();
@@ -1225,6 +1285,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyB') { setPaintPanel(true); return; }
   if (e.code === 'KeyE') { if (nearMirror()) openAvatarEditor(); else tryKick(); }
   if (e.code === 'KeyF') { tossFrog(); return; }
+  if (e.code === 'KeyH') { dropAudioBubble(); return; }
   if (e.code === 'KeyM') toggleMusic();
   if (e.code === 'KeyV') { toggleMic(); return; }
   const n = parseInt(e.key, 10);
@@ -1508,6 +1569,11 @@ function setupTouch() {
     tossFrog();
   }, { passive: false });
 
+  document.getElementById('dropAudioBtn')?.addEventListener('touchstart', e => {
+    e.preventDefault();
+    dropAudioBubble();
+  }, { passive: false });
+
 }
 
 function updateSwatches() {
@@ -1744,6 +1810,10 @@ function connect(name) {
           frogState.wearer = msg.frog.wearer;
           frogState.targetPos.set(msg.frog.x, msg.frog.y || 0.3, msg.frog.z);
         }
+        if (msg.bubbles) {
+          for (const id of activeBubbles.keys()) removeAudioBubble(id);
+          msg.bubbles.forEach(spawnAudioBubble);
+        }
         for (const id of [...peers.keys()]) closePeer(id);
         for (const id of [...remotes.keys()]) removeRemote(id);
         msg.players.forEach(addRemote);
@@ -1813,6 +1883,15 @@ function connect(name) {
           }
         }
         updateGrabBtn();
+        break;
+      }
+      case 'bubbleCreated': {
+        spawnAudioBubble(msg.bubble);
+        toast(`🎵 New audio drop: ${msg.bubble.title}!`);
+        break;
+      }
+      case 'bubbleConsumed': {
+        removeAudioBubble(msg.id);
         break;
       }
       case 'draw': msg.segs.forEach(drawSeg); if (!pendingSegs.length) setPaintState('Saved'); break;
@@ -2021,6 +2100,20 @@ function animate() {
         frogGroup.position.y = 0.2 + Math.abs(Math.sin(now * 0.005)) * 0.3;
       }
       frogGroup.rotation.y += dt * 3;
+    }
+
+    // Audio Bubbles Proximity Check & Float
+    for (const [id, item] of activeBubbles) {
+      item.group.position.y = (item.data.y || 0.6) + Math.sin(now * 0.003 + id) * 0.15;
+      item.ring.rotation.z += 0.02;
+
+      const dist = camera.position.distanceTo(item.group.position);
+      if (dist < 1.4) {
+        playBubbleChime();
+        toast(`🎵 Listened to: ${item.data.title}`);
+        wsSend({ t: 'consumeBubble', id: item.data.id });
+        removeAudioBubble(id);
+      }
     }
 
     // Remote player interpolation + googly eye jiggle
