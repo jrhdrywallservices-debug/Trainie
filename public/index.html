@@ -75,6 +75,8 @@
     border-radius: 50%; border: 2px solid #00f0ff55; background: #0a051455;
     z-index: 5; touch-action: none;
   }
+  body.swap-touch #joy { left: auto; right: 22px; }
+
   #joyKnob {
     position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px;
     border-radius: 50%; background: #00f0ff2e; border: 2px solid #00f0ff;
@@ -86,12 +88,25 @@
     color: #ffe900; font-size: 15px; font-weight: bold; letter-spacing: 1px;
     z-index: 5; text-shadow: 0 0 8px #ffe900; touch-action: none;
   }
+  body.swap-touch #kickBtn { right: auto; left: 24px; }
+
   #jumpBtn {
     position: fixed; right: 116px; bottom: 46px; width: 72px; height: 72px;
     border-radius: 50%; border: 2px solid #00f0ff; background: #00f0ff1e;
     color: #00f0ff; font-size: 14px; font-weight: bold; letter-spacing: 1px;
     z-index: 5; text-shadow: 0 0 8px #00f0ff; touch-action: none;
   }
+  body.swap-touch #jumpBtn { right: auto; left: 116px; }
+
+  #swapControlsBtn {
+    position: fixed; left: 50%; bottom: 24px; width: 44px; height: 44px; margin-left: -22px;
+    border-radius: 50%; border: 1px solid #ff2d95; background: #ff2d9522;
+    color: #ff2d95; font-size: 16px; font-weight: bold;
+    z-index: 5; text-shadow: 0 0 4px #ff2d95; touch-action: none; display: none;
+  }
+  body.touch.joined #swapControlsBtn { display: block; }
+  body.editor #swapControlsBtn { display: none !important; }
+
   [hidden] { display: none !important; }
   #mirrorHint {
     position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 6;
@@ -205,6 +220,7 @@
 <div id="joy" class="touch-ui"><div id="joyKnob"></div></div>
 <button id="kickBtn" class="touch-ui">KICK</button>
 <button id="jumpBtn" class="touch-ui">JUMP</button>
+<button id="swapControlsBtn" class="touch-ui" title="Swap Controls">↔</button>
 <section id="avatarPanel" aria-label="Avatar body paint" hidden>
   <div class="paint-heading"><h2>Body Paint</h2><button id="avatarDone" class="ed-btn">Done</button></div>
   <div id="avatarColors" aria-label="Body paint colors"></div>
@@ -738,16 +754,21 @@ function attachRemoteVoiceStream(remoteId, mediaStream) {
     camera.add(musicListener);
   }
 
+  // We attach it to the remote's head level so it sounds like it's coming from them
   const posAudio = new THREE.PositionalAudio(musicListener);
   posAudio.setMediaStreamSource(mediaStream);
-  posAudio.setRefDistance(3.0);
-  posAudio.setRolloffFactor(1.2);
-  posAudio.setMaxDistance(28);
+  posAudio.setDistanceModel('inverse'); // Standard natural sound falloff
+  posAudio.setRefDistance(8.0); // Distance where volume begins to drop
+  posAudio.setRolloffFactor(0.8); // How steep the volume drops off (lower = sounds travel further)
+  posAudio.setMaxDistance(100);
+  posAudio.position.set(0, 1.5, 0); // Put the audio emitter at head-height
   r.group.add(posAudio);
 
+  // A dummy HTML5 audio element is required by many browsers to keep WebRTC audio flowing
   const audioEl = new Audio();
   audioEl.srcObject = mediaStream;
-  audioEl.volume = 0.0001;
+  audioEl.autoplay = true;
+  audioEl.muted = true; // MUST be muted; the PositionalAudio handles the actual playback volume
   audioEl.play().catch(() => {});
 
   const pData = peers.get(remoteId) || {};
@@ -1255,6 +1276,20 @@ function setupTouch() {
       updateJoy(t);
     }
   }, { passive: false });
+
+  document.getElementById('swapControlsBtn')?.addEventListener('touchstart', e => {
+    e.preventDefault();
+    document.body.classList.toggle('swap-touch');
+    const swapped = document.body.classList.contains('swap-touch');
+    try { localStorage.setItem('swapControls', swapped ? '1' : '0'); } catch {}
+  }, { passive: false });
+
+  // Restore swap preference on load
+  try {
+    if (localStorage.getItem('swapControls') === '1') {
+      document.body.classList.add('swap-touch');
+    }
+  } catch {}
 
   renderer.domElement.addEventListener('touchstart', e => {
     if (!joined || !paintPanel.hidden) return;
