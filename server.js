@@ -154,6 +154,14 @@ const BUMP_LINES = [
 ];
 const bumpCooldown = new Map();
 
+let frog = { x: 0, z: 0, wearer: null };
+function resetFrog() {
+  frog.x = (Math.random() - 0.5) * (ROOM.halfW - 3) * 2;
+  frog.z = (Math.random() - 0.5) * (ROOM.halfD - 3) * 2;
+  frog.wearer = null;
+}
+resetFrog();
+
 setInterval(() => {
   const events = [];
   const moved = new Set();
@@ -195,6 +203,16 @@ setInterval(() => {
       b.awake = true;
       moved.add(b);
       if (wasAsleep) events.push({ i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, s: 2.5 });
+    }
+
+    // player grabs the frog hat by walking over it
+    if (!frog.wearer) {
+      const fdx = p.pos.x - frog.x;
+      const fdz = p.pos.z - frog.z;
+      if (fdx * fdx + fdz * fdz < 1.2 * 1.2) {
+        frog.wearer = p.id;
+        broadcast({ t: 'frog', wearer: frog.wearer, x: frog.x, z: frog.z });
+      }
     }
   }
 
@@ -267,6 +285,7 @@ wss.on('connection', (ws) => {
         balls: balls.map(b => ({ i: b.i, color: b.color, pos: b.pos, vel: b.vel })),
         music: musicUrl ? { url: musicUrl, elapsed: (Date.now() - musicStart) / 1000 } : null,
         room: ROOM,
+        frog: frog,
       });
       broadcast({ t: 'playerJoined', id, name, color, pos: player.pos, ry: player.ry, avatar: player.avatar }, id);
       return;
@@ -359,6 +378,10 @@ wss.on('connection', (ws) => {
   });
 
   ws.on('close', () => {
+    if (frog.wearer === id) {
+      resetFrog();
+      broadcast({ t: 'frog', wearer: null, x: frog.x, z: frog.z });
+    }
     if (players.delete(id)) broadcast({ t: 'playerLeft', id });
   });
 });

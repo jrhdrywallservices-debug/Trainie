@@ -360,6 +360,27 @@ const balls = BALL_COLORS.map((color, i) => {
   return { mesh, target: { pos: mesh.position.clone(), vel: new THREE.Vector3() }, heldBy: null };
 });
 
+// ---------- Frog Hat ----------
+let frogState = { wearer: null, x: 0, z: 0 };
+const frogGroup = new THREE.Group();
+const frogMat = new THREE.MeshStandardMaterial({ color: 0x39ff14, roughness: 0.6 });
+const frogBody = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 16), frogMat);
+frogBody.scale.set(1, 0.6, 1);
+frogGroup.add(frogBody);
+const frogEyeGeo = new THREE.SphereGeometry(0.06, 12, 12);
+const frogEyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const frogPupilGeo = new THREE.SphereGeometry(0.025, 8, 8);
+const frogPupilMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+[-0.1, 0.1].forEach(x => {
+  const eye = new THREE.Mesh(frogEyeGeo, frogEyeMat);
+  eye.position.set(x, 0.12, -0.1);
+  const pupil = new THREE.Mesh(frogPupilGeo, frogPupilMat);
+  pupil.position.set(0, 0, -0.05);
+  eye.add(pupil);
+  frogGroup.add(eye);
+});
+scene.add(frogGroup);
+
 // ---------- Jukebox ----------
 const jukebox = new THREE.Group();
 const jbBody = new THREE.Mesh(
@@ -1477,6 +1498,11 @@ function openAvatarEditor() {
   drawing = false; lastUV = null;
   if (editorAvatar) editorScene.remove(editorAvatar.group);
   editorAvatar = buildAvatarParts(myColor);
+  if (frogState.wearer === myId) {
+    const hat = frogGroup.clone();
+    hat.position.set(0, 1.95, 0);
+    editorAvatar.group.add(hat);
+  }
   editorAvatar.group.rotation.y = Math.PI; // face the camera, like a mirror
   editorScene.add(editorAvatar.group);
   if (myBodyPaint) applyBodyPaintImage(editorAvatar, myBodyPaint);
@@ -1605,6 +1631,7 @@ function connect(name) {
         if (!reconnecting) brushColor = myColor;
         pos.set(msg.pos.x, EYE, msg.pos.z);
         yaw = Math.atan2(-msg.pos.x, -msg.pos.z); // face room center
+        if (msg.frog) frogState = msg.frog;
         for (const id of [...remotes.keys()]) removeRemote(id);
         msg.players.forEach(addRemote);
         for (const surface of paintSurfaces.values()) {
@@ -1653,6 +1680,16 @@ function connect(name) {
       case 'speaking': {
         const r = remotes.get(msg.id);
         if (r && r.micSpr) r.micSpr.visible = msg.speaking;
+        break;
+      }
+      case 'frog': {
+        frogState.wearer = msg.wearer;
+        if (!msg.wearer) {
+          frogState.x = msg.x;
+          frogState.z = msg.z;
+        }
+        if (msg.wearer) toast(msg.wearer === myId ? '🐸 You caught the frog!' : '🐸 Someone caught the frog!');
+        else toast('🐸 The frog returned to the room!');
         break;
       }
       case 'draw': msg.segs.forEach(drawSeg); if (!pendingSegs.length) setPaintState('Saved'); break;
@@ -1836,6 +1873,21 @@ function animate() {
       b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 12));
       b.mesh.rotation.x += b.target.vel.z * dt * 2;
       b.mesh.rotation.z -= b.target.vel.x * dt * 2;
+    }
+
+    // Frog Hat Animation
+    if (frogState.wearer === myId) {
+      frogGroup.position.copy(pos);
+      frogGroup.position.y += 0.4;
+      frogGroup.rotation.y = yaw;
+    } else if (frogState.wearer && remotes.has(frogState.wearer)) {
+      const r = remotes.get(frogState.wearer);
+      frogGroup.position.copy(r.group.position);
+      frogGroup.position.y += 2.0;
+      frogGroup.rotation.y = r.group.rotation.y;
+    } else {
+      frogGroup.position.set(frogState.x, 0.2 + Math.abs(Math.sin(now * 0.005)) * 0.3, frogState.z);
+      frogGroup.rotation.y = now * 0.001;
     }
 
     // Remote player interpolation + googly eye jiggle
