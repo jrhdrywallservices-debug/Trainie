@@ -208,11 +208,10 @@ setInterval(() => {
     }
 
     // player grabs the frog hat by walking over it
-    if (!frog.wearer) {
+    if (!frog.wearer && frog.y < 1.6) {
       const fdx = p.pos.x - frog.x;
-      const fdy = (p.pos.y + 1.2) - frog.y;
       const fdz = p.pos.z - frog.z;
-      if (fdx * fdx + fdy * fdy + fdz * fdz < 1.4 * 1.4) {
+      if (fdx * fdx + fdz * fdz < 1.8 * 1.8) {
         frog.wearer = p.id;
         frog.vx = frog.vy = frog.vz = 0;
         broadcast({ t: 'frog', wearer: frog.wearer });

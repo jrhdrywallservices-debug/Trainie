@@ -370,7 +370,7 @@ const balls = BALL_COLORS.map((color, i) => {
 });
 
 // ---------- Frog Hat ----------
-let frogState = { wearer: null, x: 0, z: 0 };
+let frogState = { wearer: null, targetPos: new THREE.Vector3(0, 0.3, 0) };
 const frogGroup = new THREE.Group();
 const frogMat = new THREE.MeshStandardMaterial({ color: 0x39ff14, roughness: 0.6 });
 const frogBody = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 16), frogMat);
@@ -1652,7 +1652,10 @@ function connect(name) {
         if (!reconnecting) brushColor = myColor;
         pos.set(msg.pos.x, EYE, msg.pos.z);
         yaw = Math.atan2(-msg.pos.x, -msg.pos.z); // face room center
-        if (msg.frog) frogState = msg.frog;
+        if (msg.frog) {
+          frogState.wearer = msg.frog.wearer;
+          frogState.targetPos.set(msg.frog.x, msg.frog.y || 0.3, msg.frog.z);
+        }
         for (const id of [...peers.keys()]) closePeer(id);
         for (const id of [...remotes.keys()]) removeRemote(id);
         msg.players.forEach(addRemote);
@@ -1704,14 +1707,24 @@ function connect(name) {
         if (r && r.micSpr) r.micSpr.visible = msg.speaking;
         break;
       }
+      case 'frogPos': {
+        if (!frogState.wearer && msg.x !== undefined) {
+          frogState.targetPos.set(msg.x, msg.y || 0.3, msg.z);
+        }
+        break;
+      }
       case 'frog': {
         frogState.wearer = msg.wearer;
-        if (!msg.wearer) {
-          frogState.x = msg.x;
-          frogState.z = msg.z;
+        if (msg.wearer) {
+          if (msg.wearer === myId) toast('🐸 You caught the frog!');
+          else toast('🐸 Someone caught the frog!');
+        } else {
+          toast('🐸 The frog was tossed!');
+          if (typeof msg.x === 'number') {
+            frogState.targetPos.set(msg.x, msg.y || 0.3, msg.z);
+          }
         }
-        if (msg.wearer) toast(msg.wearer === myId ? '🐸 You caught the frog!' : '🐸 Someone caught the frog!');
-        else toast('🐸 The frog returned to the room!');
+        updateGrabBtn();
         break;
       }
       case 'draw': msg.segs.forEach(drawSeg); if (!pendingSegs.length) setPaintState('Saved'); break;
