@@ -154,10 +154,12 @@ const BUMP_LINES = [
 ];
 const bumpCooldown = new Map();
 
-let frog = { x: 0, z: 0, wearer: null };
+let frog = { x: 0, y: 0.3, z: 0, vx: 0, vy: 0, vz: 0, wearer: null };
 function resetFrog() {
   frog.x = (Math.random() - 0.5) * (ROOM.halfW - 3) * 2;
+  frog.y = 0.3;
   frog.z = (Math.random() - 0.5) * (ROOM.halfD - 3) * 2;
+  frog.vx = 0; frog.vy = 0; frog.vz = 0;
   frog.wearer = null;
 }
 resetFrog();
@@ -208,12 +210,38 @@ setInterval(() => {
     // player grabs the frog hat by walking over it
     if (!frog.wearer) {
       const fdx = p.pos.x - frog.x;
+      const fdy = (p.pos.y + 1.2) - frog.y;
       const fdz = p.pos.z - frog.z;
-      if (fdx * fdx + fdz * fdz < 1.2 * 1.2) {
+      if (fdx * fdx + fdy * fdy + fdz * fdz < 1.4 * 1.4) {
         frog.wearer = p.id;
-        broadcast({ t: 'frog', wearer: frog.wearer, x: frog.x, z: frog.z });
+        frog.vx = frog.vy = frog.vz = 0;
+        broadcast({ t: 'frog', wearer: frog.wearer });
       }
     }
+  }
+
+  if (!frog.wearer) {
+    frog.vy += -22 * (1 / 30);
+    frog.x += frog.vx * (1 / 30);
+    frog.y += frog.vy * (1 / 30);
+    frog.z += frog.vz * (1 / 30);
+    frog.vx *= 0.98; frog.vz *= 0.98;
+
+    if (frog.y < 0.2) {
+      frog.y = 0.2;
+      frog.vy = 0;
+      frog.vx *= 0.8;
+      frog.vz *= 0.8;
+    }
+
+    const limX = ROOM.halfW - 0.5;
+    const limZ = ROOM.halfD - 0.5;
+    if (frog.x > limX) { frog.x = limX; frog.vx *= -0.5; }
+    if (frog.x < -limX) { frog.x = -limX; frog.vx *= -0.5; }
+    if (frog.z > limZ) { frog.z = limZ; frog.vz *= -0.5; }
+    if (frog.z < -limZ) { frog.z = -limZ; frog.vz *= -0.5; }
+
+    broadcast({ t: 'frogPos', x: frog.x, y: frog.y, z: frog.z });
   }
 
   if (moved.size) {
@@ -339,6 +367,21 @@ wss.on('connection', (ws) => {
       case 'avatar': {
         p.avatar = sanitizeAvatarImg(msg.img);
         broadcast({ t: 'avatarUpdated', id, img: p.avatar }, id);
+        break;
+      }
+      case 'toss': {
+        if (frog.wearer === id) {
+          frog.wearer = null;
+          frog.x = p.pos.x - Math.sin(p.ry) * 0.9;
+          frog.y = p.pos.y + 1.6;
+          frog.z = p.pos.z - Math.cos(p.ry) * 0.9;
+          const dir = msg.dir || { x: 0, y: 0, z: 0 };
+          const len = Math.hypot(+dir.x || 0, +dir.y || 0, +dir.z || 0) || 1;
+          frog.vx = ((+dir.x || 0) / len) * 16;
+          frog.vy = Math.max(3, ((+dir.y || 0) / len) * 16 + 4);
+          frog.vz = ((+dir.z || 0) / len) * 16;
+          broadcast({ t: 'frog', wearer: null, x: frog.x, y: frog.y, z: frog.z });
+        }
         break;
       }
       case 'kick': {

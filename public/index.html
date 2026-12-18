@@ -105,6 +105,14 @@
   }
   body.swap-touch #jumpBtn { right: auto; left: 116px; }
 
+  #grabBtn {
+    position: fixed; right: 68px; bottom: 126px; width: 76px; height: 76px;
+    border-radius: 50%; border: 2px solid #39ff14; background: #39ff141e;
+    color: #39ff14; font-size: 15px; font-weight: bold; letter-spacing: 1px;
+    z-index: 5; text-shadow: 0 0 8px #39ff14; touch-action: none;
+  }
+  body.swap-touch #grabBtn { right: auto; left: 68px; }
+
   #swapControlsBtn {
     position: fixed; left: 50%; bottom: 24px; width: 44px; height: 44px; margin-left: -22px;
     border-radius: 50%; border: 1px solid #ff2d95; background: #ff2d9522;
@@ -227,6 +235,7 @@
 <div id="joy" class="touch-ui"><div id="joyKnob"></div></div>
 <button id="kickBtn" class="touch-ui">KICK</button>
 <button id="jumpBtn" class="touch-ui">JUMP</button>
+<button id="grabBtn" class="touch-ui" hidden>TOSS</button>
 <button id="swapControlsBtn" class="touch-ui" title="Swap Controls">↔</button>
 <section id="avatarPanel" aria-label="Avatar body paint" hidden>
   <div class="paint-heading"><h2>Body Paint</h2><button id="avatarDone" class="ed-btn">Done</button></div>
@@ -1112,6 +1121,7 @@ addEventListener('keydown', e => {
   }
   if (e.code === 'KeyB') { setPaintPanel(true); return; }
   if (e.code === 'KeyE') { if (nearMirror()) openAvatarEditor(); else tryKick(); }
+  if (e.code === 'KeyF') { tossFrog(); return; }
   if (e.code === 'KeyM') toggleMusic();
   if (e.code === 'KeyV') { toggleMic(); return; }
   const n = parseInt(e.key, 10);
@@ -1136,8 +1146,11 @@ addEventListener('mousemove', e => {
   pitch -= e.movementY * MOUSE_SENS;
   pitch = Math.max(-1.48, Math.min(1.48, pitch));
 });
+renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 renderer.domElement.addEventListener('mousedown', e => {
-  if (!locked || e.button !== 0 || !paintPanel.hidden) return;
+  if (!locked || !paintPanel.hidden) return;
+  if (e.button === 2) { tossFrog(); return; } // Right click to toss frog
+  if (e.button !== 0) return;
   const uv = paintEnabled ? surfaceHit() : null;
   if (uv) { drawing = true; lastUV = uv; queuePaint(uv, uv); }
   else if (mirrorLookHit()) { document.exitPointerLock(); openAvatarEditor(); }
@@ -1267,6 +1280,24 @@ function tryKick() {
   wsSend({ t: 'kick', i: best, dir: { x: dir.x, y: dir.y, z: dir.z } });
 }
 
+function tossFrog() {
+  if (frogState.wearer !== myId) return;
+  const dir = new THREE.Vector3();
+  camera.getWorldDirection(dir);
+  wsSend({ t: 'toss', dir: { x: dir.x, y: dir.y, z: dir.z } });
+  frogState.wearer = null;
+  updateGrabBtn();
+}
+
+function updateGrabBtn() {
+  const btn = document.getElementById('grabBtn');
+  if (btn) {
+    const hasFrog = (frogState.wearer === myId);
+    btn.hidden = !hasFrog;
+    btn.textContent = 'TOSS';
+  }
+}
+
 // ---------- Touch controls ----------
 const joyVec = { x: 0, y: 0 };
 if (IS_TOUCH) setupTouch();
@@ -1366,12 +1397,12 @@ function setupTouch() {
     if (isGrounded) {
       playerVy = JUMP_FORCE;
       isGrounded = false;
-      document.getElementById('grabBtn')?.addEventListener('touchstart', e => {
-    e.preventDefault();
-    toggleGrab();
+    }
   }, { passive: false });
 
-}
+  document.getElementById('grabBtn')?.addEventListener('touchstart', e => {
+    e.preventDefault();
+    tossFrog();
   }, { passive: false });
 
 }
@@ -1475,7 +1506,7 @@ function openAvatarEditor() {
   editorAvatar = buildAvatarParts(myColor);
   if (frogState.wearer === myId) {
     const hat = frogGroup.clone();
-    hat.position.set(0, 1.95, 0);
+    hat.position.set(0, 2.45, 0);
     editorAvatar.group.add(hat);
   }
   editorAvatar.group.rotation.y = Math.PI; // face the camera, like a mirror
@@ -1853,16 +1884,20 @@ function animate() {
     // Frog Hat Animation
     if (frogState.wearer === myId) {
       frogGroup.position.copy(pos);
-      frogGroup.position.y += 0.4;
+      frogGroup.position.y += 0.85;
       frogGroup.rotation.y = yaw;
     } else if (frogState.wearer && remotes.has(frogState.wearer)) {
       const r = remotes.get(frogState.wearer);
       frogGroup.position.copy(r.group.position);
-      frogGroup.position.y += 2.0;
+      frogGroup.position.y += 2.45; // above nameplate (2.15)
       frogGroup.rotation.y = r.group.rotation.y;
     } else {
-      frogGroup.position.set(frogState.x, 0.2 + Math.abs(Math.sin(now * 0.005)) * 0.3, frogState.z);
-      frogGroup.rotation.y = now * 0.001;
+      if (frogState.targetPos) {
+        frogGroup.position.lerp(frogState.targetPos, Math.min(1, dt * 15));
+      } else {
+        frogGroup.position.y = 0.2 + Math.abs(Math.sin(now * 0.005)) * 0.3;
+      }
+      frogGroup.rotation.y += dt * 3;
     }
 
     // Remote player interpolation + googly eye jiggle
