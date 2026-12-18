@@ -2216,8 +2216,10 @@ function join() {
   try { localStorage.setItem('playerName', name); } catch {}
   document.getElementById('joinBtn').disabled = true;
   // Unlock audio during this user gesture so the jukebox can start later.
-  const ctx = THREE.AudioContext.getContext();
-  if (ctx.state === 'suspended') ctx.resume();
+  try {
+    const ctx = THREE.AudioContext.getContext();
+    if (ctx && ctx.state === 'suspended') ctx.resume();
+  } catch {}
   connect(name);
 }
 
