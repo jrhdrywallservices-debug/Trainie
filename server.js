@@ -35,12 +35,17 @@ if (fs.existsSync(paintFile)) {
 }
 const paintFd = fs.openSync(paintFile, 'a');
 
-const BALL_COLORS = ['#ffe900', '#00f0ff', '#ff2d95', '#39ff14', '#b026ff'];
+const BALL_COLORS = [
+  '#ff2d95', '#00f0ff', '#39ff14', '#ffe900', '#ff6a00', '#b026ff', '#ffffff', '#ff3131',
+  '#ffb3d1', '#70b7ff', '#16854b', '#e6b800', '#a85b32', '#6945a3', '#b4b4b4', '#171717',
+  '#ff7f72'
+];
 const balls = BALL_COLORS.map((color, i) => ({
   i, color,
-  pos: { x: (i - 2) * 1.8, y: BALL_RADIUS, z: i % 2 ? 2.2 : -2.2 },
+  pos: { x: (i % 6 - 3.5) * 1.5, y: BALL_RADIUS, z: (Math.floor(i / 6) - 1.0) * 1.5 },
   vel: { x: 0, y: 0, z: 0 },
   awake: false,
+  heldBy: null
 }));
 
 // Dressing-room annex outside the left wall (kept in sync with public/index.html).
@@ -75,6 +80,8 @@ const GROUND_FRICTION = 0.982;
 const DT = 1 / 30;
 
 function stepBall(b, events) {
+  if (b.heldBy) return; // skip physics while held
+
   b.vel.y += GRAVITY * DT;
   b.pos.x += b.vel.x * DT;
   b.pos.y += b.vel.y * DT;
@@ -116,6 +123,8 @@ function stepBall(b, events) {
 }
 
 function collideBalls(a, b, events) {
+  if (a.heldBy || b.heldBy) return false;
+
   const dx = b.pos.x - a.pos.x;
   const dy = b.pos.y - a.pos.y;
   const dz = b.pos.z - a.pos.z;
@@ -157,9 +166,20 @@ setInterval(() => {
   const events = [];
   const moved = new Set();
   for (const b of balls) {
-    if (!b.awake) continue;
-    stepBall(b, events);
-    moved.add(b);
+    if (b.heldBy) {
+      const p = players.get(b.heldBy);
+      if (p) {
+        b.pos.x = p.pos.x - Math.sin(p.ry) * 1.3;
+        b.pos.y = p.pos.y + 1.0;
+        b.pos.z = p.pos.z - Math.cos(p.ry) * 1.3;
+        moved.add(b);
+      } else {
+        b.heldBy = null; b.awake = true; // player dropped it by leaving
+      }
+    } else if (b.awake) {
+      stepBall(b, events);
+      moved.add(b);
+    }
   }
   for (let i = 0; i < balls.length; i++) {
     for (let j = i + 1; j < balls.length; j++) {
@@ -173,6 +193,7 @@ setInterval(() => {
   // players dribble balls by walking into them
   for (const p of players.values()) {
     for (const b of balls) {
+      if (b.heldBy) continue;
       if (b.pos.y > 1.6) continue;
       const dx = b.pos.x - p.pos.x;
       const dz = b.pos.z - p.pos.z;
@@ -323,7 +344,7 @@ wss.on('connection', (ws) => {
       }
       case 'kick': {
         const b = balls[msg.i | 0];
-        if (!b) break;
+        if (!b || b.heldBy) break;
         // Only allow kicks when the player is actually near that ball.
         const dx = b.pos.x - p.pos.x;
         const dz = b.pos.z - p.pos.z;
@@ -343,6 +364,32 @@ wss.on('connection', (ws) => {
         broadcast({ t: 'kicked', i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, p: power });
         break;
       }
+      case 'grab': {
+        const b = balls[msg.i | 0];
+        if (!b || b.heldBy) break;
+        const dx = b.pos.x - p.pos.x;
+        const dz = b.pos.z - p.pos.z;
+        if (dx * dx + dz * dz > 4 * 4) break; // must be close
+        b.heldBy = id;
+        b.vel = { x: 0, y: 0, z: 0 };
+        b.awake = true;
+        broadcast({ t: 'grabbed', i: b.i, by: id });
+        break;
+      }
+      case 'throw': {
+        const b = balls.find(ball => ball.heldBy === id);
+        if (!b) break;
+        b.heldBy = null;
+        const dir = msg.dir || { x: 0, y: 0, z: 0 };
+        const len = Math.hypot(+dir.x || 0, +dir.y || 0, +dir.z || 0) || 1;
+        const power = Math.max(5, Math.min(30, msg.power || 15));
+        b.vel.x = ((+dir.x || 0) / len) * power;
+        b.vel.y = ((+dir.y || 0) / len) * power;
+        b.vel.z = ((+dir.z || 0) / len) * power;
+        b.awake = true;
+        broadcast({ t: 'thrown', i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, p: power });
+        break;
+      }
       case 'signal': {
         const targetPlayer = players.get(msg.target);
         if (targetPlayer && targetPlayer.ws) {
@@ -358,6 +405,9 @@ wss.on('connection', (ws) => {
   });
 
   ws.on('close', () => {
+    balls.forEach(b => {
+      if (b.heldBy === id) { b.heldBy = null; b.awake = true; }
+    });
     if (players.delete(id)) broadcast({ t: 'playerLeft', id });
   });
 });
