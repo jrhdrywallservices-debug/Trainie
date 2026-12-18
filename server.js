@@ -435,6 +435,7 @@ wss.on('connection', (ws) => {
         const oldRoom = p.room;
         broadcast({ t: 'playerLeft', id }, id, oldRoom);
         p.room = targetRoom;
+        p.pos = { x: 2, y: 0, z: 0 };
 
         send(ws, {
           t: 'init',

@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.7";
+    content: "v1.0.8";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -445,6 +445,7 @@ function spawnAudioBubble(b) {
 }
 
 let currentRoom = 'ball';
+let lastPortalSwitchTime = 0;
 const kuubGroup = new THREE.Group();
 const kuubMeshes = new Map();
 const kuubStickMeshes = new Map(); // id -> mesh
@@ -2539,12 +2540,19 @@ function animate() {
     }
 
     // Portal Signs Proximity Check
-    if (joined) {
+    if (joined && now - lastPortalSwitchTime > 3000) {
       if (currentRoom === 'ball' && camera.position.distanceTo(kuubPortalMesh.position) < 2.0) {
         wsSend({ t: 'switchRoom', room: 'kuub' });
+        currentRoom = 'kuub';
+        lastPortalSwitchTime = now;
+        document.getElementById('startContestBtn').style.display = 'block';
         toast('🏟️ Entering Kuub Arena...');
       } else if (currentRoom === 'kuub' && camera.position.distanceTo(ballPortalMesh.position) < 2.0) {
         wsSend({ t: 'switchRoom', room: 'ball' });
+        currentRoom = 'ball';
+        lastPortalSwitchTime = now;
+        document.getElementById('startContestBtn').style.display = 'none';
+        document.getElementById('turnBanner').style.display = 'none';
         toast('⚽ Returning to Ball-Room...');
       }
     }
