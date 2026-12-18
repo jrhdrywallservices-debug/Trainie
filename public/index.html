@@ -402,19 +402,37 @@ scene.add(frogGroup);
 // ---------- Audio Bubbles ----------
 const activeBubbles = new Map(); // id -> { group, data, sphere, ring }
 
+function makeBubbleSprite(text) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.font = 'bold 36px sans-serif';
+  ctx.fillStyle = 'rgba(0, 240, 255, 0.95)';
+  ctx.shadowColor = '#00f0ff';
+  ctx.shadowBlur = 10;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, 128, 64);
+  const tex = new THREE.CanvasTexture(c);
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  spr.scale.set(1.4, 0.7, 1);
+  spr.position.y = 0.7;
+  return spr;
+}
+
 function spawnAudioBubble(b) {
   if (activeBubbles.has(b.id)) return;
   const group = new THREE.Group();
   const sphere = new THREE.Mesh(
     new THREE.SphereGeometry(0.35, 24, 24),
-    new THREE.MeshStandardMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.65, roughness: 0.2, emissive: 0x00f0ff, emissiveIntensity: 0.8 })
+    new THREE.MeshStandardMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.7, roughness: 0.2, emissive: 0x00f0ff, emissiveIntensity: 1.0 })
   );
   const ring = new THREE.Mesh(
     new THREE.TorusGeometry(0.45, 0.03, 8, 32),
     new THREE.MeshBasicMaterial({ color: 0xff2d95 })
   );
   ring.rotation.x = Math.PI / 2;
-  group.add(sphere, ring);
+  const tag = makeBubbleSprite(b.title || 'Voice Drop');
+  group.add(sphere, ring, tag);
   group.position.set(b.x, b.y || 0.6, b.z);
   scene.add(group);
   activeBubbles.set(b.id, { group, data: b, sphere, ring });
