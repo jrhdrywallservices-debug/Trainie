@@ -105,14 +105,6 @@
   }
   body.swap-touch #jumpBtn { right: auto; left: 116px; }
 
-  #grabBtn {
-    position: fixed; right: 68px; bottom: 126px; width: 76px; height: 76px;
-    border-radius: 50%; border: 2px solid #39ff14; background: #39ff141e;
-    color: #39ff14; font-size: 15px; font-weight: bold; letter-spacing: 1px;
-    z-index: 5; text-shadow: 0 0 8px #39ff14; touch-action: none;
-  }
-  body.swap-touch #grabBtn { right: auto; left: 68px; }
-
   #swapControlsBtn {
     position: fixed; left: 50%; bottom: 24px; width: 44px; height: 44px; margin-left: -22px;
     border-radius: 50%; border: 1px solid #ff2d95; background: #ff2d9522;
@@ -235,7 +227,6 @@
 <div id="joy" class="touch-ui"><div id="joyKnob"></div></div>
 <button id="kickBtn" class="touch-ui">KICK</button>
 <button id="jumpBtn" class="touch-ui">JUMP</button>
-<button id="grabBtn" class="touch-ui">GRAB</button>
 <button id="swapControlsBtn" class="touch-ui" title="Swap Controls">↔</button>
 <section id="avatarPanel" aria-label="Avatar body paint" hidden>
   <div class="paint-heading"><h2>Body Paint</h2><button id="avatarDone" class="ed-btn">Done</button></div>
@@ -1111,7 +1102,6 @@ const paintTray = document.getElementById('paintTray');
 let drawing = false;
 let lastUV = null;
 const bumpVel = new THREE.Vector3(); // knockback from player collisions
-let heldBallId = -1;
 
 addEventListener('keydown', e => {
   if (editorOpen) { if (e.code === 'Escape') closeAvatarEditor(); return; }
@@ -1126,7 +1116,6 @@ addEventListener('keydown', e => {
   }
   if (e.code === 'KeyB') { setPaintPanel(true); return; }
   if (e.code === 'KeyE') { if (nearMirror()) openAvatarEditor(); else tryKick(); }
-  if (e.code === 'KeyF') { toggleGrab(); return; }
   if (e.code === 'KeyM') toggleMusic();
   if (e.code === 'KeyV') { toggleMic(); return; }
   const n = parseInt(e.key, 10);
@@ -1151,11 +1140,8 @@ addEventListener('mousemove', e => {
   pitch -= e.movementY * MOUSE_SENS;
   pitch = Math.max(-1.48, Math.min(1.48, pitch));
 });
-renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 renderer.domElement.addEventListener('mousedown', e => {
-  if (!locked || !paintPanel.hidden) return;
-  if (e.button === 2) { toggleGrab(); return; } // Right click to grab/throw
-  if (e.button !== 0) return;
+  if (!locked || e.button !== 0 || !paintPanel.hidden) return;
   const uv = paintEnabled ? surfaceHit() : null;
   if (uv) { drawing = true; lastUV = uv; queuePaint(uv, uv); }
   else if (mirrorLookHit()) { document.exitPointerLock(); openAvatarEditor(); }
@@ -1262,7 +1248,6 @@ function tryKick() {
   // Kick the nearest ball within reach.
   let best = -1, bestD = 3.6 * 3.6;
   balls.forEach((b, i) => {
-    if (b.heldBy) return; // cannot kick held balls
     const dx = b.target.pos.x - pos.x;
     const dz = b.target.pos.z - pos.z;
     const d = dx * dx + dz * dz;
@@ -1284,57 +1269,6 @@ function tryKick() {
   }
 
   wsSend({ t: 'kick', i: best, dir: { x: dir.x, y: dir.y, z: dir.z } });
-}
-
-function toggleGrab() {
-  if (heldBallId >= 0) {
-    // Throw it
-    const dir = new THREE.Vector3();
-    camera.getWorldDirection(dir);
-    dir.y += 0.25;
-    const power = currentVel.length() > 3 ? 24 : 16;
-
-    // local prediction
-    const b = balls[heldBallId];
-    if (b) {
-      b.target.vel.copy(dir).normalize().multiplyScalar(power);
-      b.heldBy = null;
-    }
-
-    wsSend({ t: 'throw', dir: { x: dir.x, y: dir.y, z: dir.z }, power });
-    heldBallId = -1;
-    updateGrabBtn();
-  } else {
-    // Grab nearest
-    let best = -1, bestD = 3.6 * 3.6;
-    balls.forEach((b, i) => {
-      if (b.heldBy) return; // don't grab balls held by others
-      const dx = b.target.pos.x - pos.x;
-      const dz = b.target.pos.z - pos.z;
-      const d = dx * dx + dz * dz;
-      if (d < bestD) { bestD = d; best = i; }
-    });
-    if (best >= 0) {
-      heldBallId = best;
-      const b = balls[best];
-      if (b) {
-        b.heldBy = myId;
-        b.target.vel.set(0, 0, 0);
-      }
-      wsSend({ t: 'grab', i: best });
-      updateGrabBtn();
-    }
-  }
-}
-
-function updateGrabBtn() {
-  const btn = document.getElementById('grabBtn');
-  if (btn) {
-    btn.textContent = heldBallId >= 0 ? 'THROW' : 'GRAB';
-    btn.style.borderColor = heldBallId >= 0 ? '#ff3131' : '#39ff14';
-    btn.style.color = heldBallId >= 0 ? '#ff3131' : '#39ff14';
-    btn.style.textShadow = heldBallId >= 0 ? '0 0 8px #ff3131' : '0 0 8px #39ff14';
-  }
 }
 
 // ---------- Touch controls ----------
