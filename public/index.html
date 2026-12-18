@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.4";
+    content: "v1.0.5";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2011,15 +2011,18 @@ document.querySelectorAll('.room-btn').forEach(btn => {
 });
 
 function connect(name) {
+  console.log('[NeonRoom] connect called with name:', name);
   const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   const proto = isLocal ? 'ws' : (location.protocol === 'https:' ? 'wss' : 'ws');
   const joinBtn = document.getElementById('joinBtn');
   if (joinBtn) joinBtn.textContent = 'Connecting...';
 
   try {
-    ws = new WebSocket(`${proto}://${location.host}`);
+    const url = `${proto}://${location.host}`;
+    console.log('[NeonRoom] Connecting to WebSocket URL:', url);
+    ws = new WebSocket(url);
   } catch (err) {
-    console.error('WebSocket creation failed:', err);
+    console.error('[NeonRoom] WebSocket creation failed:', err);
     if (joinBtn) {
       joinBtn.disabled = false;
       joinBtn.textContent = 'Enter Room';
@@ -2029,11 +2032,13 @@ function connect(name) {
   }
 
   ws.onopen = () => {
+    console.log('[NeonRoom] WebSocket onopen fired');
     if (joinBtn) joinBtn.textContent = 'Enter Room';
     wsSend({ t: 'join', name, avatar: myBodyPaint, room: selectedRoom });
   };
 
-  ws.onerror = () => {
+  ws.onerror = (e) => {
+    console.error('[NeonRoom] WebSocket onerror:', e);
     if (joinBtn) {
       joinBtn.disabled = false;
       joinBtn.textContent = 'Enter Room';
@@ -2041,7 +2046,8 @@ function connect(name) {
     toast('Connection error. Please try again.');
   };
 
-  ws.onclose = () => {
+  ws.onclose = (e) => {
+    console.log('[NeonRoom] WebSocket onclose:', e);
     if (joinBtn) {
       joinBtn.disabled = false;
       joinBtn.textContent = 'Enter Room';
@@ -2265,9 +2271,12 @@ if (document.readyState === 'loading') {
   initApp();
 }
 function join() {
-  const name = document.getElementById('nameInput').value.trim() || 'Guest';
+  console.log('[NeonRoom] join() clicked');
+  const nameInput = document.getElementById('nameInput');
+  const name = (nameInput ? nameInput.value.trim() : '') || 'Guest';
   try { localStorage.setItem('playerName', name); } catch {}
-  document.getElementById('joinBtn').disabled = true;
+  const joinBtn = document.getElementById('joinBtn');
+  if (joinBtn) joinBtn.disabled = true;
   // Unlock audio during this user gesture so the jukebox can start later.
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -2275,7 +2284,9 @@ function join() {
       const ctx = new AC();
       if (ctx.state === 'suspended') ctx.resume();
     }
-  } catch {}
+  } catch (e) {
+    console.warn('[NeonRoom] AudioContext warning:', e);
+  }
   connect(name);
 }
 
