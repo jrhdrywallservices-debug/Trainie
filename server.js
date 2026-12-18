@@ -56,6 +56,14 @@ let nextStickId = 1;
 let contestState = 'idle'; // 'idle', 'active', 'over'
 let contestWinner = null;
 
+function broadcastPlayerCount() {
+  const msg = { t: 'playerCount', count: players.size };
+  const data = JSON.stringify(msg);
+  for (const p of players.values()) {
+    if (p.ws.readyState === 1) p.ws.send(data);
+  }
+}
+
 function resetKuubs() {
   kuubBlocks = [];
   for (let i = 0; i < 4; i++) {
@@ -65,6 +73,10 @@ function resetKuubs() {
     kuubBlocks.push({ id: i + 4, type: 'mushroom', x: (i - 1.5) * 1.6, y: 0.35, z: 5, fallen: false });
   }
   kuubBlocks.push({ id: 8, type: 'king', x: 0, y: 0.5, z: 0, fallen: false });
+  for (const p of players.values()) {
+    p.sticksLeft = 4;
+    p.level = p.level || 0;
+  }
 }
 resetKuubs();
 
@@ -278,8 +290,12 @@ setInterval(() => {
             contestWinner = targetTeamMushroomsFallen ? throwerTeam : (throwerTeam === 1 ? 2 : 1);
           } else {
             const isOpponentMushroom = (throwerTeam === 1 && block.id >= 4) || (throwerTeam === 2 && block.id < 4);
-            if (isOpponentMushroom) {
+            if (isOpponentMushroom && !block.fallen) {
               block.fallen = true;
+              if (thrower) {
+                thrower.level = (thrower.level || 0) + 1;
+                send(thrower.ws, { t: 'levelUp', level: thrower.level });
+              }
             }
           }
           s.active = false;
@@ -476,18 +492,34 @@ wss.on('connection', (ws) => {
         break;
       }
       case 'throwStick': {
-        if (p.room !== 'kuub') break;
-        const dir = msg.dir || { x: 0, y: 0, z: 0 };
-        const len = Math.hypot(+dir.x || 0, +dir.y || 0, +dir.z || 0) || 1;
-        const power = 15;
+        if (p.room !== 'kuub' || contestState !== 'active') {
+          send(ws, { t: 'toast', message: '⚠️ Contest has not started yet!' });
+          break;
+        }
+        if (p.sticksLeft <= 0) {
+          send(ws, { t: 'toast', message: '⚠️ Out of sticks this round (4/4 used)!' });
+          break;
+        }
+        p.sticksLeft--;
+        send(ws, { t: 'sticksLeft', count: p.sticksLeft });
+
+        const precisionRadius = 2.5 * Math.pow(0.95, p.level || 0);
+        const targetX = (msg.target?.x || p.pos.x) + (Math.random() - 0.5) * 2 * precisionRadius;
+        const targetZ = (msg.target?.z || p.pos.z - 5) + (Math.random() - 0.5) * 2 * precisionRadius;
+
+        const dir = { x: targetX - p.pos.x, y: 1.5, z: targetZ - p.pos.z };
+        const len = Math.hypot(dir.x, dir.y, dir.z) || 1;
+        const power = Math.max(6, Math.min(26, Number(msg.power) || 15));
+
         const stick = {
           id: nextStickId++,
+          throwerId: id,
           x: p.pos.x - Math.sin(p.ry) * 0.9,
           y: p.pos.y + 1.2,
           z: p.pos.z - Math.cos(p.ry) * 0.9,
-          vx: ((+dir.x || 0) / len) * power,
-          vy: Math.max(3, ((+dir.y || 0) / len) * power + 4),
-          vz: ((+dir.z || 0) / len) * power,
+          vx: (dir.x / len) * power,
+          vy: Math.max(3, (dir.y / len) * power + 3),
+          vz: (dir.z / len) * power,
           rx: Math.random() * Math.PI,
           ry: p.ry,
           rz: 0,

@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.8";
+    content: "v1.0.9";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -465,7 +465,17 @@ const kuubSignTex = new THREE.CanvasTexture(kuubSignCanvas);
 const kuubPortalMesh = new THREE.Mesh(signGeo, new THREE.MeshBasicMaterial({ map: kuubSignTex, transparent: true }));
 kuubPortalMesh.position.set(ROOM.halfW - 0.04, 2.2, 0);
 kuubPortalMesh.rotation.y = -Math.PI / 2;
+kuubPortalMesh.visible = false; // gated until at least 2 players online
 scene.add(kuubPortalMesh);
+
+let playerLevel = 0;
+const targetCircleGeo = new THREE.RingGeometry(2.3, 2.5, 32);
+const targetCircleMat = new THREE.MeshBasicMaterial({ color: 0x39ff14, side: THREE.DoubleSide, transparent: true, opacity: 0.7 });
+const targetCircleMesh = new THREE.Mesh(targetCircleGeo, targetCircleMat);
+targetCircleMesh.rotation.x = -Math.PI / 2;
+targetCircleMesh.position.y = 0.02;
+targetCircleMesh.visible = false;
+scene.add(targetCircleMesh);
 
 const ballSignCanvas = document.createElement('canvas');
 ballSignCanvas.width = 512; ballSignCanvas.height = 128;
@@ -1666,7 +1676,10 @@ function releaseThrow() {
 
   const dir = new THREE.Vector3();
   camera.getWorldDirection(dir);
-  wsSend({ t: 'throwStick', dir: { x: dir.x, y: dir.y, z: dir.z }, power: throwPower });
+  dir.y = 0; dir.normalize();
+  const targetPos = pos.clone().addScaledVector(dir, 5.0);
+
+  wsSend({ t: 'throwStick', dir: { x: dir.x, y: dir.y, z: dir.z }, power: throwPower, target: { x: targetPos.x, z: targetPos.z } });
   playKickSfx(pos.x, pos.y, pos.z, throwPower);
   throwPower = 6;
 }
@@ -2229,6 +2242,17 @@ function connect(name) {
         }
         break;
       }
+      case 'playerCount': {
+        if (kuubPortalMesh) {
+          kuubPortalMesh.visible = msg.count >= 2;
+        }
+        break;
+      }
+      case 'levelUp': {
+        playerLevel = msg.level;
+        toast(`🎯 Direct Hit! Level Up (${playerLevel})! Precision increased (-5% target size).`);
+        break;
+      }
       case 'activeThrower': {
         if (msg.pos) {
           if (!activeThrowerPos) activeThrowerPos = new THREE.Vector3();
@@ -2587,6 +2611,20 @@ function animate() {
     const t = now * 0.00012;
     camera.position.set(Math.sin(t) * 7, 3.2, Math.cos(t) * 7);
     camera.lookAt(0, 1.4, 0);
+  }
+
+  // Update Target Circle Indicator in Kuub room
+  if (joined && currentRoom === 'kuub') {
+    targetCircleMesh.visible = true;
+    const baseRadius = 2.5 * Math.pow(0.95, playerLevel);
+    targetCircleMesh.scale.setScalar(baseRadius / 2.5);
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    dir.y = 0; dir.normalize();
+    targetCircleMesh.position.copy(pos).addScaledVector(dir, 5.0);
+    targetCircleMesh.position.y = 0.02;
+  } else {
+    targetCircleMesh.visible = false;
   }
 
   // Pulse the neon lights slightly
