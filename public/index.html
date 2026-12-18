@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.5";
+    content: "v1.0.6";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -438,6 +438,11 @@ function spawnAudioBubble(b) {
   activeBubbles.set(b.id, { group, data: b, sphere, ring });
 }
 
+let currentRoom = 'ball';
+const kuubGroup = new THREE.Group();
+const kuubMeshes = new Map();
+const kuubStickMeshes = new Map(); // id -> mesh
+
 // ---------- Room Portal Signs ----------
 const signGeo = new THREE.PlaneGeometry(2.4, 0.8);
 
@@ -567,11 +572,6 @@ function playBubbleAudio(item) {
 }
 
 // ---------- Kuub Game Arena ----------
-let currentRoom = 'ball';
-const kuubGroup = new THREE.Group();
-const kuubMeshes = new Map();
-const kuubStickMeshes = new Map(); // id -> mesh
-
 function buildMushroomKuub() {
   const g = new THREE.Group();
   const stem = new THREE.Mesh(
