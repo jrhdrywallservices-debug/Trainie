@@ -35,14 +35,10 @@ if (fs.existsSync(paintFile)) {
 }
 const paintFd = fs.openSync(paintFile, 'a');
 
-const BALL_COLORS = [
-  '#ff2d95', '#00f0ff', '#39ff14', '#ffe900', '#ff6a00', '#b026ff', '#ffffff', '#ff3131',
-  '#ffb3d1', '#70b7ff', '#16854b', '#e6b800', '#a85b32', '#6945a3', '#b4b4b4', '#171717',
-  '#ff7f72'
-];
+const BALL_COLORS = ['#ffe900', '#00f0ff', '#ff2d95', '#39ff14', '#b026ff'];
 const balls = BALL_COLORS.map((color, i) => ({
   i, color,
-  pos: { x: (i % 6 - 3.5) * 1.5, y: BALL_RADIUS, z: (Math.floor(i / 6) - 1.0) * 1.5 },
+  pos: { x: (i - 2) * 1.8, y: BALL_RADIUS, z: i % 2 ? 2.2 : -2.2 },
   vel: { x: 0, y: 0, z: 0 },
   awake: false,
   heldBy: null

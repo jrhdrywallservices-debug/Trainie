@@ -356,11 +356,7 @@ boardFrame.position.set(0, BOARD.y, BOARD.z - 0.02);
 scene.add(boardFrame);
 
 // ---------- Balls ----------
-const BALL_COLORS = [
-  0xff2d95, 0x00f0ff, 0x39ff14, 0xffe900, 0xff6a00, 0xb026ff, 0xffffff, 0xff3131,
-  0xffb3d1, 0x70b7ff, 0x16854b, 0xe6b800, 0xa85b32, 0x6945a3, 0xb4b4b4, 0x171717,
-  0xff7f72
-];
+const BALL_COLORS = [0xffe900, 0x00f0ff, 0xff2d95, 0x39ff14, 0xb026ff];
 const balls = BALL_COLORS.map((color, i) => {
   const mesh = new THREE.Mesh(
     new THREE.SphereGeometry(BALL_RADIUS, 32, 24),
@@ -368,7 +364,7 @@ const balls = BALL_COLORS.map((color, i) => {
   );
   const light = new THREE.PointLight(color, 6, 6);
   mesh.add(light);
-  mesh.position.set((i % 6 - 3.5) * 1.5, BALL_RADIUS, (Math.floor(i / 6) - 1.0) * 1.5);
+  mesh.position.set((i - 2) * 1.8, BALL_RADIUS, i % 2 ? 2.2 : -2.2);
   scene.add(mesh);
   return { mesh, target: { pos: mesh.position.clone(), vel: new THREE.Vector3() }, heldBy: null };
 });
