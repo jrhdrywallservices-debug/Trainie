@@ -1733,7 +1733,6 @@ function animate() {
 
     if (IS_TOUCH && paintPanel.hidden) {
       if (joyVec.x) yaw -= joyVec.x * dt * 2.4;
-      // Recompute forward vector based on new yaw
       fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
       if (joyVec.y) moveDir.addScaledVector(fwd, -joyVec.y);
     }
