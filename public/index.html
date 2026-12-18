@@ -2394,12 +2394,14 @@ function animate() {
     }
 
     // Portal Signs Proximity Check
-    if (currentRoom === 'ball' && camera.position.distanceTo(kuubPortalMesh.position) < 2.0) {
-      wsSend({ t: 'switchRoom', room: 'kuub' });
-      toast('🏟️ Entering Kuub Arena...');
-    } else if (currentRoom === 'kuub' && camera.position.distanceTo(ballPortalMesh.position) < 2.0) {
-      wsSend({ t: 'switchRoom', room: 'ball' });
-      toast('⚽ Returning to Ball-Room...');
+    if (joined) {
+      if (currentRoom === 'ball' && camera.position.distanceTo(kuubPortalMesh.position) < 2.0) {
+        wsSend({ t: 'switchRoom', room: 'kuub' });
+        toast('🏟️ Entering Kuub Arena...');
+      } else if (currentRoom === 'kuub' && camera.position.distanceTo(ballPortalMesh.position) < 2.0) {
+        wsSend({ t: 'switchRoom', room: 'ball' });
+        toast('⚽ Returning to Ball-Room...');
+      }
     }
 
     // Make Kuub eyes look ONLY at the active thrower (or camera if none)
