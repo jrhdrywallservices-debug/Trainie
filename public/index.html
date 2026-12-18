@@ -742,12 +742,15 @@ async function handleSignalMessage(fromId, signal) {
         await pc.setLocalDescription();
         wsSend({ t: 'signal', target: fromId, signal: { type: 'answer', sdp: pc.localDescription.sdp } });
       }
-  } else if (signal.candidate) {
-    try {
-      await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
-    } catch (err) {
-      console.warn('ICE candidate error:', err);
+    } else if (signal.candidate) {
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+      } catch (err) {
+        console.warn('ICE candidate error:', err);
+      }
     }
+  } catch (err) {
+    console.warn('Signal handling error:', err);
   }
 }
 
