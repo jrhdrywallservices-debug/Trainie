@@ -12,6 +12,12 @@
     align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, #16082b, #050208 70%);
     z-index: 10;
   }
+  .room-selector { display: flex; gap: 10px; margin-bottom: 4px; }
+  .room-btn {
+    padding: 10px 18px; border-radius: 8px; border: 1px solid #00f0ff; background: #0a0514;
+    color: #00f0ff; font-size: 14px; font-weight: bold; cursor: pointer; transition: all 0.2s;
+  }
+  .room-btn.sel { background: #00f0ff22; box-shadow: 0 0 14px #00f0ff66; border-color: #00f0ff; }
   #overlay h1 {
     font-size: 42px; letter-spacing: 6px; text-transform: uppercase;
     color: #00f0ff; text-shadow: 0 0 12px #00f0ff, 0 0 40px #0ff;
@@ -207,6 +213,10 @@
 <body>
 <div id="overlay">
   <h1>Neon Room</h1>
+  <div class="room-selector">
+    <button type="button" class="room-btn sel" data-room="ball">Ball-Room</button>
+    <button type="button" class="room-btn" data-room="kuub">Kuub Room</button>
+  </div>
   <input id="nameInput" maxlength="20" placeholder="Your name" autocomplete="off" />
   <button id="joinBtn">Enter Room</button>
   <button id="avatarBtn">🎨 Edit Avatar</button>
@@ -530,6 +540,85 @@ function playBubbleAudio(item) {
   } else {
     playBubbleChime();
     toast(`🎵 Listened to: ${item.data.title}`);
+  }
+}
+
+// ---------- Kuub Game Arena ----------
+let currentRoom = 'ball';
+const kuubGroup = new THREE.Group();
+const kuubMeshes = new Map();
+
+function buildMushroomKuub() {
+  const g = new THREE.Group();
+  const stem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.15, 0.4, 12),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 })
+  );
+  stem.position.y = 0.2;
+  const cap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: 0xff3131, roughness: 0.4, emissive: 0xff3131, emissiveIntensity: 0.3 })
+  );
+  cap.position.y = 0.4;
+  for (let i = 0; i < 3; i++) {
+    const spot = new THREE.Mesh(new THREE.CircleGeometry(0.06, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    spot.position.set(Math.sin(i * 2) * 0.16, 0.42 + i * 0.04, Math.cos(i * 2) * 0.16);
+    spot.rotation.x = -Math.PI / 4;
+    g.add(spot);
+  }
+  [-0.08, 0.08].forEach(x => {
+    const eye = new THREE.Mesh(new THREE.CircleGeometry(0.04, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    eye.position.set(x, 0.35, -0.27);
+    eye.rotation.y = Math.PI;
+    const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.02, 8), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    pupil.position.set(0, 0, 0.002);
+    eye.add(pupil);
+    g.add(eye);
+  });
+  g.add(stem, cap);
+  return g;
+}
+
+function buildBroccoliKing() {
+  const g = new THREE.Group();
+  const stem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.22, 0.26, 0.6, 12),
+    new THREE.MeshStandardMaterial({ color: 0x39ff14, roughness: 0.6 })
+  );
+  stem.position.y = 0.3;
+  const crown = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(0.45, 1),
+    new THREE.MeshStandardMaterial({ color: 0x16854b, roughness: 0.5, emissive: 0x16854b, emissiveIntensity: 0.4 })
+  );
+  crown.position.y = 0.7;
+  [-0.12, 0.12].forEach(x => {
+    const eye = new THREE.Mesh(new THREE.CircleGeometry(0.06, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    eye.position.set(x, 0.75, -0.4);
+    eye.rotation.y = Math.PI;
+    const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.03, 8), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    pupil.position.set(0, 0, 0.002);
+    eye.add(pupil);
+    g.add(eye);
+  });
+  g.add(stem, crown);
+  return g;
+}
+
+function updateKuubBlocks(blocks) {
+  for (const b of blocks) {
+    let mesh = kuubMeshes.get(b.id);
+    if (!mesh) {
+      mesh = b.type === 'king' ? buildBroccoliKing() : buildMushroomKuub();
+      kuubGroup.add(mesh);
+      kuubMeshes.set(b.id, mesh);
+    }
+    mesh.position.set(b.x, b.y, b.z);
+    if (b.fallen) {
+      mesh.rotation.z = Math.PI / 2;
+      mesh.position.y = 0.15;
+    } else {
+      mesh.rotation.set(0, 0, 0);
+    }
   }
 }
 
@@ -1866,10 +1955,19 @@ function updateBrushHud() {
   document.getElementById('brush').style.boxShadow = `0 0 8px ${brushColor}`;
 }
 
+let selectedRoom = 'ball';
+document.querySelectorAll('.room-btn').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.room-btn').forEach(b => b.classList.remove('sel'));
+    btn.classList.add('sel');
+    selectedRoom = btn.dataset.room;
+  };
+});
+
 function connect(name) {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(`${proto}://${location.host}`);
-  ws.onopen = () => wsSend({ t: 'join', name, avatar: myBodyPaint });
+  ws.onopen = () => wsSend({ t: 'join', name, avatar: myBodyPaint, room: selectedRoom });
   ws.onclose = () => {
     if (leaving) { leaving = false; return; }
     drawing = false; lastUV = null;
@@ -1884,6 +1982,19 @@ function connect(name) {
         const reconnecting = joined;
         myId = msg.id;
         myColor = msg.color;
+        currentRoom = msg.roomName || 'ball';
+        if (currentRoom === 'kuub') {
+          floor.material.color.setHex(0x16854b);
+          boardMesh.visible = false;
+          boardFrame.visible = false;
+          scene.add(kuubGroup);
+          if (msg.kuubBlocks) updateKuubBlocks(msg.kuubBlocks);
+        } else {
+          floor.material.color.setHex(0x0a0616);
+          boardMesh.visible = true;
+          boardFrame.visible = true;
+          scene.remove(kuubGroup);
+        }
         try { localStorage.setItem('myColor', myColor); } catch {}
         refreshSelfAvatar();
         if (!reconnecting) brushColor = myColor;
@@ -1995,6 +2106,23 @@ function connect(name) {
       case 'kicked':
         playKickSfx(msg.x, msg.y, msg.z, msg.p);
         break;
+      case 'kuubState': {
+        updateKuubBlocks(msg.blocks);
+        break;
+      }
+      case 'kuubBalls': {
+        msg.b.forEach(u => {
+          const b = balls[u.i];
+          if (!b) return;
+          b.target.pos.set(u.pos.x, u.pos.y, u.pos.z);
+          b.target.vel.set(u.vel.x, u.vel.y, u.vel.z);
+        });
+        break;
+      }
+      case 'kuubKicked': {
+        playKickSfx(msg.x, msg.y, msg.z, msg.p);
+        break;
+      }
       case 'bump': {
         toast(msg.msg);
         playBoingSfx(msg.x, msg.z, msg.mega);

@@ -66,10 +66,39 @@ function send(ws, msg) {
   if (ws.readyState === 1) ws.send(JSON.stringify(msg));
 }
 
-function broadcast(msg, exceptId = null) {
+function broadcast(msg, exceptId = null, roomName = null) {
   const data = JSON.stringify(msg);
   for (const p of players.values()) {
-    if (p.id !== exceptId && p.ws.readyState === 1) p.ws.send(data);
+    if (p.id !== exceptId && (!roomName || p.room === roomName) && p.ws.readyState === 1) {
+      p.ws.send(data);
+    }
+  }
+}
+
+let kuubBlocks = [];
+let kuubBalls = BALL_COLORS.map((color, i) => ({
+  i, color,
+  pos: { x: (i - 2) * 1.5, y: BALL_RADIUS, z: 4 },
+  vel: { x: 0, y: 0, z: 0 },
+  awake: false
+}));
+
+function resetKuubs() {
+  kuubBlocks = [];
+  for (let i = 0; i < 4; i++) {
+    kuubBlocks.push({ id: i, type: 'mushroom', x: (i - 1.5) * 1.6, y: 0.35, z: -5, fallen: false });
+  }
+  for (let i = 0; i < 4; i++) {
+    kuubBlocks.push({ id: i + 4, type: 'mushroom', x: (i - 1.5) * 1.6, y: 0.35, z: 5, fallen: false });
+  }
+  kuubBlocks.push({ id: 8, type: 'king', x: 0, y: 0.5, z: 0, fallen: false });
+}
+resetKuubs();
+
+function broadcastKuubState() {
+  const msg = { t: 'kuubState', blocks: kuubBlocks };
+  for (const p of players.values()) {
+    if (p.room === 'kuub' && p.ws.readyState === 1) p.ws.send(JSON.stringify(msg));
   }
 }
 
@@ -249,9 +278,60 @@ setInterval(() => {
   }
 
   if (moved.size) {
-    broadcast({ t: 'balls', b: [...moved].map(b => ({ i: b.i, pos: b.pos, vel: b.vel })) });
+    broadcast({ t: 'balls', b: [...moved].map(b => ({ i: b.i, pos: b.pos, vel: b.vel })) }, null, 'ball');
   }
   if (events.length) broadcast({ t: 'bounce', e: events.slice(0, 10) });
+
+  // Kuub room balls & block interactions
+  const kuubMoved = new Set();
+  for (const b of kuubBalls) {
+    if (!b.awake) continue;
+    stepBall(b, events);
+    for (const block of kuubBlocks) {
+      if (block.fallen) continue;
+      const dx = b.pos.x - block.x;
+      const dy = b.pos.y - block.y;
+      const dz = b.pos.z - block.z;
+      if (dx * dx + dy * dy + dz * dz < 0.7 * 0.7) {
+        block.fallen = true;
+        b.vel.x *= -0.5;
+        b.vel.z *= -0.5;
+        broadcastKuubState();
+        if (kuubBlocks.every(bl => bl.fallen)) {
+          setTimeout(() => {
+            resetKuubs();
+            broadcastKuubState();
+          }, 4000);
+        }
+      }
+    }
+    kuubMoved.add(b);
+  }
+  for (const p of players.values()) {
+    if (p.room !== 'kuub') continue;
+    for (const b of kuubBalls) {
+      if (b.pos.y > 1.6) continue;
+      const dx = b.pos.x - p.pos.x;
+      const dz = b.pos.z - p.pos.z;
+      const d2 = dx * dx + dz * dz;
+      const minD = 0.75;
+      if (d2 > minD * minD) continue;
+      const d = Math.sqrt(d2) || 0.001;
+      const nx = dx / d, nz = dz / d;
+      b.pos.x = p.pos.x + nx * minD;
+      b.pos.z = p.pos.z + nz * minD;
+      b.vel.x += 3 * nx;
+      b.vel.z += 3 * nz;
+      b.awake = true;
+      kuubMoved.add(b);
+    }
+  }
+  if (kuubMoved.size) {
+    const data = JSON.stringify({ t: 'kuubBalls', b: [...kuubMoved].map(b => ({ i: b.i, pos: b.pos, vel: b.vel })) });
+    for (const p of players.values()) {
+      if (p.room === 'kuub' && p.ws.readyState === 1) p.ws.send(data);
+    }
+  }
 
   // player bumps
   const ps = [...players.values()];
@@ -298,8 +378,10 @@ wss.on('connection', (ws) => {
       const name = String(msg.name || 'Guest').slice(0, 20) || 'Guest';
       const color = NEON_COLORS[id % NEON_COLORS.length];
       const angle = Math.random() * Math.PI * 2;
+      const roomName = msg.room === 'kuub' ? 'kuub' : 'ball';
       const player = {
         id, name, color, ws,
+        room: roomName,
         pos: { x: Math.cos(angle) * 4, y: 0, z: Math.sin(angle) * 4 },
         ry: 0,
         avatar: sanitizeAvatarImg(msg.avatar),
@@ -310,18 +392,20 @@ wss.on('connection', (ws) => {
         t: 'init',
         id, color,
         pos: player.pos,
+        roomName: roomName,
         players: [...players.values()]
-          .filter(p => p.id !== id)
+          .filter(p => p.id !== id && p.room === roomName)
           .map(p => ({ id: p.id, name: p.name, color: p.color, pos: p.pos, ry: p.ry, avatar: p.avatar })),
         strokes,
         ball: { pos: balls[0].pos, vel: balls[0].vel }, // legacy field for older clients
-        balls: balls.map(b => ({ i: b.i, color: b.color, pos: b.pos, vel: b.vel })),
+        balls: (roomName === 'kuub' ? kuubBalls : balls).map(b => ({ i: b.i, color: b.color, pos: b.pos, vel: b.vel })),
         music: musicUrl ? { url: musicUrl, elapsed: (Date.now() - musicStart) / 1000 } : null,
         room: ROOM,
         frog: frog,
         bubbles: audioBubbles.filter(b => !player.consumedBubbles.has(b.id)),
+        kuubBlocks: roomName === 'kuub' ? kuubBlocks : undefined,
       });
-      broadcast({ t: 'playerJoined', id, name, color, pos: player.pos, ry: player.ry, avatar: player.avatar }, id);
+      broadcast({ t: 'playerJoined', id, name, color, pos: player.pos, ry: player.ry, avatar: player.avatar, room: roomName }, id, roomName);
       return;
     }
 
@@ -339,7 +423,7 @@ wss.on('connection', (ws) => {
             z,
           };
           p.ry = Number(msg.ry) || 0;
-          broadcast({ t: 'playerMoved', id, pos: p.pos, ry: p.ry }, id);
+          broadcast({ t: 'playerMoved', id, pos: p.pos, ry: p.ry }, id, p.room);
         }
         break;
       }
@@ -372,7 +456,7 @@ wss.on('connection', (ws) => {
       }
       case 'avatar': {
         p.avatar = sanitizeAvatarImg(msg.img);
-        broadcast({ t: 'avatarUpdated', id, img: p.avatar }, id);
+        broadcast({ t: 'avatarUpdated', id, img: p.avatar }, id, p.room);
         break;
       }
       case 'toss': {
@@ -409,7 +493,8 @@ wss.on('connection', (ws) => {
         break;
       }
       case 'kick': {
-        const b = balls[msg.i | 0];
+        const activeBalls = p.room === 'kuub' ? kuubBalls : balls;
+        const b = activeBalls[msg.i | 0];
         if (!b) break;
         // Only allow kicks when the player is actually near that ball.
         const dx = b.pos.x - p.pos.x;
@@ -427,7 +512,7 @@ wss.on('connection', (ws) => {
         b.vel.z = b.vel.z * 0.2 + ((+dir.z || 0) / len) * power;
         b.vel.y = Math.max(b.vel.y, 0) + up * power * 0.75;
         b.awake = true;
-        broadcast({ t: 'kicked', i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, p: power });
+        broadcast({ t: p.room === 'kuub' ? 'kuubKicked' : 'kicked', i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, p: power }, null, p.room);
         break;
       }
       case 'signal': {
