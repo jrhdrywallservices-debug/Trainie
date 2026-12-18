@@ -445,9 +445,74 @@ function playBubbleChime() {
   });
 }
 
+let mediaRecorder = null;
+let recordedAudioChunks = [];
+let isRecordingVoice = false;
+
+async function startRecordingVoiceDrop() {
+  if (isRecordingVoice) {
+    stopRecordingVoiceDrop();
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    recordedAudioChunks = [];
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.ondataavailable = e => {
+      if (e.data.size > 0) recordedAudioChunks.push(e.data);
+    };
+    mediaRecorder.onstop = () => {
+      const blob = new Blob(recordedAudioChunks, { type: 'audio/webm' });
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64Audio = reader.result;
+        wsSend({ t: 'dropBubble', audioData: base64Audio });
+        toast('🎙️ Voice audio drop placed!');
+      };
+      reader.readAsDataURL(blob);
+      stream.getTracks().forEach(t => t.stop());
+    };
+    mediaRecorder.start();
+    isRecordingVoice = true;
+    toast('🎙️ Recording voice drop... Tap DROP AUDIO again to stop & place!');
+    const btn = document.getElementById('dropAudioBtn');
+    if (btn) {
+      btn.style.borderColor = '#ff3131';
+      btn.style.color = '#ff3131';
+      btn.textContent = 'STOP & DROP';
+    }
+  } catch (err) {
+    console.warn('Microphone recording error:', err);
+    toast('Microphone permission denied for voice drop');
+  }
+}
+
+function stopRecordingVoiceDrop() {
+  if (mediaRecorder && isRecordingVoice) {
+    isRecordingVoice = false;
+    mediaRecorder.stop();
+    const btn = document.getElementById('dropAudioBtn');
+    if (btn) {
+      btn.style.borderColor = '#00f0ff';
+      btn.style.color = '#00f0ff';
+      btn.textContent = 'DROP AUDIO';
+    }
+  }
+}
+
 function dropAudioBubble() {
-  wsSend({ t: 'dropBubble' });
-  toast('🎵 Audio drop placed!');
+  startRecordingVoiceDrop();
+}
+
+function playBubbleAudio(item) {
+  if (item.data.audioData) {
+    const audio = new Audio(item.data.audioData);
+    audio.play().catch(err => console.warn('Play voice drop error:', err));
+    toast(`🎵 Played ${item.data.title}`);
+  } else {
+    playBubbleChime();
+    toast(`🎵 Listened to: ${item.data.title}`);
+  }
 }
 
 // ---------- Jukebox ----------
@@ -2109,8 +2174,7 @@ function animate() {
 
       const dist = camera.position.distanceTo(item.group.position);
       if (dist < 1.4) {
-        playBubbleChime();
-        toast(`🎵 Listened to: ${item.data.title}`);
+        playBubbleAudio(item);
         wsSend({ t: 'consumeBubble', id: item.data.id });
         removeAudioBubble(id);
       }

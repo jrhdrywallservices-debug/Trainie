@@ -397,7 +397,8 @@ wss.on('connection', (ws) => {
           x: p.pos.x,
           y: 0.6,
           z: p.pos.z,
-          title: `${p.name}'s Audio Drop`
+          title: `${p.name}'s Voice Drop`,
+          audioData: msg.audioData || null
         };
         audioBubbles.push(bubble);
         broadcast({ t: 'bubbleCreated', bubble });
