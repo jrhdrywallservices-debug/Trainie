@@ -36,10 +36,9 @@ if (fs.existsSync(paintFile)) {
 const paintFd = fs.openSync(paintFile, 'a');
 
 let audioBubbles = [
-  { id: 1, x: 3, y: 0.6, z: 2, title: 'Neon Chill Drop' },
-  { id: 2, x: -4, y: 0.6, z: -3, title: 'Cyber Pulse Audio' }
+  { id: 1, x: 3, y: 0.6, z: 2, title: 'Neon Chill Drop' }
 ];
-let nextBubbleId = 3;
+let nextBubbleId = 2;
 
 const BALL_COLORS = ['#ffe900', '#00f0ff', '#ff2d95', '#39ff14', '#b026ff'];
 const balls = BALL_COLORS.map((color, i) => ({
