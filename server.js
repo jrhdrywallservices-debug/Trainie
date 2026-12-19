@@ -89,13 +89,13 @@ function resetKuubs() {
   kingWeakTeam1 = false;
   kingWeakTeam2 = false;
 
-  // 3 Large Red Player Select mushrooms for Team 1 (z = -6.2)
+  // 3 Large Red Player Select mushrooms for Team 1 (z = -5.9)
   for (let i = 0; i < 3; i++) {
-    kuubBlocks.push({ id: 100 + i, type: 'select', team: 1, x: (i - 1) * 3.0, y: 1.0, z: -6.2, removed: false });
+    kuubBlocks.push({ id: 100 + i, type: 'select', team: 1, x: (i - 1) * 3.0, y: 1.0, z: -5.9, removed: false });
   }
-  // 3 Large Yellow Player Select mushrooms for Team 2 (z = 6.2)
+  // 3 Large Yellow Player Select mushrooms for Team 2 (z = 5.9)
   for (let i = 0; i < 3; i++) {
-    kuubBlocks.push({ id: 103 + i, type: 'select', team: 2, x: (i - 1) * 3.0, y: 1.0, z: 6.2, removed: false });
+    kuubBlocks.push({ id: 103 + i, type: 'select', team: 2, x: (i - 1) * 3.0, y: 1.0, z: 5.9, removed: false });
   }
 
   kuubSticks = [];
@@ -109,13 +109,13 @@ resetKuubs();
 function startActiveMatch() {
   contestState = 'active';
   kuubBlocks = [];
-  // Team 1 baseline (Red, team 1, z = -6.2)
+  // Team 1 baseline (Red, team 1, z = -5.9)
   for (let i = 0; i < 5; i++) {
-    kuubBlocks.push({ id: i, type: 'mushroom', team: 1, x: (i - 2) * 3.0, y: 0.35, z: -6.2, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
+    kuubBlocks.push({ id: i, type: 'mushroom', team: 1, x: (i - 2) * 3.0, y: 0.35, z: -5.9, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
   }
-  // Team 2 baseline (Yellow, team 2, z = 6.2)
+  // Team 2 baseline (Yellow, team 2, z = 5.9)
   for (let i = 0; i < 5; i++) {
-    kuubBlocks.push({ id: i + 5, type: 'mushroom', team: 2, x: (i - 2) * 3.0, y: 0.35, z: 6.2, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
+    kuubBlocks.push({ id: i + 5, type: 'mushroom', team: 2, x: (i - 2) * 3.0, y: 0.35, z: 5.9, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
   }
   // King (z = 0)
   kuubBlocks.push({ id: 10, type: 'king', team: 0, x: 0, y: 0.5, z: 0, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
