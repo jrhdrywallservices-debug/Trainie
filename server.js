@@ -424,9 +424,10 @@ setInterval(() => {
         const dist2d = dx * dx + dz * dz;
 
         const closestY = oldY + t * (s.y - oldY);
-        const dy = Math.abs(closestY - block.y);
+        const maxStemHeight = block.type === 'king' ? 0.45 : 0.35;
+        const strictRadius = block.type === 'king' ? 0.55 : 0.45;
 
-        if (dist2d < 0.95 * 0.95 && dy < 1.5) {
+        if (closestY <= maxStemHeight && dist2d < strictRadius * strictRadius) {
           if (block.type === 'king') {
             const targetTeamMushroomsEliminated = throwerTeam === 1
               ? kuubBlocks.slice(5, 10).every(b => b.removed)
