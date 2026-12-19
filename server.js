@@ -38,6 +38,15 @@ const paintFd = fs.openSync(paintFile, 'a');
 let audioBubbles = [];
 let nextBubbleId = 1;
 
+const BALL_COLORS = ['#ffe900', '#00f0ff', '#ff2d95', '#39ff14', '#b026ff'];
+const balls = BALL_COLORS.map((color, i) => ({
+  i, color,
+  pos: { x: (i - 2) * 1.8, y: BALL_RADIUS, z: i % 2 ? 2.2 : -2.2 },
+  vel: { x: 0, y: 0, z: 0 },
+  awake: false,
+  heldBy: null
+}));
+
 const ANNEX = { minX: -ROOM.halfW - 3.4, minZ: ROOM.halfD - 3.4, maxZ: ROOM.halfD };
 
 let musicUrl = null;
