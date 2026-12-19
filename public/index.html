@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.24";
+    content: "v1.0.25";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2322,6 +2322,15 @@ function connect(name) {
         } else {
           overlay.style.display = 'none';
         }
+        break;
+      }
+      case 'resetContestClient': {
+        playerLevel = 0;
+        for (const mesh of kuubStickMeshes.values()) scene.remove(mesh);
+        kuubStickMeshes.clear();
+        const overlay = document.getElementById('gameOverOverlay');
+        if (overlay) overlay.style.display = 'none';
+        toast('⚔️ New Contest Started! All blocks & skill levels reset!');
         break;
       }
       case 'playerCount': {

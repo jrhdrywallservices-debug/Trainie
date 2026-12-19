@@ -82,9 +82,13 @@ function resetKuubs() {
     kuubBlocks.push({ id: i + 5, type: 'mushroom', x: (i - 2) * 2.2, y: 0.35, z: 4.0, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
   }
   kuubBlocks.push({ id: 10, type: 'king', x: 0, y: 0.5, z: 0, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
+
+  kuubSticks = [];
+  global.currentTurnIndex = 0;
+
   for (const p of players.values()) {
     p.sticksLeft = 6;
-    p.level = p.level || 0;
+    p.level = 0; // Reset player skill levels to 0 on new contest!
   }
 }
 resetKuubs();
@@ -602,7 +606,9 @@ wss.on('connection', (ws) => {
         contestWinner = null;
         resetKuubs();
         broadcastKuubState();
+        broadcastKuubSticks();
         broadcastContestStatus();
+        broadcast({ t: 'resetContestClient' }, null, 'kuub');
         break;
       }
       case 'toss': {
