@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.70";
+    content: "v1.0.71";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -225,6 +225,7 @@
 <button id="startContestBtn" class="touch-ui" style="display:none; position:fixed; top:20px; right:20px; z-index:6; background:#39ff14; color:#050208; font-weight:bold; padding:10px 18px; border-radius:8px; border:none; cursor:pointer; box-shadow:0 0 14px #39ff14;">START CONTEST</button>
 <button id="resetFieldBtn" class="touch-ui" style="display:none; position:fixed; top:20px; right:175px; z-index:6; background:#00f0ff; color:#050208; font-weight:bold; padding:10px 18px; border-radius:8px; border:none; cursor:pointer; box-shadow:0 0 14px #00f0ff;">RESET FIELD</button>
 <div id="turnBanner" style="display:none; position:fixed; top:70px; left:50%; transform:translateX(-50%); z-index:6; background:rgba(10,5,20,0.9); border:2px solid #39ff14; color:#39ff14; font-size:18px; font-weight:bold; padding:8px 20px; border-radius:20px; box-shadow:0 0 20px #39ff1466; pointer-events:none; text-transform:uppercase; letter-spacing:2px;"></div>
+<div id="shroomDownAlert" style="display:none; position:fixed; top:120px; left:50%; transform:translateX(-50%); z-index:8; background:rgba(255,45,149,0.95); border:3px solid #ffe900; color:#fff; font-size:20px; font-weight:bold; padding:10px 24px; border-radius:30px; box-shadow:0 0 25px #ff2d95; text-transform:uppercase; letter-spacing:2px; pointer-events:none;">🍄 SHROOM DOWN! HELP!</div>
 <div id="gameOverOverlay" style="display:none; position:fixed; inset:0; z-index:15; background:rgba(5,2,8,0.85); flex-direction:column; align-items:center; justify-content:center; gap:20px;">
   <h2 id="gameOverTitle" style="font-size:42px; color:#ffe900; text-shadow:0 0 20px #ffe900; text-transform:uppercase; letter-spacing:4px; text-align:center;"></h2>
   <button id="restartContestBtn" style="padding:14px 28px; font-size:18px; border-radius:8px; background:#39ff14; color:#050208; border:none; font-weight:bold; cursor:pointer; box-shadow:0 0 20px #39ff14;">PLAY AGAIN</button>
@@ -2456,6 +2457,8 @@ function connect(name) {
         break;
       case 'kuubState': {
         updateKuubBlocks(msg.blocks);
+        const alertEl = document.getElementById('shroomDownAlert');
+        if (alertEl) alertEl.style.display = msg.shroomDown ? 'block' : 'none';
         break;
       }
       case 'kuubBalls': {

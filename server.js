@@ -136,12 +136,13 @@ function setupNextTurn() {
     if (p) {
       p.sticksLeft = 6;
       send(p.ws, { t: 'sticksLeft', count: 6 });
-      const throwerMsg = { t: 'activeThrower', id: activeThrowerId, pos: p.pos, name: p.name, team: activeThrowerTeam };
+      const targetColorText = activeThrowerTeam === 1 ? 'YELLOW' : 'RED';
+      const throwerMsg = { t: 'activeThrower', id: activeThrowerId, pos: p.pos, name: p.name, team: activeThrowerTeam, targetColor: targetColorText };
       for (const player of players.values()) {
         if (player.ws.readyState === 1) {
           player.ws.send(JSON.stringify(throwerMsg));
           if (player.id === activeThrowerId) {
-            send(player.ws, { t: 'toast', message: `🎯 YOUR TURN (Team ${activeThrowerTeam})! You have 6 batons.` });
+            send(player.ws, { t: 'toast', message: `🎯 YOUR TURN (Team ${activeThrowerTeam})! Aim for ${targetColorText} mushrooms!` });
           } else {
             send(player.ws, { t: 'toast', message: `🎯 Team ${activeThrowerTeam}'s Turn (${p.name})` });
           }
@@ -174,7 +175,8 @@ function broadcast(msg, exceptId = null, roomName = null) {
 }
 
 function broadcastKuubState() {
-  const msg = { t: 'kuubState', blocks: kuubBlocks };
+  const hasDownedShroom = kuubBlocks.some(b => b.fallen && !b.heldBy && !b.inAir && !b.removed && b.type !== 'king');
+  const msg = { t: 'kuubState', blocks: kuubBlocks, shroomDown: hasDownedShroom };
   for (const p of players.values()) {
     if (p.room === 'kuub' && p.ws.readyState === 1) p.ws.send(JSON.stringify(msg));
   }
@@ -436,6 +438,16 @@ setInterval(() => {
             block.fallen = true;
             contestState = 'over';
             contestWinner = targetTeamMushroomsEliminated ? throwerTeam : (throwerTeam === 1 ? 2 : 1);
+            broadcastKuubState();
+            broadcastContestStatus();
+
+            setTimeout(() => {
+              if (contestState === 'over') {
+                resetKuubs();
+                broadcastKuubState();
+                broadcastContestStatus();
+              }
+            }, 7000);
           } else {
             const isOpponentMushroom = (throwerTeam === 1 && block.team === 2) || (throwerTeam === 2 && block.team === 1);
             if (isOpponentMushroom || block.isFieldKubb) {
