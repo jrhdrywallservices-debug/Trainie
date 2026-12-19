@@ -120,6 +120,9 @@ function broadcastContestStatus() {
     if (p.room === 'kuub' && p.ws.readyState === 1) p.ws.send(JSON.stringify(msg));
   }
 }
+
+const GRAVITY = -22;
+const BOUNCE = 0.75;
 const AIR_FRICTION = 0.995;
 const GROUND_FRICTION = 0.982;
 const DT = 1 / 30;
