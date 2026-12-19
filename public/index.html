@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.21";
+    content: "v1.0.22";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1748,6 +1748,18 @@ function tossFrog() {
   updateGrabBtn();
 }
 
+function handleGrabBtnClick() {
+  let heldBlock = null;
+  if (currentRoom === 'kuub' && Array.isArray(kuubBlocksData)) {
+    heldBlock = kuubBlocksData.find(b => b.heldBy === myId);
+  }
+  if (heldBlock) {
+    tossHeldBlock(heldBlock.id);
+  } else if (frogState.wearer === myId) {
+    tossFrog();
+  }
+}
+
 function updateGrabBtn() {
   const btn = document.getElementById('grabBtn');
   if (!btn) return;
@@ -1758,11 +1770,11 @@ function updateGrabBtn() {
   if (heldBlock) {
     btn.hidden = false;
     btn.textContent = 'TOSS SOLDIER';
-    btn.onclick = (e) => { e.stopPropagation(); tossHeldBlock(heldBlock.id); };
+    btn.onclick = (e) => { e.stopPropagation(); handleGrabBtnClick(); };
   } else if (frogState.wearer === myId) {
     btn.hidden = false;
     btn.textContent = 'TOSS FROG';
-    btn.onclick = (e) => { e.stopPropagation(); tossFrog(); };
+    btn.onclick = (e) => { e.stopPropagation(); handleGrabBtnClick(); };
   } else {
     btn.hidden = true;
   }
@@ -1872,7 +1884,7 @@ function setupTouch() {
 
   document.getElementById('grabBtn')?.addEventListener('touchstart', e => {
     e.preventDefault();
-    tossFrog();
+    handleGrabBtnClick();
   }, { passive: false });
 
   document.getElementById('dropAudioBtn')?.addEventListener('touchstart', e => {
