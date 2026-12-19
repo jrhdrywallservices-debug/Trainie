@@ -73,13 +73,13 @@ function broadcastPlayerCount() {
 
 function resetKuubs() {
   kuubBlocks = [];
-  // Team 1 baseline (z = -5.8)
+  // Team 1 baseline (z = -4.0)
   for (let i = 0; i < 5; i++) {
-    kuubBlocks.push({ id: i, type: 'mushroom', x: (i - 2) * 2.8, y: 0.35, z: -5.8, fallen: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
+    kuubBlocks.push({ id: i, type: 'mushroom', x: (i - 2) * 2.2, y: 0.35, z: -4.0, fallen: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
   }
-  // Team 2 baseline (z = 5.8)
+  // Team 2 baseline (z = 4.0)
   for (let i = 0; i < 5; i++) {
-    kuubBlocks.push({ id: i + 5, type: 'mushroom', x: (i - 2) * 2.8, y: 0.35, z: 5.8, fallen: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
+    kuubBlocks.push({ id: i + 5, type: 'mushroom', x: (i - 2) * 2.2, y: 0.35, z: 4.0, fallen: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
   }
   kuubBlocks.push({ id: 10, type: 'king', x: 0, y: 0.5, z: 0, fallen: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
   for (const p of players.values()) {
@@ -399,8 +399,8 @@ setInterval(() => {
   }
   if (kuubPlayers.length > 0 && contestState === 'active') {
     for (const p of kuubPlayers) {
-      if (p.pos.z < -4.5) p.team = 1;
-      else if (p.pos.z > 4.5) p.team = 2;
+      if (p.pos.z < -3.0) p.team = 1;
+      else if (p.pos.z > 3.0) p.team = 2;
       else p.team = 0;
     }
     const teamPlayers = kuubPlayers.filter(p => p.team === 1 || p.team === 2);

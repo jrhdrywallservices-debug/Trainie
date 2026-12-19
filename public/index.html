@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.22";
+    content: "v1.0.23";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -655,7 +655,7 @@ function buildBroccoliKing() {
 // Add Corner Stakes for Kuub pitch boundary
 const stakeGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.5, 8);
 const stakeMat = new THREE.MeshStandardMaterial({ color: 0xff8c00, roughness: 0.8 });
-[[-6.5, -6.5], [6.5, -6.5], [-6.5, 6.5], [6.5, 6.5]].forEach(([x, z]) => {
+[[-5.0, -4.5], [5.0, -4.5], [-5.0, 4.5], [5.0, 4.5]].forEach(([x, z]) => {
   const stake = new THREE.Mesh(stakeGeo, stakeMat);
   stake.position.set(x, 0.25, z);
   kuubGroup.add(stake);
