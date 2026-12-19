@@ -354,15 +354,15 @@ setInterval(() => {
         const dz = s.z - block.z;
         const dist2d = dx * dx + dz * dz;
         const dy = Math.abs(s.y - block.y);
-        if (dist2d < 0.55 * 0.55 && dy < 0.9) {
+        if (dist2d < 0.50 * 0.50 && dy < 0.85) {
           if (block.type === 'king') {
-            const targetTeamMushroomsFallen = throwerTeam === 1
-              ? kuubBlocks.slice(5, 10).every(b => b.fallen || b.removed)
-              : kuubBlocks.slice(0, 5).every(b => b.fallen || b.removed);
+            const targetTeamMushroomsEliminated = throwerTeam === 1
+              ? kuubBlocks.slice(5, 10).every(b => b.removed)
+              : kuubBlocks.slice(0, 5).every(b => b.removed);
 
             block.fallen = true;
             contestState = 'over';
-            contestWinner = targetTeamMushroomsFallen ? throwerTeam : (throwerTeam === 1 ? 2 : 1);
+            contestWinner = targetTeamMushroomsEliminated ? throwerTeam : (throwerTeam === 1 ? 2 : 1);
           } else {
             const isOpponentMushroom = (throwerTeam === 1 && block.id >= 5 && block.id <= 9) || (throwerTeam === 2 && block.id >= 0 && block.id <= 4);
             if (isOpponentMushroom || block.isFieldKubb) {
@@ -377,16 +377,16 @@ setInterval(() => {
                 send(thrower.ws, { t: 'levelUp', level: thrower.level });
               }
 
-              // Check King weakness when opposing mushrooms are eliminated
-              const t1Cleared = kuubBlocks.slice(5, 10).every(b => b.fallen || b.removed);
+              // Check King weakness when ALL opposing mushrooms are permanently eliminated (2/2 hits)
+              const t1Cleared = kuubBlocks.slice(5, 10).every(b => b.removed);
               if (t1Cleared && !kingWeakTeam1) {
                 kingWeakTeam1 = true;
-                broadcast({ t: 'kingWeak', team: 1, message: '👑 TEAM 1 CLEARED ALL SOLDIERS! THE KING IS WEAK!' }, null, 'kuub');
+                broadcast({ t: 'kingWeak', team: 1, message: '👑 TEAM 1 ELIMINATED ALL 5 SOLDIERS! THE KING IS WEAK!' }, null, 'kuub');
               }
-              const t2Cleared = kuubBlocks.slice(0, 5).every(b => b.fallen || b.removed);
+              const t2Cleared = kuubBlocks.slice(0, 5).every(b => b.removed);
               if (t2Cleared && !kingWeakTeam2) {
                 kingWeakTeam2 = true;
-                broadcast({ t: 'kingWeak', team: 2, message: '👑 TEAM 2 CLEARED ALL SOLDIERS! THE KING IS WEAK!' }, null, 'kuub');
+                broadcast({ t: 'kingWeak', team: 2, message: '👑 TEAM 2 ELIMINATED ALL 5 SOLDIERS! THE KING IS WEAK!' }, null, 'kuub');
               }
             }
           }
