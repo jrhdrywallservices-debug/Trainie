@@ -73,13 +73,13 @@ function broadcastPlayerCount() {
 
 function resetKuubs() {
   kuubBlocks = [];
-  // Team 1 baseline (z = -7.5)
+  // Team 1 baseline (z = -5.8)
   for (let i = 0; i < 5; i++) {
-    kuubBlocks.push({ id: i, type: 'mushroom', x: (i - 2) * 3.5, y: 0.35, z: -7.5, fallen: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
+    kuubBlocks.push({ id: i, type: 'mushroom', x: (i - 2) * 2.8, y: 0.35, z: -5.8, fallen: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
   }
-  // Team 2 baseline (z = 7.5)
+  // Team 2 baseline (z = 5.8)
   for (let i = 0; i < 5; i++) {
-    kuubBlocks.push({ id: i + 5, type: 'mushroom', x: (i - 2) * 3.5, y: 0.35, z: 7.5, fallen: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
+    kuubBlocks.push({ id: i + 5, type: 'mushroom', x: (i - 2) * 2.8, y: 0.35, z: 5.8, fallen: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
   }
   kuubBlocks.push({ id: 10, type: 'king', x: 0, y: 0.5, z: 0, fallen: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
   for (const p of players.values()) {

@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.20";
+    content: "v1.0.21";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -652,17 +652,19 @@ function buildBroccoliKing() {
   return g;
 }
 
-// Add Corner Stakes for Kuub pitch boundary (scaled across 16x16m room space)
+// Add Corner Stakes for Kuub pitch boundary
 const stakeGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.5, 8);
 const stakeMat = new THREE.MeshStandardMaterial({ color: 0xff8c00, roughness: 0.8 });
-[[-7.5, -8], [7.5, -8], [-7.5, 8], [7.5, 8]].forEach(([x, z]) => {
+[[-6.5, -6.5], [6.5, -6.5], [-6.5, 6.5], [6.5, 6.5]].forEach(([x, z]) => {
   const stake = new THREE.Mesh(stakeGeo, stakeMat);
   stake.position.set(x, 0.25, z);
   kuubGroup.add(stake);
 });
 
+let kuubBlocksData = [];
+
 function updateKuubBlocks(blocks) {
-  let myHeldBlock = null;
+  kuubBlocksData = blocks;
   for (const b of blocks) {
     let mesh = kuubMeshes.get(b.id);
     if (!mesh) {
@@ -671,7 +673,6 @@ function updateKuubBlocks(blocks) {
       kuubMeshes.set(b.id, mesh);
     }
     if (b.heldBy === myId) {
-      myHeldBlock = b;
       mesh.position.copy(pos);
       mesh.position.y += 1.2;
       mesh.rotation.set(0, yaw, 0);
@@ -690,16 +691,7 @@ function updateKuubBlocks(blocks) {
       }
     }
   }
-  const grabBtn = document.getElementById('grabBtn');
-  if (grabBtn && currentRoom === 'kuub') {
-    if (myHeldBlock) {
-      grabBtn.hidden = false;
-      grabBtn.textContent = 'TOSS SOLDIER';
-      grabBtn.onclick = () => tossHeldBlock(myHeldBlock.id);
-    } else if (frogState.wearer !== myId) {
-      grabBtn.hidden = true;
-    }
-  }
+  updateGrabBtn();
 }
 
 function tossHeldBlock(blockId) {
@@ -1758,10 +1750,21 @@ function tossFrog() {
 
 function updateGrabBtn() {
   const btn = document.getElementById('grabBtn');
-  if (btn) {
-    const hasFrog = (frogState.wearer === myId);
-    btn.hidden = !hasFrog;
-    btn.textContent = 'TOSS';
+  if (!btn) return;
+  let heldBlock = null;
+  if (currentRoom === 'kuub' && Array.isArray(kuubBlocksData)) {
+    heldBlock = kuubBlocksData.find(b => b.heldBy === myId);
+  }
+  if (heldBlock) {
+    btn.hidden = false;
+    btn.textContent = 'TOSS SOLDIER';
+    btn.onclick = (e) => { e.stopPropagation(); tossHeldBlock(heldBlock.id); };
+  } else if (frogState.wearer === myId) {
+    btn.hidden = false;
+    btn.textContent = 'TOSS FROG';
+    btn.onclick = (e) => { e.stopPropagation(); tossFrog(); };
+  } else {
+    btn.hidden = true;
   }
 }
 
