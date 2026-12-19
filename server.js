@@ -75,13 +75,13 @@ function resetKuubs() {
   kuubBlocks = [];
   // Team 1 baseline (z = -4.0)
   for (let i = 0; i < 5; i++) {
-    kuubBlocks.push({ id: i, type: 'mushroom', x: (i - 2) * 2.2, y: 0.35, z: -4.0, fallen: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
+    kuubBlocks.push({ id: i, type: 'mushroom', x: (i - 2) * 2.2, y: 0.35, z: -4.0, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
   }
   // Team 2 baseline (z = 4.0)
   for (let i = 0; i < 5; i++) {
-    kuubBlocks.push({ id: i + 5, type: 'mushroom', x: (i - 2) * 2.2, y: 0.35, z: 4.0, fallen: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
+    kuubBlocks.push({ id: i + 5, type: 'mushroom', x: (i - 2) * 2.2, y: 0.35, z: 4.0, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
   }
-  kuubBlocks.push({ id: 10, type: 'king', x: 0, y: 0.5, z: 0, fallen: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
+  kuubBlocks.push({ id: 10, type: 'king', x: 0, y: 0.5, z: 0, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
   for (const p of players.values()) {
     p.sticksLeft = 6;
     p.level = p.level || 0;
@@ -332,23 +332,28 @@ setInterval(() => {
       const throwerTeam = thrower ? thrower.team : 0;
 
       for (const block of kuubBlocks) {
-        if (block.fallen) continue;
+        if (block.fallen || block.removed) continue;
         const dx = s.x - block.x;
         const dy = s.y - block.y;
         const dz = s.z - block.z;
         if (dx * dx + dy * dy + dz * dz < 0.35 * 0.35) {
           if (block.type === 'king') {
             const targetTeamMushroomsFallen = throwerTeam === 1
-              ? kuubBlocks.slice(5, 10).every(b => b.fallen)
-              : kuubBlocks.slice(0, 5).every(b => b.fallen);
+              ? kuubBlocks.slice(5, 10).every(b => b.fallen || b.removed)
+              : kuubBlocks.slice(0, 5).every(b => b.fallen || b.removed);
 
             block.fallen = true;
             contestState = 'over';
             contestWinner = targetTeamMushroomsFallen ? throwerTeam : (throwerTeam === 1 ? 2 : 1);
           } else {
             const isOpponentMushroom = (throwerTeam === 1 && block.id >= 5 && block.id <= 9) || (throwerTeam === 2 && block.id >= 0 && block.id <= 4);
-            if (isOpponentMushroom && !block.fallen) {
-              block.fallen = true;
+            if (isOpponentMushroom || block.isFieldKubb) {
+              if (block.isFieldKubb) {
+                block.removed = true;
+                block.fallen = true;
+              } else {
+                block.fallen = true;
+              }
               if (thrower) {
                 thrower.level = (thrower.level || 0) + 1;
                 send(thrower.ws, { t: 'levelUp', level: thrower.level });
@@ -376,7 +381,8 @@ setInterval(() => {
         block.y = 0.35;
         block.vy = 0; block.vx = 0; block.vz = 0;
         block.inAir = false;
-        block.fallen = false; // BECOMES A LIVE SOLDIER AGAIN WHERE IT LANDS!
+        block.fallen = false;
+        block.isFieldKubb = true; // ENTERS LAST CHANCE MODE!
         broadcastKuubState();
       }
     }

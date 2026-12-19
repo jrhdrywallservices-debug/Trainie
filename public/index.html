@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.23";
+    content: "v1.0.24";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -671,6 +671,12 @@ function updateKuubBlocks(blocks) {
       mesh = b.type === 'king' ? buildBroccoliKing() : buildMushroomKuub();
       kuubGroup.add(mesh);
       kuubMeshes.set(b.id, mesh);
+    }
+    if (b.removed) {
+      mesh.visible = false;
+      continue;
+    } else {
+      mesh.visible = true;
     }
     if (b.heldBy === myId) {
       mesh.position.copy(pos);
