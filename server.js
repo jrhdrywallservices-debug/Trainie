@@ -216,7 +216,51 @@ resetFrog();
 setInterval(() => {
   const events = [];
   const moved = new Set();
+
+  // Main room ball physics
+  for (const b of balls) {
+    if (!b.awake) continue;
+    stepBall(b, events);
+    moved.add(b);
+  }
+  for (let i = 0; i < balls.length; i++) {
+    for (let j = i + 1; j < balls.length; j++) {
+      if (!balls[i].awake && !balls[j].awake) continue;
+      if (collideBalls(balls[i], balls[j], events)) {
+        moved.add(balls[i]);
+        moved.add(balls[j]);
+      }
+    }
+  }
+
   for (const p of players.values()) {
+    // players dribble balls by walking into them
+    if (p.room === 'ball') {
+      for (const b of balls) {
+        if (b.pos.y > 1.6) continue;
+        const dx = b.pos.x - p.pos.x;
+        const dz = b.pos.z - p.pos.z;
+        const d2 = dx * dx + dz * dz;
+        const minD = 0.75;
+        if (d2 > minD * minD) continue;
+        const d = Math.sqrt(d2) || 0.001;
+        const nx = dx / d, nz = dz / d;
+        const wasAsleep = !b.awake;
+        b.pos.x = p.pos.x + nx * minD;
+        b.pos.z = p.pos.z + nz * minD;
+        const push = 3.2 + Math.random() * 1.5;
+        const vn = b.vel.x * nx + b.vel.z * nz;
+        if (vn < push) {
+          b.vel.x += (push - vn) * nx;
+          b.vel.z += (push - vn) * nz;
+          b.vel.y = Math.max(b.vel.y, 1 + Math.random() * 0.8);
+        }
+        b.awake = true;
+        moved.add(b);
+        if (wasAsleep) events.push({ i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, s: 2.5 });
+      }
+    }
+
     // player grabs the frog hat by walking over it
     if (!frog.wearer && frog.y < 1.6) {
       const fdx = p.pos.x - frog.x;
