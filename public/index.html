@@ -651,6 +651,29 @@ function buildBroccoliKing() {
   return g;
 }
 
+// Add Corner Stakes for Kuub pitch (5m x 8m)
+const stakeGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.5, 8);
+const stakeMat = new THREE.MeshStandardMaterial({ color: 0xff8c00, roughness: 0.8 }); // Orange corner stakes
+[[-2.5, -4], [2.5, -4], [-2.5, 4], [2.5, 4]].forEach(([x, z]) => {
+  const stake = new THREE.Mesh(stakeGeo, stakeMat);
+  stake.position.set(x, 0.25, z);
+  kuubGroup.add(stake);
+});
+
+function updateKuubBlocks(blocks) {
+    eye.position.set(x, 0.75, -0.4);
+    eye.rotation.y = Math.PI;
+    const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.03, 8), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    pupil.position.set(0, 0, 0.002);
+    eye.add(pupil);
+    g.add(eye);
+    eyes.push(eye);
+  });
+  g.add(stem, crown);
+  g.userData = { eyes };
+  return g;
+}
+
 function updateKuubBlocks(blocks) {
   for (const b of blocks) {
     let mesh = kuubMeshes.get(b.id);

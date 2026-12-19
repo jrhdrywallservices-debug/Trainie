@@ -73,15 +73,17 @@ function broadcastPlayerCount() {
 
 function resetKuubs() {
   kuubBlocks = [];
-  for (let i = 0; i < 4; i++) {
-    kuubBlocks.push({ id: i, type: 'mushroom', x: (i - 1.5) * 1.6, y: 0.35, z: -5, fallen: false });
+  // Team 1 baseline (z = -4)
+  for (let i = 0; i < 5; i++) {
+    kuubBlocks.push({ id: i, type: 'mushroom', x: (i - 2) * 1.0, y: 0.35, z: -4, fallen: false });
   }
-  for (let i = 0; i < 4; i++) {
-    kuubBlocks.push({ id: i + 4, type: 'mushroom', x: (i - 1.5) * 1.6, y: 0.35, z: 5, fallen: false });
+  // Team 2 baseline (z = 4)
+  for (let i = 0; i < 5; i++) {
+    kuubBlocks.push({ id: i + 5, type: 'mushroom', x: (i - 2) * 1.0, y: 0.35, z: 4, fallen: false });
   }
-  kuubBlocks.push({ id: 8, type: 'king', x: 0, y: 0.5, z: 0, fallen: false });
+  kuubBlocks.push({ id: 10, type: 'king', x: 0, y: 0.5, z: 0, fallen: false });
   for (const p of players.values()) {
-    p.sticksLeft = 4;
+    p.sticksLeft = 6;
     p.level = p.level || 0;
   }
 }
@@ -312,7 +314,8 @@ setInterval(() => {
     s.x += s.vx * (1 / 30);
     s.y += s.vy * (1 / 30);
     s.z += s.vz * (1 / 30);
-    s.rx += 0.2; s.ry += 0.1;
+    // End-over-end pitching
+    s.rx += 0.25;
 
     if (s.y <= 0.15) {
       s.y = 0.15;
@@ -336,14 +339,14 @@ setInterval(() => {
         if (dx * dx + dy * dy + dz * dz < 0.8 * 0.8) {
           if (block.type === 'king') {
             const targetTeamMushroomsFallen = throwerTeam === 1
-              ? kuubBlocks.slice(4, 8).every(b => b.fallen)
-              : kuubBlocks.slice(0, 4).every(b => b.fallen);
+              ? kuubBlocks.slice(5, 10).every(b => b.fallen)
+              : kuubBlocks.slice(0, 5).every(b => b.fallen);
 
             block.fallen = true;
             contestState = 'over';
             contestWinner = targetTeamMushroomsFallen ? throwerTeam : (throwerTeam === 1 ? 2 : 1);
           } else {
-            const isOpponentMushroom = (throwerTeam === 1 && block.id >= 4) || (throwerTeam === 2 && block.id < 4);
+            const isOpponentMushroom = (throwerTeam === 1 && block.id >= 5 && block.id <= 9) || (throwerTeam === 2 && block.id >= 0 && block.id <= 4);
             if (isOpponentMushroom && !block.fallen) {
               block.fallen = true;
               if (thrower) {
@@ -379,14 +382,14 @@ setInterval(() => {
 
     let activeThrower = teamPlayers[global.currentTurnIndex % teamPlayers.length] || kuubPlayers[0];
 
-    // Force pass turn if 4 sticks are used or they walked out of bounds
+    // Force pass turn if sticks are used or they walked out of bounds
     if (activeThrower && (activeThrower.sticksLeft <= 0 || activeThrower.team === 0)) {
       global.currentTurnIndex++;
       activeThrower = teamPlayers[global.currentTurnIndex % teamPlayers.length] || kuubPlayers[0];
       if (activeThrower) {
-        activeThrower.sticksLeft = 4; // Replenish sticks for the next player
+        activeThrower.sticksLeft = 6; // Replenish sticks for the next player
         send(activeThrower.ws, { t: 'sticksLeft', count: activeThrower.sticksLeft });
-        send(activeThrower.ws, { t: 'toast', message: '🎯 YOUR TURN! You have 4 sticks.' });
+        send(activeThrower.ws, { t: 'toast', message: '🎯 YOUR TURN! You have 6 batons.' });
       }
     }
 
@@ -584,7 +587,7 @@ wss.on('connection', (ws) => {
           break;
         }
         if (p.sticksLeft <= 0) {
-          send(ws, { t: 'toast', message: '⚠️ Out of sticks this round (4/4 used)!' });
+          send(ws, { t: 'toast', message: '⚠️ Out of sticks this round (6/6 used)!' });
           break;
         }
         p.sticksLeft--;
