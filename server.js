@@ -530,6 +530,15 @@ wss.on('connection', (ws) => {
         broadcast({ t: 'avatarUpdated', id, img: p.avatar }, id, p.room);
         break;
       }
+      case 'startContest': {
+        if (p.room !== 'kuub') break;
+        contestState = 'active';
+        contestWinner = null;
+        resetKuubs();
+        broadcastKuubState();
+        broadcastContestStatus();
+        break;
+      }
       case 'toss': {
         if (frog.wearer === id) {
           frog.wearer = null;
