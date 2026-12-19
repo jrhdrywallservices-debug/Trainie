@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.25";
+    content: "v1.0.26";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -223,6 +223,7 @@
 <div id="crosshair"></div>
 <div id="toast"></div>
 <button id="startContestBtn" class="touch-ui" style="display:none; position:fixed; top:20px; right:20px; z-index:6; background:#39ff14; color:#050208; font-weight:bold; padding:10px 18px; border-radius:8px; border:none; cursor:pointer; box-shadow:0 0 14px #39ff14;">START CONTEST</button>
+<button id="resetFieldBtn" class="touch-ui" style="display:none; position:fixed; top:20px; right:175px; z-index:6; background:#00f0ff; color:#050208; font-weight:bold; padding:10px 18px; border-radius:8px; border:none; cursor:pointer; box-shadow:0 0 14px #00f0ff;">RESET FIELD</button>
 <div id="turnBanner" style="display:none; position:fixed; top:70px; left:50%; transform:translateX(-50%); z-index:6; background:rgba(10,5,20,0.9); border:2px solid #39ff14; color:#39ff14; font-size:18px; font-weight:bold; padding:8px 20px; border-radius:20px; box-shadow:0 0 20px #39ff1466; pointer-events:none; text-transform:uppercase; letter-spacing:2px;"></div>
 <div id="gameOverOverlay" style="display:none; position:fixed; inset:0; z-index:15; background:rgba(5,2,8,0.85); flex-direction:column; align-items:center; justify-content:center; gap:20px;">
   <h2 id="gameOverTitle" style="font-size:42px; color:#ffe900; text-shadow:0 0 20px #ffe900; text-transform:uppercase; letter-spacing:4px; text-align:center;"></h2>
@@ -477,6 +478,13 @@ targetCircleMesh.rotation.x = -Math.PI / 2;
 targetCircleMesh.position.y = 0.02;
 targetCircleMesh.visible = false;
 scene.add(targetCircleMesh);
+
+const targetSpotlight = new THREE.SpotLight(0x39ff14, 25, 30, Math.PI / 5, 0.4, 1);
+const targetSpotlightTarget = new THREE.Object3D();
+targetSpotlight.target = targetSpotlightTarget;
+targetSpotlight.visible = false;
+scene.add(targetSpotlight);
+scene.add(targetSpotlightTarget);
 
 const ballSignCanvas = document.createElement('canvas');
 ballSignCanvas.width = 512; ballSignCanvas.height = 128;
@@ -2205,12 +2213,14 @@ function connect(name) {
             scene.add(kuubGroup);
             if (msg.kuubBlocks) updateKuubBlocks(msg.kuubBlocks);
             document.getElementById('startContestBtn').style.display = 'block';
+            document.getElementById('resetFieldBtn').style.display = 'block';
           } else {
             floor.material.color.setHex(0x0a0616);
             boardMesh.visible = true;
             boardFrame.visible = true;
             scene.remove(kuubGroup);
             document.getElementById('startContestBtn').style.display = 'none';
+            document.getElementById('resetFieldBtn').style.display = 'none';
             document.getElementById('turnBanner').style.display = 'none';
           }
           try { localStorage.setItem('myColor', myColor); } catch {}
@@ -2462,6 +2472,11 @@ function initApp() {
     wsSend({ t: 'startContest' });
     document.getElementById('gameOverOverlay').style.display = 'none';
   };
+  const resetFieldBtn = document.getElementById('resetFieldBtn');
+  if (resetFieldBtn) resetFieldBtn.onclick = () => {
+    wsSend({ t: 'resetField' });
+    toast('🔄 Field reset!');
+  };
 }
 
 if (document.readyState === 'loading') {
@@ -2668,12 +2683,14 @@ function animate() {
         currentRoom = 'kuub';
         lastPortalSwitchTime = now;
         document.getElementById('startContestBtn').style.display = 'block';
+        document.getElementById('resetFieldBtn').style.display = 'block';
         toast('🏟️ Entering Kuub Arena...');
       } else if (currentRoom === 'kuub' && camera.position.distanceTo(ballPortalMesh.position) < 2.0) {
         wsSend({ t: 'switchRoom', room: 'ball' });
         currentRoom = 'ball';
         lastPortalSwitchTime = now;
         document.getElementById('startContestBtn').style.display = 'none';
+        document.getElementById('resetFieldBtn').style.display = 'none';
         document.getElementById('turnBanner').style.display = 'none';
         toast('⚽ Returning to Ball-Room...');
       }
@@ -2711,10 +2728,10 @@ function animate() {
     camera.lookAt(0, 1.4, 0);
   }
 
-  // Update Target Circle Indicator in Kuub room
+  // Update Target Circle Indicator & Spotlight in Kuub room
   if (joined && currentRoom === 'kuub') {
     targetCircleMesh.visible = true;
-    const baseRadius = 2.5 * Math.pow(0.95, playerLevel);
+    const baseRadius = 2.5 * Math.pow(0.98, playerLevel);
     targetCircleMesh.scale.setScalar(baseRadius / 2.5);
     const dir = new THREE.Vector3();
     camera.getWorldDirection(dir);
@@ -2727,8 +2744,15 @@ function animate() {
     }
     targetCircleMesh.position.copy(camera.position).addScaledVector(dir, dist);
     targetCircleMesh.position.y = 0.02;
+
+    if (targetSpotlight && targetSpotlightTarget) {
+      targetSpotlight.position.set(targetCircleMesh.position.x, 8.5, targetCircleMesh.position.z);
+      targetSpotlightTarget.position.set(targetCircleMesh.position.x, 0.02, targetCircleMesh.position.z);
+      targetSpotlight.visible = true;
+    }
   } else {
     targetCircleMesh.visible = false;
+    if (typeof targetSpotlight !== 'undefined' && targetSpotlight) targetSpotlight.visible = false;
   }
 
   // Pulse the neon lights slightly
