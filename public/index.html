@@ -1682,21 +1682,21 @@ function tryKick() {
     if (d < bestD) { bestD = d; best = i; }
   });
   if (best < 0) return;
-  const dir = new THREE.Vector3();
-  camera.getWorldDirection(dir);
-  dir.y = Math.max(dir.y, 0.18) + 0.25;
+  const kickDir = new THREE.Vector3();
+  camera.getWorldDirection(kickDir);
+  kickDir.y = Math.max(kickDir.y, 0.18) + 0.25;
 
   // Local client prediction for zero-latency kick feedback
   const b = balls[best];
   if (b) {
     const pSpeed = currentVel.length();
     const power = 10 + Math.min(pSpeed, 6);
-    b.target.vel.x = b.target.vel.x * 0.2 + dir.x * power;
-    b.target.vel.z = b.target.vel.z * 0.2 + dir.z * power;
-    b.target.vel.y = Math.max(b.target.vel.y, 0) + dir.y * power * 0.7;
+    b.target.vel.x = b.target.vel.x * 0.2 + kickDir.x * power;
+    b.target.vel.z = b.target.vel.z * 0.2 + kickDir.z * power;
+    b.target.vel.y = Math.max(b.target.vel.y, 0) + kickDir.y * power * 0.7;
   }
 
-  wsSend({ t: 'kick', i: best, dir: { x: dir.x, y: dir.y, z: dir.z } });
+  wsSend({ t: 'kick', i: best, dir: { x: kickDir.x, y: kickDir.y, z: kickDir.z } });
 }
 
 function tossFrog() {
