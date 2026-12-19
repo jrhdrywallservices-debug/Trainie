@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.32";
+    content: "v1.0.33";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -488,13 +488,6 @@ targetCircleMesh.add(centerDot);
 
 scene.add(targetCircleMesh);
 
-const targetSpotlight = new THREE.SpotLight(0x39ff14, 25, 30, Math.PI / 5, 0.4, 1);
-const targetSpotlightTarget = new THREE.Object3D();
-targetSpotlight.target = targetSpotlightTarget;
-targetSpotlight.visible = false;
-scene.add(targetSpotlight);
-scene.add(targetSpotlightTarget);
-
 const ballSignCanvas = document.createElement('canvas');
 ballSignCanvas.width = 512; ballSignCanvas.height = 128;
 const bsCtx = ballSignCanvas.getContext('2d');
@@ -637,9 +630,7 @@ function buildMushroomKuub() {
     g.add(eye);
     eyes.push(eye);
   });
-  const mushLight = new THREE.PointLight(0xff3131, 2.2, 3.8);
-  mushLight.position.set(0, 0.28, 0);
-  g.add(stem, cap, mushLight);
+  g.add(stem, cap);
   g.userData = { eyes };
   return g;
 }
@@ -2797,7 +2788,7 @@ function animate() {
     camera.lookAt(0, 1.4, 0);
   }
 
-  // Update Target Circle Indicator & Spotlight in Kuub room
+  // Update Target Circle Indicator in Kuub room
   if (joined && currentRoom === 'kuub') {
     targetCircleMesh.visible = true;
     const baseRadius = 2.2 * Math.pow(0.98, playerLevel);
@@ -2813,15 +2804,8 @@ function animate() {
     }
     targetCircleMesh.position.copy(camera.position).addScaledVector(dir, dist);
     targetCircleMesh.position.y = 0.02;
-
-    if (targetSpotlight && targetSpotlightTarget) {
-      targetSpotlight.position.set(targetCircleMesh.position.x, 8.5, targetCircleMesh.position.z);
-      targetSpotlightTarget.position.set(targetCircleMesh.position.x, 0.02, targetCircleMesh.position.z);
-      targetSpotlight.visible = true;
-    }
   } else {
     targetCircleMesh.visible = false;
-    if (typeof targetSpotlight !== 'undefined' && targetSpotlight) targetSpotlight.visible = false;
   }
 
   // Pulse the neon lights slightly
