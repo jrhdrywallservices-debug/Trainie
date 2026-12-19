@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.66";
+    content: "v1.0.67";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -604,26 +604,28 @@ function playBubbleAudio(item) {
 function buildMushroomKuub(team = 1, isLarge = false) {
   const g = new THREE.Group();
   const color = team === 1 ? 0xff3131 : 0xffe900;
+  const stemHeight = 0.3575;
   const stem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.07, 0.09, 0.275, 12),
+    new THREE.CylinderGeometry(0.07, 0.09, stemHeight, 12),
     new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 })
   );
-  stem.position.y = 0.1375;
+  stem.position.y = stemHeight / 2;
+  const capMat = new THREE.MeshStandardMaterial({ color, roughness: 0.4, emissive: color, emissiveIntensity: 0.4 });
   const cap = new THREE.Mesh(
     new THREE.SphereGeometry(0.18, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color, roughness: 0.4, emissive: color, emissiveIntensity: 0.3 })
+    capMat
   );
-  cap.position.y = 0.275;
+  cap.position.y = stemHeight;
   for (let i = 0; i < 3; i++) {
     const spot = new THREE.Mesh(new THREE.CircleGeometry(0.04, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    spot.position.set(Math.sin(i * 2) * 0.10, 0.285 + i * 0.02, Math.cos(i * 2) * 0.10);
+    spot.position.set(Math.sin(i * 2) * 0.10, stemHeight + 0.01 + i * 0.02, Math.cos(i * 2) * 0.10);
     spot.rotation.x = -Math.PI / 4;
     g.add(spot);
   }
   const eyes = [];
   [-0.05, 0.05].forEach(x => {
     const eye = new THREE.Mesh(new THREE.CircleGeometry(0.025, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    eye.position.set(x, 0.24, -0.17);
+    eye.position.set(x, stemHeight - 0.035, -0.17);
     eye.rotation.y = Math.PI;
     const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.012, 8), new THREE.MeshBasicMaterial({ color: 0x000000 }));
     pupil.position.set(0, 0, 0.002);
@@ -635,7 +637,7 @@ function buildMushroomKuub(team = 1, isLarge = false) {
   if (isLarge) {
     g.scale.setScalar(2.8);
   }
-  g.userData = { eyes };
+  g.userData = { eyes, capMat, team };
   return g;
 }
 
@@ -2800,7 +2802,7 @@ function animate() {
     camera.lookAt(0, 1.4, 0);
   }
 
-  // Update Target Circle Indicator in Kuub room
+  // Update Target Circle Indicator in Kuub room & Gamma Brighten targeted mushrooms
   if (joined && currentRoom === 'kuub') {
     targetCircleMesh.visible = true;
     const baseRadius = 2.2 * Math.pow(0.98, playerLevel);
@@ -2816,6 +2818,23 @@ function animate() {
     }
     targetCircleMesh.position.copy(camera.position).addScaledVector(dir, dist);
     targetCircleMesh.position.y = 0.02;
+
+    const targetX = targetCircleMesh.position.x;
+    const targetZ = targetCircleMesh.position.z;
+    const currentRadius = baseRadius;
+
+    for (const mesh of kuubMeshes.values()) {
+      if (mesh.visible && mesh.userData && mesh.userData.capMat) {
+        const dx = mesh.position.x - targetX;
+        const dz = mesh.position.z - targetZ;
+        const dist = Math.hypot(dx, dz);
+        if (dist < currentRadius + 0.35) {
+          mesh.userData.capMat.emissiveIntensity = 1.8;
+        } else {
+          mesh.userData.capMat.emissiveIntensity = 0.4;
+        }
+      }
+    }
   } else {
     targetCircleMesh.visible = false;
   }

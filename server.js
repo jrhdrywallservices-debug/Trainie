@@ -111,11 +111,11 @@ function startActiveMatch() {
   kuubBlocks = [];
   // Team 1 baseline (Red, team 1, z = -5.9)
   for (let i = 0; i < 5; i++) {
-    kuubBlocks.push({ id: i, type: 'mushroom', team: 1, x: (i - 2) * 3.0, y: 0.35, z: -5.9, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
+    kuubBlocks.push({ id: i, type: 'mushroom', team: 1, x: (i - 2) * 3.0, y: 0.455, z: -5.9, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
   }
   // Team 2 baseline (Yellow, team 2, z = 5.9)
   for (let i = 0; i < 5; i++) {
-    kuubBlocks.push({ id: i + 5, type: 'mushroom', team: 2, x: (i - 2) * 3.0, y: 0.35, z: 5.9, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
+    kuubBlocks.push({ id: i + 5, type: 'mushroom', team: 2, x: (i - 2) * 3.0, y: 0.455, z: 5.9, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
   }
   // King (z = 0)
   kuubBlocks.push({ id: 10, type: 'king', team: 0, x: 0, y: 0.5, z: 0, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
@@ -425,7 +425,7 @@ setInterval(() => {
         const closestY = oldY + t * (s.y - oldY);
         const dy = Math.abs(closestY - block.y);
 
-        if (dist2d < 0.85 * 0.85 && dy < 1.1) {
+        if (dist2d < 0.95 * 0.95 && dy < 1.5) {
           if (block.type === 'king') {
             const targetTeamMushroomsEliminated = throwerTeam === 1
               ? kuubBlocks.slice(5, 10).every(b => b.removed)
