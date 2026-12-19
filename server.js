@@ -456,6 +456,9 @@ wss.on('connection', (ws) => {
       const player = {
         id, name, color, ws,
         room: roomName,
+        team: 0,
+        sticksLeft: 6,
+        level: 0,
         pos: { x: Math.cos(angle) * 4, y: 0, z: Math.sin(angle) * 4 },
         ry: 0,
         avatar: sanitizeAvatarImg(msg.avatar),
@@ -586,6 +589,8 @@ wss.on('connection', (ws) => {
           send(ws, { t: 'toast', message: '⚠️ Contest has not started yet!' });
           break;
         }
+        if (typeof p.sticksLeft !== 'number') p.sticksLeft = 6;
+        if (typeof p.level !== 'number') p.level = 0;
         if (p.sticksLeft <= 0) {
           send(ws, { t: 'toast', message: '⚠️ Out of sticks this round (6/6 used)!' });
           break;
