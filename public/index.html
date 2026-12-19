@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.69";
+    content: "v1.0.70";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -471,7 +471,7 @@ kuubPortalMesh.visible = true; // Temporary override for testing Kuub Arena
 scene.add(kuubPortalMesh);
 
 let playerLevel = 0;
-const targetCircleGeo = new THREE.RingGeometry(2.03, 2.2, 32);
+const targetCircleGeo = new THREE.RingGeometry(2.33, 2.53, 32);
 const targetCircleMat = new THREE.MeshBasicMaterial({ color: 0x39ff14, side: THREE.DoubleSide, transparent: true, opacity: 0.7 });
 const targetCircleMesh = new THREE.Mesh(targetCircleGeo, targetCircleMat);
 targetCircleMesh.rotation.x = -Math.PI / 2;
@@ -623,6 +623,7 @@ function buildMushroomKuub(team = 1, isLarge = false) {
     g.add(spot);
   }
   const eyes = [];
+  const pupils = [];
   [-0.05, 0.05].forEach(x => {
     const eye = new THREE.Mesh(new THREE.CircleGeometry(0.025, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
     eye.position.set(x, stemHeight - 0.035, -0.17);
@@ -632,12 +633,13 @@ function buildMushroomKuub(team = 1, isLarge = false) {
     eye.add(pupil);
     g.add(eye);
     eyes.push(eye);
+    pupils.push(pupil);
   });
   g.add(stem, cap);
   if (isLarge) {
     g.scale.setScalar(2.8);
   }
-  g.userData = { eyes, capMat, team };
+  g.userData = { eyes, pupils, capMat, team };
   return g;
 }
 
@@ -2802,11 +2804,11 @@ function animate() {
     camera.lookAt(0, 1.4, 0);
   }
 
-  // Update Target Circle Indicator in Kuub room & Gamma Brighten targeted mushrooms
+  // Update Target Circle Indicator in Kuub room & Gamma Brighten + Funny Fear Animation for targeted mushrooms
   if (joined && currentRoom === 'kuub') {
     targetCircleMesh.visible = true;
-    const baseRadius = 2.2 * Math.pow(0.98, playerLevel);
-    targetCircleMesh.scale.setScalar(baseRadius / 2.2);
+    const baseRadius = 2.53 * Math.pow(0.98, playerLevel);
+    targetCircleMesh.scale.setScalar(baseRadius / 2.53);
     const dir = new THREE.Vector3();
     camera.getWorldDirection(dir);
     let dist = 10;
@@ -2827,11 +2829,25 @@ function animate() {
       if (mesh.visible && mesh.userData && mesh.userData.capMat) {
         const dx = mesh.position.x - targetX;
         const dz = mesh.position.z - targetZ;
-        const dist = Math.hypot(dx, dz);
-        if (dist < currentRadius + 0.35) {
-          mesh.userData.capMat.emissiveIntensity = 1.8;
+        const distToTarget = Math.hypot(dx, dz);
+        if (distToTarget < currentRadius + 0.35) {
+          mesh.userData.capMat.emissiveIntensity = 2.2;
+          if (mesh.userData.pupils) {
+            const jitterX = (Math.random() - 0.5) * 0.008;
+            const jitterY = (Math.random() - 0.5) * 0.008;
+            mesh.userData.pupils.forEach(pupil => {
+              pupil.scale.setScalar(3.2); // Tripled pupil size!
+              pupil.position.set(jitterX, jitterY, 0.002);
+            });
+          }
         } else {
           mesh.userData.capMat.emissiveIntensity = 0.4;
+          if (mesh.userData.pupils) {
+            mesh.userData.pupils.forEach(pupil => {
+              pupil.scale.setScalar(1.0); // Reset normal pupil size
+              pupil.position.set(0, 0, 0.002);
+            });
+          }
         }
       }
     }
