@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.19";
+    content: "v1.0.20";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -715,22 +715,6 @@ function tossHeldBlock(blockId) {
   const targetPos = camera.position.clone().addScaledVector(dir, dist);
   wsSend({ t: 'tossKuub', blockId, target: { x: targetPos.x, z: targetPos.z } });
   playKickSfx(pos.x, pos.y, pos.z, 15);
-}
-  for (const b of blocks) {
-    let mesh = kuubMeshes.get(b.id);
-    if (!mesh) {
-      mesh = b.type === 'king' ? buildBroccoliKing() : buildMushroomKuub();
-      kuubGroup.add(mesh);
-      kuubMeshes.set(b.id, mesh);
-    }
-    mesh.position.set(b.x, b.y, b.z);
-    if (b.fallen) {
-      mesh.rotation.z = Math.PI / 2;
-      mesh.position.y = 0.15;
-    } else {
-      mesh.rotation.set(0, 0, 0);
-    }
-  }
 }
 
 // ---------- Jukebox ----------
