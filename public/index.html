@@ -465,7 +465,7 @@ const kuubSignTex = new THREE.CanvasTexture(kuubSignCanvas);
 const kuubPortalMesh = new THREE.Mesh(signGeo, new THREE.MeshBasicMaterial({ map: kuubSignTex, transparent: true }));
 kuubPortalMesh.position.set(ROOM.halfW - 0.04, 2.2, 0);
 kuubPortalMesh.rotation.y = -Math.PI / 2;
-kuubPortalMesh.visible = false; // gated until at least 2 players online
+kuubPortalMesh.visible = true; // Temporary override for testing Kuub Arena
 scene.add(kuubPortalMesh);
 
 let playerLevel = 0;

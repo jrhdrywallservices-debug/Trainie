@@ -548,8 +548,8 @@ wss.on('connection', (ws) => {
         break;
       }
       case 'kick': {
-        const activeBalls = p.room === 'kuub' ? kuubBalls : balls;
-        const b = activeBalls[msg.i | 0];
+        if (p.room === 'kuub') break; // No balls in Kuub Room
+        const b = balls[msg.i | 0];
         if (!b) break;
         // Only allow kicks when the player is actually near that ball.
         const dx = b.pos.x - p.pos.x;
@@ -567,7 +567,7 @@ wss.on('connection', (ws) => {
         b.vel.z = b.vel.z * 0.2 + ((+dir.z || 0) / len) * power;
         b.vel.y = Math.max(b.vel.y, 0) + up * power * 0.75;
         b.awake = true;
-        broadcast({ t: p.room === 'kuub' ? 'kuubKicked' : 'kicked', i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, p: power }, null, p.room);
+        broadcast({ t: 'kicked', i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, p: power }, null, 'ball');
         break;
       }
       case 'signal': {
