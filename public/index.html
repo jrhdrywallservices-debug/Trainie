@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.17";
+    content: "v1.0.18";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -660,20 +660,6 @@ const stakeMat = new THREE.MeshStandardMaterial({ color: 0xff8c00, roughness: 0.
   stake.position.set(x, 0.25, z);
   kuubGroup.add(stake);
 });
-
-function updateKuubBlocks(blocks) {
-    eye.position.set(x, 0.75, -0.4);
-    eye.rotation.y = Math.PI;
-    const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.03, 8), new THREE.MeshBasicMaterial({ color: 0x000000 }));
-    pupil.position.set(0, 0, 0.002);
-    eye.add(pupil);
-    g.add(eye);
-    eyes.push(eye);
-  });
-  g.add(stem, crown);
-  g.userData = { eyes };
-  return g;
-}
 
 function updateKuubBlocks(blocks) {
   for (const b of blocks) {
