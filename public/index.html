@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.13";
+    content: "v1.0.14";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2365,7 +2365,14 @@ function initApp() {
   } catch {}
 
   const joinBtn = document.getElementById('joinBtn');
-  if (joinBtn) joinBtn.onclick = join;
+  if (joinBtn) {
+    joinBtn.onclick = join;
+    joinBtn.addEventListener('click', join);
+    joinBtn.addEventListener('touchend', e => {
+      e.preventDefault();
+      join();
+    });
+  }
   const nameInput = document.getElementById('nameInput');
   if (nameInput) nameInput.onkeydown = e => { if (e.key === 'Enter') join(); };
   const startContestBtn = document.getElementById('startContestBtn');
