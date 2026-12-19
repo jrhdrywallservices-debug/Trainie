@@ -73,15 +73,15 @@ function broadcastPlayerCount() {
 
 function resetKuubs() {
   kuubBlocks = [];
-  // Team 1 baseline (z = -4)
+  // Team 1 baseline (z = -7.5)
   for (let i = 0; i < 5; i++) {
-    kuubBlocks.push({ id: i, type: 'mushroom', x: (i - 2) * 1.0, y: 0.35, z: -4, fallen: false });
+    kuubBlocks.push({ id: i, type: 'mushroom', x: (i - 2) * 3.5, y: 0.35, z: -7.5, fallen: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
   }
-  // Team 2 baseline (z = 4)
+  // Team 2 baseline (z = 7.5)
   for (let i = 0; i < 5; i++) {
-    kuubBlocks.push({ id: i + 5, type: 'mushroom', x: (i - 2) * 1.0, y: 0.35, z: 4, fallen: false });
+    kuubBlocks.push({ id: i + 5, type: 'mushroom', x: (i - 2) * 3.5, y: 0.35, z: 7.5, fallen: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
   }
-  kuubBlocks.push({ id: 10, type: 'king', x: 0, y: 0.5, z: 0, fallen: false });
+  kuubBlocks.push({ id: 10, type: 'king', x: 0, y: 0.5, z: 0, fallen: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
   for (const p of players.values()) {
     p.sticksLeft = 6;
     p.level = p.level || 0;
@@ -336,7 +336,7 @@ setInterval(() => {
         const dx = s.x - block.x;
         const dy = s.y - block.y;
         const dz = s.z - block.z;
-        if (dx * dx + dy * dy + dz * dz < 0.8 * 0.8) {
+        if (dx * dx + dy * dy + dz * dz < 0.35 * 0.35) {
           if (block.type === 'king') {
             const targetTeamMushroomsFallen = throwerTeam === 1
               ? kuubBlocks.slice(5, 10).every(b => b.fallen)
@@ -365,8 +365,38 @@ setInterval(() => {
   if (kuubSticks.length > 15) kuubSticks.shift();
   broadcastKuubSticks();
 
+  // Airborne thrown Kuub blocks physics (field throwback)
+  for (const block of kuubBlocks) {
+    if (block.inAir) {
+      block.vy += -22 * (1 / 30);
+      block.x += block.vx * (1 / 30);
+      block.y += block.vy * (1 / 30);
+      block.z += block.vz * (1 / 30);
+      if (block.y <= 0.35) {
+        block.y = 0.35;
+        block.vy = 0; block.vx = 0; block.vz = 0;
+        block.inAir = false;
+        block.fallen = false; // BECOMES A LIVE SOLDIER AGAIN WHERE IT LANDS!
+        broadcastKuubState();
+      }
+    }
+  }
+
   // Kuub room teams & active thrower tracking
   const kuubPlayers = [...players.values()].filter(p => p.room === 'kuub');
+  for (const p of kuubPlayers) {
+    for (const block of kuubBlocks) {
+      if (block.fallen && !block.heldBy && !block.inAir && block.type !== 'king') {
+        const bdx = p.pos.x - block.x;
+        const bdz = p.pos.z - block.z;
+        if (bdx * bdx + bdz * bdz < 1.6 * 1.6) {
+          block.heldBy = p.id;
+          broadcastKuubState();
+          send(p.ws, { t: 'toast', message: '🍄 You picked up a downed soldier! Toss it into the field!' });
+        }
+      }
+    }
+  }
   if (kuubPlayers.length > 0 && contestState === 'active') {
     for (const p of kuubPlayers) {
       if (p.pos.z < -4.5) p.team = 1;
@@ -639,6 +669,39 @@ wss.on('connection', (ws) => {
         };
         kuubSticks.push(stick);
         broadcastKuubSticks();
+        break;
+      }
+      case 'tossKuub': {
+        if (p.room !== 'kuub') break;
+        const block = kuubBlocks.find(b => b.id === msg.blockId && b.heldBy === p.id);
+        if (!block) break;
+        block.heldBy = null;
+
+        const precisionRadius = 2.5 * Math.pow(0.98, p.level || 0);
+        const targetX = (msg.target?.x || p.pos.x) + (Math.random() - 0.5) * 2 * precisionRadius;
+        const targetZ = (msg.target?.z || p.pos.z - 4) + (Math.random() - 0.5) * 2 * precisionRadius;
+
+        const startX = p.pos.x - Math.sin(p.ry) * 0.9;
+        const startY = p.pos.y + 1.2;
+        const startZ = p.pos.z - Math.cos(p.ry) * 0.9;
+
+        const dx = targetX - startX;
+        const dz = targetZ - startZ;
+        const dist2d = Math.hypot(dx, dz);
+
+        const vy = Math.max(5, dist2d * 0.35 + 2);
+        const g = Math.abs(GRAVITY);
+        const endY = 0.35;
+
+        const a = 0.5 * g;
+        const b = -vy;
+        const c = -(startY - endY);
+        const t = (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a);
+
+        block.x = startX; block.y = startY; block.z = startZ;
+        block.vx = dx / t; block.vy = vy; block.vz = dz / t;
+        block.inAir = true;
+        broadcastKuubState();
         break;
       }
       case 'dropBubble': {

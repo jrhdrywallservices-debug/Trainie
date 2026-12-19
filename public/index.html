@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.18";
+    content: "v1.0.19";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -593,27 +593,27 @@ function playBubbleAudio(item) {
 function buildMushroomKuub() {
   const g = new THREE.Group();
   const stem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.12, 0.15, 0.4, 12),
+    new THREE.CylinderGeometry(0.07, 0.09, 0.25, 12),
     new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 })
   );
-  stem.position.y = 0.2;
+  stem.position.y = 0.12;
   const cap = new THREE.Mesh(
-    new THREE.SphereGeometry(0.28, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.SphereGeometry(0.18, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
     new THREE.MeshStandardMaterial({ color: 0xff3131, roughness: 0.4, emissive: 0xff3131, emissiveIntensity: 0.3 })
   );
-  cap.position.y = 0.4;
+  cap.position.y = 0.25;
   for (let i = 0; i < 3; i++) {
-    const spot = new THREE.Mesh(new THREE.CircleGeometry(0.06, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    spot.position.set(Math.sin(i * 2) * 0.16, 0.42 + i * 0.04, Math.cos(i * 2) * 0.16);
+    const spot = new THREE.Mesh(new THREE.CircleGeometry(0.04, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    spot.position.set(Math.sin(i * 2) * 0.10, 0.26 + i * 0.02, Math.cos(i * 2) * 0.10);
     spot.rotation.x = -Math.PI / 4;
     g.add(spot);
   }
   const eyes = [];
-  [-0.08, 0.08].forEach(x => {
-    const eye = new THREE.Mesh(new THREE.CircleGeometry(0.04, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    eye.position.set(x, 0.35, -0.27);
+  [-0.05, 0.05].forEach(x => {
+    const eye = new THREE.Mesh(new THREE.CircleGeometry(0.025, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    eye.position.set(x, 0.22, -0.17);
     eye.rotation.y = Math.PI;
-    const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.02, 8), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.012, 8), new THREE.MeshBasicMaterial({ color: 0x000000 }));
     pupil.position.set(0, 0, 0.002);
     eye.add(pupil);
     g.add(eye);
@@ -627,21 +627,21 @@ function buildMushroomKuub() {
 function buildBroccoliKing() {
   const g = new THREE.Group();
   const stem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.22, 0.26, 0.6, 12),
+    new THREE.CylinderGeometry(0.14, 0.16, 0.4, 12),
     new THREE.MeshStandardMaterial({ color: 0x39ff14, roughness: 0.6 })
   );
-  stem.position.y = 0.3;
+  stem.position.y = 0.2;
   const crown = new THREE.Mesh(
-    new THREE.DodecahedronGeometry(0.45, 1),
+    new THREE.DodecahedronGeometry(0.28, 1),
     new THREE.MeshStandardMaterial({ color: 0x16854b, roughness: 0.5, emissive: 0x16854b, emissiveIntensity: 0.4 })
   );
-  crown.position.y = 0.7;
+  crown.position.y = 0.45;
   const eyes = [];
-  [-0.12, 0.12].forEach(x => {
-    const eye = new THREE.Mesh(new THREE.CircleGeometry(0.06, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    eye.position.set(x, 0.75, -0.4);
+  [-0.08, 0.08].forEach(x => {
+    const eye = new THREE.Mesh(new THREE.CircleGeometry(0.04, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    eye.position.set(x, 0.50, -0.26);
     eye.rotation.y = Math.PI;
-    const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.03, 8), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.02, 8), new THREE.MeshBasicMaterial({ color: 0x000000 }));
     pupil.position.set(0, 0, 0.002);
     eye.add(pupil);
     g.add(eye);
@@ -652,16 +652,70 @@ function buildBroccoliKing() {
   return g;
 }
 
-// Add Corner Stakes for Kuub pitch (5m x 8m)
+// Add Corner Stakes for Kuub pitch boundary (scaled across 16x16m room space)
 const stakeGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.5, 8);
-const stakeMat = new THREE.MeshStandardMaterial({ color: 0xff8c00, roughness: 0.8 }); // Orange corner stakes
-[[-2.5, -4], [2.5, -4], [-2.5, 4], [2.5, 4]].forEach(([x, z]) => {
+const stakeMat = new THREE.MeshStandardMaterial({ color: 0xff8c00, roughness: 0.8 });
+[[-7.5, -8], [7.5, -8], [-7.5, 8], [7.5, 8]].forEach(([x, z]) => {
   const stake = new THREE.Mesh(stakeGeo, stakeMat);
   stake.position.set(x, 0.25, z);
   kuubGroup.add(stake);
 });
 
 function updateKuubBlocks(blocks) {
+  let myHeldBlock = null;
+  for (const b of blocks) {
+    let mesh = kuubMeshes.get(b.id);
+    if (!mesh) {
+      mesh = b.type === 'king' ? buildBroccoliKing() : buildMushroomKuub();
+      kuubGroup.add(mesh);
+      kuubMeshes.set(b.id, mesh);
+    }
+    if (b.heldBy === myId) {
+      myHeldBlock = b;
+      mesh.position.copy(pos);
+      mesh.position.y += 1.2;
+      mesh.rotation.set(0, yaw, 0);
+    } else if (b.heldBy && remotes.has(b.heldBy)) {
+      const r = remotes.get(b.heldBy);
+      mesh.position.copy(r.group.position);
+      mesh.position.y += 1.2;
+      mesh.rotation.y = r.group.rotation.y;
+    } else {
+      mesh.position.set(b.x, b.y, b.z);
+      if (b.fallen && !b.inAir) {
+        mesh.rotation.z = Math.PI / 2;
+        mesh.position.y = 0.15;
+      } else {
+        mesh.rotation.set(0, 0, 0);
+      }
+    }
+  }
+  const grabBtn = document.getElementById('grabBtn');
+  if (grabBtn && currentRoom === 'kuub') {
+    if (myHeldBlock) {
+      grabBtn.hidden = false;
+      grabBtn.textContent = 'TOSS SOLDIER';
+      grabBtn.onclick = () => tossHeldBlock(myHeldBlock.id);
+    } else if (frogState.wearer !== myId) {
+      grabBtn.hidden = true;
+    }
+  }
+}
+
+function tossHeldBlock(blockId) {
+  const dir = new THREE.Vector3();
+  camera.getWorldDirection(dir);
+  let dist = 10;
+  if (dir.y < -0.05) {
+    dist = (camera.position.y - 0.02) / -dir.y;
+    dist = Math.min(dist, 25);
+  } else {
+    dist = 25;
+  }
+  const targetPos = camera.position.clone().addScaledVector(dir, dist);
+  wsSend({ t: 'tossKuub', blockId, target: { x: targetPos.x, z: targetPos.z } });
+  playKickSfx(pos.x, pos.y, pos.z, 15);
+}
   for (const b of blocks) {
     let mesh = kuubMeshes.get(b.id);
     if (!mesh) {
