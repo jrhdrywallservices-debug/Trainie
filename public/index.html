@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.14";
+    content: "v1.0.15";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2078,11 +2078,25 @@ function connect(name) {
   const joinBtn = document.getElementById('joinBtn');
   if (joinBtn) joinBtn.textContent = 'Connecting...';
 
+  let opened = false;
+  const timeout = setTimeout(() => {
+    if (!opened && ws && ws.readyState !== WebSocket.OPEN) {
+      console.warn('[NeonRoom] WebSocket connection timeout');
+      try { ws.close(); } catch {}
+      if (joinBtn) {
+        joinBtn.disabled = false;
+        joinBtn.textContent = 'Enter Room';
+      }
+      toast('Connection timed out. Please try again.');
+    }
+  }, 5000);
+
   try {
     const url = `${proto}://${location.host}`;
     console.log('[NeonRoom] Connecting to WebSocket URL:', url);
     ws = new WebSocket(url);
   } catch (err) {
+    clearTimeout(timeout);
     console.error('[NeonRoom] WebSocket creation failed:', err);
     if (joinBtn) {
       joinBtn.disabled = false;
@@ -2093,6 +2107,8 @@ function connect(name) {
   }
 
   ws.onopen = () => {
+    opened = true;
+    clearTimeout(timeout);
     console.log('[NeonRoom] WebSocket onopen fired');
     if (joinBtn) joinBtn.textContent = 'Enter Room';
     wsSend({ t: 'join', name, avatar: myBodyPaint, room: selectedRoom });
