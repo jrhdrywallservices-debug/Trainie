@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.63";
+    content: "v1.0.64";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -601,8 +601,9 @@ function playBubbleAudio(item) {
 }
 
 // ---------- Kuub Game Arena ----------
-function buildMushroomKuub() {
+function buildMushroomKuub(team = 1, isLarge = false) {
   const g = new THREE.Group();
+  const color = team === 1 ? 0xff3131 : 0xffe900;
   const stem = new THREE.Mesh(
     new THREE.CylinderGeometry(0.07, 0.09, 0.275, 12),
     new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 })
@@ -610,7 +611,7 @@ function buildMushroomKuub() {
   stem.position.y = 0.1375;
   const cap = new THREE.Mesh(
     new THREE.SphereGeometry(0.18, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: 0xff3131, roughness: 0.4, emissive: 0xff3131, emissiveIntensity: 0.3 })
+    new THREE.MeshStandardMaterial({ color, roughness: 0.4, emissive: color, emissiveIntensity: 0.3 })
   );
   cap.position.y = 0.275;
   for (let i = 0; i < 3; i++) {
@@ -631,6 +632,9 @@ function buildMushroomKuub() {
     eyes.push(eye);
   });
   g.add(stem, cap);
+  if (isLarge) {
+    g.scale.setScalar(2.8);
+  }
   g.userData = { eyes };
   return g;
 }
@@ -681,7 +685,9 @@ function updateKuubBlocks(blocks) {
   for (const b of blocks) {
     let mesh = kuubMeshes.get(b.id);
     if (!mesh) {
-      mesh = b.type === 'king' ? buildBroccoliKing() : buildMushroomKuub();
+      if (b.type === 'king') mesh = buildBroccoliKing();
+      else if (b.type === 'select') mesh = buildMushroomKuub(b.team, true);
+      else mesh = buildMushroomKuub(b.team, false);
       kuubGroup.add(mesh);
       kuubMeshes.set(b.id, mesh);
     }
@@ -690,6 +696,12 @@ function updateKuubBlocks(blocks) {
       continue;
     } else {
       mesh.visible = true;
+    }
+
+    if (b.type === 'select') {
+      mesh.position.set(b.x, b.y, b.z);
+      mesh.rotation.y = nowSec * 1.5;
+      continue;
     }
 
     const wasInAir = inAirPrevState.get(b.id) || false;

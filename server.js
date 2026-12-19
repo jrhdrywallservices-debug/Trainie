@@ -60,8 +60,6 @@ const musicStart = Date.now();
 let kuubBlocks = [];
 let kuubSticks = [];
 let nextStickId = 1;
-let contestState = 'idle'; // 'idle', 'active', 'over'
-let contestWinner = null;
 
 function broadcastPlayerCount() {
   const msg = { t: 'playerCount', count: players.size };
@@ -71,38 +69,94 @@ function broadcastPlayerCount() {
   }
 }
 
+let slotOwners = [null, null, null, null, null, null];
+let turnQueue = [0, 3, 1, 4, 2, 5]; // Red 1, Yellow 1, Red 2, Yellow 2, Red 3, Yellow 3
+let currentTurnIdx = 0;
+let activeThrowerId = null;
+let activeThrowerTeam = 0;
+let contestState = 'selecting'; // 'selecting', 'active', 'over'
+let contestWinner = null;
 let kingWeakTeam1 = false;
 let kingWeakTeam2 = false;
-let currentTurnTeam = 1;
-let team1TurnIndex = 0;
-let team2TurnIndex = 0;
-let activeThrowerId = null;
 
 function resetKuubs() {
   kuubBlocks = [];
+  slotOwners = [null, null, null, null, null, null];
+  contestState = 'selecting';
+  contestWinner = null;
+  activeThrowerId = null;
+  activeThrowerTeam = 0;
   kingWeakTeam1 = false;
   kingWeakTeam2 = false;
-  currentTurnTeam = 1;
-  team1TurnIndex = 0;
-  team2TurnIndex = 0;
-  activeThrowerId = null;
 
-  // Team 1 baseline (z = -6.2)
-  for (let i = 0; i < 5; i++) {
-    kuubBlocks.push({ id: i, type: 'mushroom', x: (i - 2) * 3.0, y: 0.35, z: -6.2, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
+  // 3 Large Red Player Select mushrooms for Team 1 (z = -6.2)
+  for (let i = 0; i < 3; i++) {
+    kuubBlocks.push({ id: 100 + i, type: 'select', team: 1, x: (i - 1) * 3.0, y: 1.0, z: -6.2, removed: false });
   }
-  // Team 2 baseline (z = 6.2)
-  for (let i = 0; i < 5; i++) {
-    kuubBlocks.push({ id: i + 5, type: 'mushroom', x: (i - 2) * 3.0, y: 0.35, z: 6.2, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
+  // 3 Large Yellow Player Select mushrooms for Team 2 (z = 6.2)
+  for (let i = 0; i < 3; i++) {
+    kuubBlocks.push({ id: 103 + i, type: 'select', team: 2, x: (i - 1) * 3.0, y: 1.0, z: 6.2, removed: false });
   }
-  kuubBlocks.push({ id: 10, type: 'king', x: 0, y: 0.5, z: 0, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
 
   kuubSticks = [];
-
   for (const p of players.values()) {
-    p.sticksLeft = 6;
+    p.sticksLeft = 0;
     p.level = 0;
   }
+}
+resetKuubs();
+
+function startActiveMatch() {
+  contestState = 'active';
+  kuubBlocks = [];
+  // Team 1 baseline (Red, team 1, z = -6.2)
+  for (let i = 0; i < 5; i++) {
+    kuubBlocks.push({ id: i, type: 'mushroom', team: 1, x: (i - 2) * 3.0, y: 0.35, z: -6.2, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
+  }
+  // Team 2 baseline (Yellow, team 2, z = 6.2)
+  for (let i = 0; i < 5; i++) {
+    kuubBlocks.push({ id: i + 5, type: 'mushroom', team: 2, x: (i - 2) * 3.0, y: 0.35, z: 6.2, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
+  }
+  // King (z = 0)
+  kuubBlocks.push({ id: 10, type: 'king', team: 0, x: 0, y: 0.5, z: 0, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
+
+  currentTurnIdx = 0;
+  setupNextTurn();
+  broadcastKuubState();
+  broadcastContestStatus();
+}
+
+function setupNextTurn() {
+  let attempts = 0;
+  while (attempts < 6) {
+    const slotId = turnQueue[currentTurnIdx];
+    activeThrowerId = slotOwners[slotId];
+    activeThrowerTeam = slotId < 3 ? 1 : 2;
+    const p = players.get(activeThrowerId);
+    if (p) {
+      p.sticksLeft = 6;
+      send(p.ws, { t: 'sticksLeft', count: 6 });
+      const throwerMsg = { t: 'activeThrower', id: activeThrowerId, pos: p.pos, name: p.name, team: activeThrowerTeam };
+      for (const player of players.values()) {
+        if (player.ws.readyState === 1) {
+          player.ws.send(JSON.stringify(throwerMsg));
+          if (player.id === activeThrowerId) {
+            send(player.ws, { t: 'toast', message: `🎯 YOUR TURN (Team ${activeThrowerTeam})! You have 6 batons.` });
+          } else {
+            send(player.ws, { t: 'toast', message: `🎯 Team ${activeThrowerTeam}'s Turn (${p.name})` });
+          }
+        }
+      }
+      return;
+    }
+    currentTurnIdx = (currentTurnIdx + 1) % 6;
+    attempts++;
+  }
+}
+
+function advanceTurn() {
+  currentTurnIdx = (currentTurnIdx + 1) % 6;
+  setupNextTurn();
 }
 resetKuubs();
 
@@ -423,70 +477,47 @@ setInterval(() => {
     }
   }
 
-  // Kuub room teams & active thrower tracking
+  // Kuub room selection & active thrower tracking
   const kuubPlayers = [...players.values()].filter(p => p.room === 'kuub');
-  for (const p of kuubPlayers) {
-    if (p.pos.z < -4.5) p.team = 1;
-    else if (p.pos.z > 4.5) p.team = 2;
-    else p.team = 0;
-
-    for (const block of kuubBlocks) {
-      if (block.fallen && !block.heldBy && !block.inAir && block.type !== 'king') {
-        const bdx = p.pos.x - block.x;
-        const bdz = p.pos.z - block.z;
-        if (bdx * bdx + bdz * bdz < 1.6 * 1.6) {
-          block.heldBy = p.id;
-          broadcastKuubState();
-          send(p.ws, { t: 'toast', message: '🍄 You picked up a downed soldier! Toss it into the field!' });
-        }
-      }
-    }
-  }
-
-  if (kuubPlayers.length > 0 && contestState === 'active') {
-    const team1Players = kuubPlayers.filter(p => p.team === 1);
-    const team2Players = kuubPlayers.filter(p => p.team === 2);
-
-    let currentTeamPlayers = currentTurnTeam === 1 ? team1Players : team2Players;
-    let otherTeamPlayers = currentTurnTeam === 1 ? team2Players : team1Players;
-
-    if (currentTeamPlayers.length === 0 && otherTeamPlayers.length > 0) {
-      currentTurnTeam = currentTurnTeam === 1 ? 2 : 1;
-      currentTeamPlayers = otherTeamPlayers;
-    }
-
-    let activeThrower = null;
-    if (currentTeamPlayers.length > 0) {
-      let idx = (currentTurnTeam === 1 ? team1TurnIndex : team2TurnIndex) % currentTeamPlayers.length;
-      activeThrower = currentTeamPlayers[idx];
-
-      if (activeThrower && (activeThrower.sticksLeft <= 0 || activeThrower.team === 0)) {
-        currentTurnTeam = currentTurnTeam === 1 ? 2 : 1;
-        let newTeamPlayers = currentTurnTeam === 1 ? team1Players : team2Players;
-        if (currentTurnTeam === 1) team1TurnIndex++;
-        else team2TurnIndex++;
-
-        if (newTeamPlayers.length > 0) {
-          let newIdx = (currentTurnTeam === 1 ? team1TurnIndex : team2TurnIndex) % newTeamPlayers.length;
-          activeThrower = newTeamPlayers[newIdx];
-        } else {
-          activeThrower = null;
-        }
-
-        if (activeThrower) {
-          activeThrower.sticksLeft = 6;
-          send(activeThrower.ws, { t: 'sticksLeft', count: 6 });
-          send(activeThrower.ws, { t: 'toast', message: '🎯 YOUR TURN! You have 6 batons.' });
-        }
-      }
-    }
-
-    activeThrowerId = activeThrower ? activeThrower.id : null;
-    const throwerMsg = { t: 'activeThrower', id: activeThrowerId, pos: activeThrower ? activeThrower.pos : null };
+  if (contestState === 'selecting') {
     for (const p of kuubPlayers) {
-      if (p.ws.readyState === 1) p.ws.send(JSON.stringify(throwerMsg));
+      for (const b of kuubBlocks) {
+        if (b.type === 'select' && !b.removed) {
+          const dx = p.pos.x - b.x;
+          const dz = p.pos.z - b.z;
+          if (dx * dx + dz * dz < 1.8 * 1.8) {
+            b.removed = true;
+            slotOwners[b.id - 100] = p.id;
+            broadcastKuubState();
+            send(p.ws, { t: 'toast', message: `🍄 You claimed Team ${b.team} slot ${(b.id - 100) % 3 + 1}!` });
+
+            if (!slotOwners.includes(null)) {
+              startActiveMatch();
+            }
+          }
+        }
+      }
     }
-  } else if (contestState !== 'active') {
+  } else if (contestState === 'active') {
+    for (const p of kuubPlayers) {
+      for (const block of kuubBlocks) {
+        if (block.fallen && !block.heldBy && !block.inAir && block.type !== 'king') {
+          const bdx = p.pos.x - block.x;
+          const bdz = p.pos.z - block.z;
+          if (bdx * bdx + bdz * bdz < 1.6 * 1.6) {
+            block.heldBy = p.id;
+            broadcastKuubState();
+            send(p.ws, { t: 'toast', message: '🍄 You picked up a downed soldier! Toss it into the field!' });
+          }
+        }
+      }
+    }
+
+    const activeThrower = players.get(activeThrowerId);
+    if (!activeThrower || activeThrower.sticksLeft <= 0) {
+      advanceTurn();
+    }
+  } else {
     activeThrowerId = null;
     const throwerMsg = { t: 'activeThrower', id: null, pos: null };
     for (const p of kuubPlayers) {
