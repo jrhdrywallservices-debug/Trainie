@@ -695,7 +695,7 @@ wss.on('connection', (ws) => {
         p.sticksLeft--;
         send(ws, { t: 'sticksLeft', count: p.sticksLeft });
 
-        const precisionRadius = 2.0 * Math.pow(0.98, p.level || 0);
+        const precisionRadius = 2.2 * Math.pow(0.98, p.level || 0);
         const r = (Math.random() + Math.random()) * 0.5 * precisionRadius;
         const angle = Math.random() * Math.PI * 2;
         const targetX = (msg.target?.x || p.pos.x) + Math.cos(angle) * r;
@@ -746,7 +746,7 @@ wss.on('connection', (ws) => {
         if (!block) break;
         block.heldBy = null;
 
-        const precisionRadius = 2.0 * Math.pow(0.98, p.level || 0);
+        const precisionRadius = 2.2 * Math.pow(0.98, p.level || 0);
         const r = (Math.random() + Math.random()) * 0.5 * precisionRadius;
         const angle = Math.random() * Math.PI * 2;
         const targetX = (msg.target?.x || p.pos.x) + Math.cos(angle) * r;
