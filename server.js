@@ -354,7 +354,12 @@ setInterval(() => {
         const dz = s.z - block.z;
         const dist2d = dx * dx + dz * dz;
         const dy = Math.abs(s.y - block.y);
-        if (dist2d < 0.50 * 0.50 && dy < 0.85) {
+
+        // Exclude the mushroom head/cap from collisions entirely.
+        // Mushrooms caps sit above 0.25m. The King's crown sits above 0.45m.
+        const maxCollisionHeight = block.type === 'king' ? 0.45 : 0.25;
+
+        if (dist2d < 0.50 * 0.50 && dy < maxCollisionHeight) {
           if (block.type === 'king') {
             const targetTeamMushroomsEliminated = throwerTeam === 1
               ? kuubBlocks.slice(5, 10).every(b => b.removed)
