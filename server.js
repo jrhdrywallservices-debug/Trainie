@@ -381,11 +381,14 @@ setInterval(() => {
   // Kuub room sticks physics & block collisions
   for (const s of kuubSticks) {
     if (!s.active) continue;
+    const oldX = s.x;
+    const oldY = s.y;
+    const oldZ = s.z;
+
     s.vy += -22 * (1 / 30);
     s.x += s.vx * (1 / 30);
     s.y += s.vy * (1 / 30);
     s.z += s.vz * (1 / 30);
-    // End-over-end pitching
     s.rx += 0.25;
 
     if (s.y <= 0.15) {
@@ -400,20 +403,29 @@ setInterval(() => {
 
     if (contestState === 'active') {
       const thrower = players.get(s.throwerId);
-      const throwerTeam = thrower ? thrower.team : 0;
+      const throwerTeam = thrower ? (thrower.pos.z < 0 ? 1 : 2) : (s.z < 0 ? 1 : 2);
 
       for (const block of kuubBlocks) {
-        if (block.fallen || block.removed) continue;
-        const dx = s.x - block.x;
-        const dz = s.z - block.z;
+        if (block.removed || block.heldBy || block.inAir) continue;
+        if (block.fallen && !block.isFieldKubb && block.type !== 'king') continue;
+
+        const segDX = s.x - oldX;
+        const segDZ = s.z - oldZ;
+        const segLen2 = segDX * segDX + segDZ * segDZ;
+        let t = 0;
+        if (segLen2 > 0) {
+          t = Math.max(0, Math.min(1, ((block.x - oldX) * segDX + (block.z - oldZ) * segDZ) / segLen2));
+        }
+        const closestX = oldX + t * segDX;
+        const closestZ = oldZ + t * segDZ;
+        const dx = closestX - block.x;
+        const dz = closestZ - block.z;
         const dist2d = dx * dx + dz * dz;
-        const dy = Math.abs(s.y - block.y);
 
-        // Exclude the mushroom head/cap from collisions entirely.
-        // Mushrooms caps sit above 0.25m. The King's crown sits above 0.45m.
-        const maxCollisionHeight = block.type === 'king' ? 0.45 : 0.25;
+        const closestY = oldY + t * (s.y - oldY);
+        const dy = Math.abs(closestY - block.y);
 
-        if (dist2d < 0.50 * 0.50 && dy < maxCollisionHeight) {
+        if (dist2d < 0.85 * 0.85 && dy < 1.1) {
           if (block.type === 'king') {
             const targetTeamMushroomsEliminated = throwerTeam === 1
               ? kuubBlocks.slice(5, 10).every(b => b.removed)
@@ -423,7 +435,7 @@ setInterval(() => {
             contestState = 'over';
             contestWinner = targetTeamMushroomsEliminated ? throwerTeam : (throwerTeam === 1 ? 2 : 1);
           } else {
-            const isOpponentMushroom = (throwerTeam === 1 && block.id >= 5 && block.id <= 9) || (throwerTeam === 2 && block.id >= 0 && block.id <= 4);
+            const isOpponentMushroom = (throwerTeam === 1 && block.team === 2) || (throwerTeam === 2 && block.team === 1);
             if (isOpponentMushroom || block.isFieldKubb) {
               if (block.isFieldKubb) {
                 block.removed = true;
@@ -436,7 +448,6 @@ setInterval(() => {
                 send(thrower.ws, { t: 'levelUp', level: thrower.level });
               }
 
-              // Check King weakness when ALL opposing mushrooms are permanently eliminated (2/2 hits)
               const t1Cleared = kuubBlocks.slice(5, 10).every(b => b.removed);
               if (t1Cleared && !kingWeakTeam1) {
                 kingWeakTeam1 = true;
