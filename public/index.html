@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.16";
+    content: "v1.0.17";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2138,77 +2138,84 @@ function connect(name) {
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
     switch (msg.t) {
-      case 'init':
+      case 'init': {
         const reconnecting = joined;
-        myId = msg.id;
-        myColor = msg.color;
-        currentRoom = msg.roomName || 'ball';
-        if (currentRoom === 'kuub') {
-          floor.material.color.setHex(0x16854b);
-          boardMesh.visible = false;
-          boardFrame.visible = false;
-          scene.add(kuubGroup);
-          if (msg.kuubBlocks) updateKuubBlocks(msg.kuubBlocks);
-        } else {
-          floor.material.color.setHex(0x0a0616);
-          boardMesh.visible = true;
-          boardFrame.visible = true;
-          scene.remove(kuubGroup);
-        }
-        try { localStorage.setItem('myColor', myColor); } catch {}
-        refreshSelfAvatar();
-        if (!reconnecting) brushColor = myColor;
-        pos.set(msg.pos.x, EYE, msg.pos.z);
-        yaw = Math.atan2(-msg.pos.x, -msg.pos.z); // face room center
-        if (msg.frog) {
-          frogState.wearer = msg.frog.wearer;
-          frogState.targetPos.set(msg.frog.x, msg.frog.y || 0.3, msg.frog.z);
-        }
-        if (msg.bubbles) {
-          for (const id of activeBubbles.keys()) removeAudioBubble(id);
-          msg.bubbles.forEach(spawnAudioBubble);
-        }
-        for (const id of [...peers.keys()]) closePeer(id);
-        for (const id of [...remotes.keys()]) removeRemote(id);
-        msg.players.forEach(addRemote);
-        for (const surface of paintSurfaces.values()) {
-          if (surface.ctx) { surface.ctx.clearRect(0, 0, surface.canvas.width, surface.canvas.height); surface.texture.needsUpdate = true; }
-        }
-        msg.strokes.forEach(drawSeg);
-        setPaintState('Saved');
-        if (Array.isArray(msg.balls)) {
-          msg.balls.forEach(u => {
-            const b = balls[u.i];
-            if (!b) return;
-            b.target.pos.set(u.pos.x, u.pos.y, u.pos.z);
-            b.mesh.position.copy(b.target.pos);
-          });
-        }
         joined = true;
-
-        if (typeof balls !== 'undefined') {
-          balls.forEach(b => {
-            b.mesh.visible = currentRoom !== 'kuub';
-          });
-        }
-
-        if (currentRoom === 'kuub') {
-          document.getElementById('startContestBtn').style.display = 'block';
-        } else {
-          document.getElementById('startContestBtn').style.display = 'none';
-          document.getElementById('turnBanner').style.display = 'none';
-        }
         document.body.classList.add('joined');
-        document.getElementById('overlay').style.display = 'none';
-        for (const id of ['hud', 'status', 'crosshair', 'micBtn', 'exitBtn']) document.getElementById(id).style.display = 'block';
-        if (msg.music) {
-          document.getElementById('musicBtn').style.display = 'block';
-          startMusic(msg.music);
+        const overlayEl = document.getElementById('overlay');
+        if (overlayEl) overlayEl.style.display = 'none';
+        for (const id of ['hud', 'status', 'crosshair', 'micBtn', 'exitBtn']) {
+          const el = document.getElementById(id);
+          if (el) el.style.display = 'block';
         }
-        updateBrushHud(); updateStatus(); updateSwatches();
-        if (!reconnecting) renderer.domElement.focus();
-        if (!IS_TOUCH && !reconnecting) renderer.domElement.requestPointerLock()?.catch(() => {});
+
+        try {
+          myId = msg.id;
+          myColor = msg.color;
+          currentRoom = msg.roomName || 'ball';
+          if (currentRoom === 'kuub') {
+            floor.material.color.setHex(0x16854b);
+            boardMesh.visible = false;
+            boardFrame.visible = false;
+            scene.add(kuubGroup);
+            if (msg.kuubBlocks) updateKuubBlocks(msg.kuubBlocks);
+            document.getElementById('startContestBtn').style.display = 'block';
+          } else {
+            floor.material.color.setHex(0x0a0616);
+            boardMesh.visible = true;
+            boardFrame.visible = true;
+            scene.remove(kuubGroup);
+            document.getElementById('startContestBtn').style.display = 'none';
+            document.getElementById('turnBanner').style.display = 'none';
+          }
+          try { localStorage.setItem('myColor', myColor); } catch {}
+          refreshSelfAvatar();
+          if (!reconnecting) brushColor = myColor;
+          pos.set(msg.pos.x, EYE, msg.pos.z);
+          yaw = Math.atan2(-msg.pos.x, -msg.pos.z); // face room center
+          if (msg.frog) {
+            frogState.wearer = msg.frog.wearer;
+            frogState.targetPos.set(msg.frog.x, msg.frog.y || 0.3, msg.frog.z);
+          }
+          if (msg.bubbles) {
+            for (const id of activeBubbles.keys()) removeAudioBubble(id);
+            msg.bubbles.forEach(spawnAudioBubble);
+          }
+          for (const id of [...peers.keys()]) closePeer(id);
+          for (const id of [...remotes.keys()]) removeRemote(id);
+          if (Array.isArray(msg.players)) msg.players.forEach(addRemote);
+          for (const surface of paintSurfaces.values()) {
+            if (surface.ctx) { surface.ctx.clearRect(0, 0, surface.canvas.width, surface.canvas.height); surface.texture.needsUpdate = true; }
+          }
+          if (Array.isArray(msg.strokes)) msg.strokes.forEach(drawSeg);
+          setPaintState('Saved');
+          if (Array.isArray(msg.balls)) {
+            msg.balls.forEach(u => {
+              const b = balls[u.i];
+              if (!b) return;
+              b.target.pos.set(u.pos.x, u.pos.y, u.pos.z);
+              b.mesh.position.copy(b.target.pos);
+            });
+          }
+
+          if (typeof balls !== 'undefined') {
+            balls.forEach(b => {
+              b.mesh.visible = currentRoom !== 'kuub';
+            });
+          }
+
+          if (msg.music) {
+            document.getElementById('musicBtn').style.display = 'block';
+            startMusic(msg.music);
+          }
+          updateBrushHud(); updateStatus(); updateSwatches();
+          if (!reconnecting) renderer.domElement.focus();
+          if (!IS_TOUCH && !reconnecting) renderer.domElement.requestPointerLock()?.catch(() => {});
+        } catch (initErr) {
+          console.error('[NeonRoom] Error during init rendering:', initErr);
+        }
         break;
+      }
       case 'playerJoined': addRemote(msg); toast(`${msg.name} joined`); break;
       case 'playerLeft': {
         const r = remotes.get(msg.id);
