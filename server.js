@@ -73,11 +73,20 @@ function broadcastPlayerCount() {
 
 let kingWeakTeam1 = false;
 let kingWeakTeam2 = false;
+let currentTurnTeam = 1;
+let team1TurnIndex = 0;
+let team2TurnIndex = 0;
+let activeThrowerId = null;
 
 function resetKuubs() {
   kuubBlocks = [];
   kingWeakTeam1 = false;
   kingWeakTeam2 = false;
+  currentTurnTeam = 1;
+  team1TurnIndex = 0;
+  team2TurnIndex = 0;
+  activeThrowerId = null;
+
   // Team 1 baseline (z = -6.2)
   for (let i = 0; i < 5; i++) {
     kuubBlocks.push({ id: i, type: 'mushroom', x: (i - 2) * 3.0, y: 0.35, z: -6.2, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
@@ -89,7 +98,6 @@ function resetKuubs() {
   kuubBlocks.push({ id: 10, type: 'king', x: 0, y: 0.5, z: 0, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
 
   kuubSticks = [];
-  global.currentTurnIndex = 0;
 
   for (const p of players.values()) {
     p.sticksLeft = 6;
@@ -343,9 +351,10 @@ setInterval(() => {
       for (const block of kuubBlocks) {
         if (block.fallen || block.removed) continue;
         const dx = s.x - block.x;
-        const dy = s.y - block.y;
         const dz = s.z - block.z;
-        if (dx * dx + dy * dy + dz * dz < 0.35 * 0.35) {
+        const dist2d = dx * dx + dz * dz;
+        const dy = Math.abs(s.y - block.y);
+        if (dist2d < 0.55 * 0.55 && dy < 0.9) {
           if (block.type === 'king') {
             const targetTeamMushroomsFallen = throwerTeam === 1
               ? kuubBlocks.slice(5, 10).every(b => b.fallen || b.removed)
@@ -412,6 +421,10 @@ setInterval(() => {
   // Kuub room teams & active thrower tracking
   const kuubPlayers = [...players.values()].filter(p => p.room === 'kuub');
   for (const p of kuubPlayers) {
+    if (p.pos.z < -4.5) p.team = 1;
+    else if (p.pos.z > 4.5) p.team = 2;
+    else p.team = 0;
+
     for (const block of kuubBlocks) {
       if (block.fallen && !block.heldBy && !block.inAir && block.type !== 'king') {
         const bdx = p.pos.x - block.x;
@@ -424,40 +437,52 @@ setInterval(() => {
       }
     }
   }
+
   if (kuubPlayers.length > 0 && contestState === 'active') {
+    const team1Players = kuubPlayers.filter(p => p.team === 1);
+    const team2Players = kuubPlayers.filter(p => p.team === 2);
+
+    let currentTeamPlayers = currentTurnTeam === 1 ? team1Players : team2Players;
+    let otherTeamPlayers = currentTurnTeam === 1 ? team2Players : team1Players;
+
+    if (currentTeamPlayers.length === 0 && otherTeamPlayers.length > 0) {
+      currentTurnTeam = currentTurnTeam === 1 ? 2 : 1;
+      currentTeamPlayers = otherTeamPlayers;
+    }
+
+    let activeThrower = null;
+    if (currentTeamPlayers.length > 0) {
+      let idx = (currentTurnTeam === 1 ? team1TurnIndex : team2TurnIndex) % currentTeamPlayers.length;
+      activeThrower = currentTeamPlayers[idx];
+
+      if (activeThrower && (activeThrower.sticksLeft <= 0 || activeThrower.team === 0)) {
+        currentTurnTeam = currentTurnTeam === 1 ? 2 : 1;
+        let newTeamPlayers = currentTurnTeam === 1 ? team1Players : team2Players;
+        if (currentTurnTeam === 1) team1TurnIndex++;
+        else team2TurnIndex++;
+
+        if (newTeamPlayers.length > 0) {
+          let newIdx = (currentTurnTeam === 1 ? team1TurnIndex : team2TurnIndex) % newTeamPlayers.length;
+          activeThrower = newTeamPlayers[newIdx];
+        } else {
+          activeThrower = null;
+        }
+
+        if (activeThrower) {
+          activeThrower.sticksLeft = 6;
+          send(activeThrower.ws, { t: 'sticksLeft', count: 6 });
+          send(activeThrower.ws, { t: 'toast', message: '🎯 YOUR TURN! You have 6 batons.' });
+        }
+      }
+    }
+
+    activeThrowerId = activeThrower ? activeThrower.id : null;
+    const throwerMsg = { t: 'activeThrower', id: activeThrowerId, pos: activeThrower ? activeThrower.pos : null };
     for (const p of kuubPlayers) {
-      if (p.pos.z < -4.5) p.team = 1;
-      else if (p.pos.z > 4.5) p.team = 2;
-      else p.team = 0;
-    }
-    const teamPlayers = kuubPlayers.filter(p => p.team === 1 || p.team === 2);
-
-    // Stable turn index determined by when current thrower finishes their 4 sticks
-    // We keep track of the active index on the server globally
-    if (typeof global.currentTurnIndex === 'undefined') global.currentTurnIndex = 0;
-    if (typeof global.lastTurnChange === 'undefined') global.lastTurnChange = Date.now();
-
-    let activeThrower = teamPlayers[global.currentTurnIndex % teamPlayers.length] || kuubPlayers[0];
-
-    // Force pass turn if sticks are used or they walked out of bounds
-    if (activeThrower && (activeThrower.sticksLeft <= 0 || activeThrower.team === 0)) {
-      global.currentTurnIndex++;
-      activeThrower = teamPlayers[global.currentTurnIndex % teamPlayers.length] || kuubPlayers[0];
-      if (activeThrower) {
-        activeThrower.sticksLeft = 6; // Replenish sticks for the next player
-        send(activeThrower.ws, { t: 'sticksLeft', count: activeThrower.sticksLeft });
-        send(activeThrower.ws, { t: 'toast', message: '🎯 YOUR TURN! You have 6 batons.' });
-      }
-    }
-
-    if (activeThrower) {
-      const throwerMsg = { t: 'activeThrower', id: activeThrower.id, pos: activeThrower.pos };
-      for (const p of kuubPlayers) {
-        if (p.ws.readyState === 1) p.ws.send(JSON.stringify(throwerMsg));
-      }
+      if (p.ws.readyState === 1) p.ws.send(JSON.stringify(throwerMsg));
     }
   } else if (contestState !== 'active') {
-    // Hide active thrower circle if not active
+    activeThrowerId = null;
     const throwerMsg = { t: 'activeThrower', id: null, pos: null };
     for (const p of kuubPlayers) {
       if (p.ws.readyState === 1) p.ws.send(JSON.stringify(throwerMsg));
@@ -657,10 +682,14 @@ wss.on('connection', (ws) => {
           send(ws, { t: 'toast', message: '⚠️ Contest has not started yet!' });
           break;
         }
+        if (activeThrowerId !== null && p.id !== activeThrowerId) {
+          send(ws, { t: 'toast', message: '⚠️ It is not your turn to throw!' });
+          break;
+        }
         if (typeof p.sticksLeft !== 'number') p.sticksLeft = 6;
         if (typeof p.level !== 'number') p.level = 0;
         if (p.sticksLeft <= 0) {
-          send(ws, { t: 'toast', message: '⚠️ Out of sticks this round (6/6 used)!' });
+          send(ws, { t: 'toast', message: '⚠️ Out of batons for this turn (6/6 used)!' });
           break;
         }
         p.sticksLeft--;
