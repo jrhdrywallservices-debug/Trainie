@@ -408,6 +408,7 @@ setInterval(() => {
       for (const block of kuubBlocks) {
         if (block.removed || block.heldBy || block.inAir) continue;
         if (block.fallen && !block.isFieldKubb && block.type !== 'king') continue;
+        if (block.type === 'mushroom' && block.team === throwerTeam && !block.isFieldKubb) continue;
 
         const segDX = s.x - oldX;
         const segDZ = s.z - oldZ;
