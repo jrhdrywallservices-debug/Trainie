@@ -364,19 +364,43 @@ setInterval(() => {
 
   // Kuub room teams & active thrower tracking
   const kuubPlayers = [...players.values()].filter(p => p.room === 'kuub');
-  if (kuubPlayers.length > 0) {
+  if (kuubPlayers.length > 0 && contestState === 'active') {
     for (const p of kuubPlayers) {
       if (p.pos.z < -4.5) p.team = 1;
       else if (p.pos.z > 4.5) p.team = 2;
       else p.team = 0;
     }
     const teamPlayers = kuubPlayers.filter(p => p.team === 1 || p.team === 2);
-    const activeThrower = teamPlayers[Math.floor(Date.now() / 8000) % teamPlayers.length] || kuubPlayers[0];
+
+    // Stable turn index determined by when current thrower finishes their 4 sticks
+    // We keep track of the active index on the server globally
+    if (typeof global.currentTurnIndex === 'undefined') global.currentTurnIndex = 0;
+    if (typeof global.lastTurnChange === 'undefined') global.lastTurnChange = Date.now();
+
+    let activeThrower = teamPlayers[global.currentTurnIndex % teamPlayers.length] || kuubPlayers[0];
+
+    // Force pass turn if 4 sticks are used or they walked out of bounds
+    if (activeThrower && (activeThrower.sticksLeft <= 0 || activeThrower.team === 0)) {
+      global.currentTurnIndex++;
+      activeThrower = teamPlayers[global.currentTurnIndex % teamPlayers.length] || kuubPlayers[0];
+      if (activeThrower) {
+        activeThrower.sticksLeft = 4; // Replenish sticks for the next player
+        send(activeThrower.ws, { t: 'sticksLeft', count: activeThrower.sticksLeft });
+        send(activeThrower.ws, { t: 'toast', message: '🎯 YOUR TURN! You have 4 sticks.' });
+      }
+    }
+
     if (activeThrower) {
       const throwerMsg = { t: 'activeThrower', id: activeThrower.id, pos: activeThrower.pos };
       for (const p of kuubPlayers) {
         if (p.ws.readyState === 1) p.ws.send(JSON.stringify(throwerMsg));
       }
+    }
+  } else if (contestState !== 'active') {
+    // Hide active thrower circle if not active
+    const throwerMsg = { t: 'activeThrower', id: null, pos: null };
+    for (const p of kuubPlayers) {
+      if (p.ws.readyState === 1) p.ws.send(JSON.stringify(throwerMsg));
     }
   }
 
