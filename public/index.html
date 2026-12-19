@@ -1645,51 +1645,34 @@ function mirrorLookHit() {
   return hits.length > 0 && hits[0].distance < 3.2;
 }
 
-let throwPower = 6;
-let isChargingThrow = false;
-let throwChargeInterval = null;
-
 const kickBtn = document.getElementById('kickBtn');
-if (kickBtn) {
-  kickBtn.addEventListener('mousedown', startChargingThrow);
-  kickBtn.addEventListener('touchstart', startChargingThrow, { passive: true });
-  window.addEventListener('mouseup', releaseThrow);
-  window.addEventListener('touchend', releaseThrow);
-}
-
-function startChargingThrow() {
-  if (currentRoom !== 'kuub') return;
-  isChargingThrow = true;
-  throwPower = 6;
-  throwChargeInterval = setInterval(() => {
-    if (!isChargingThrow) return;
-    throwPower = Math.min(26, throwPower + 1.5);
-    if (kickBtn) kickBtn.textContent = `POWER: ${Math.round(((throwPower - 6) / 20) * 100)}%`;
-  }, 40);
-}
 
 function releaseThrow() {
-  if (!isChargingThrow) return;
-  isChargingThrow = false;
-  clearInterval(throwChargeInterval);
-  if (kickBtn) kickBtn.textContent = currentRoom === 'kuub' ? 'TOSS STICK' : 'KICK';
-
+  if (currentRoom !== 'kuub') return;
   const dir = new THREE.Vector3();
   camera.getWorldDirection(dir);
-  dir.y = 0; dir.normalize();
-  const targetPos = pos.clone().addScaledVector(dir, 5.0);
+  let dist = 10;
+  if (dir.y < -0.05) {
+    dist = (camera.position.y - 0.02) / -dir.y;
+    dist = Math.min(dist, 25);
+  } else {
+    dist = 25;
+  }
+  const targetPos = camera.position.clone().addScaledVector(dir, dist);
 
-  wsSend({ t: 'throwStick', dir: { x: dir.x, y: dir.y, z: dir.z }, power: throwPower, target: { x: targetPos.x, z: targetPos.z } });
-  playKickSfx(pos.x, pos.y, pos.z, throwPower);
-  throwPower = 6;
+  wsSend({ t: 'throwStick', target: { x: targetPos.x, z: targetPos.z } });
+  playKickSfx(pos.x, pos.y, pos.z, 15);
 }
 
 function tryKick() {
   if (currentRoom === 'kuub') {
-    startChargingThrow();
-    setTimeout(releaseThrow, 300);
+    releaseThrow();
     return;
   }
+
+  const dir = new THREE.Vector3();
+  camera.getWorldDirection(dir);
+
   // Kick the nearest ball within reach.
   let best = -1, bestD = 3.6 * 3.6;
   balls.forEach((b, i) => {
@@ -2162,6 +2145,11 @@ function connect(name) {
           });
         }
         joined = true;
+
+        balls.forEach(b => {
+          b.mesh.visible = currentRoom !== 'kuub';
+        });
+
         if (currentRoom === 'kuub') {
           document.getElementById('startContestBtn').style.display = 'block';
         } else {
@@ -2620,8 +2608,14 @@ function animate() {
     targetCircleMesh.scale.setScalar(baseRadius / 2.5);
     const dir = new THREE.Vector3();
     camera.getWorldDirection(dir);
-    dir.y = 0; dir.normalize();
-    targetCircleMesh.position.copy(pos).addScaledVector(dir, 5.0);
+    let dist = 10;
+    if (dir.y < -0.05) {
+      dist = (camera.position.y - 0.02) / -dir.y;
+      dist = Math.min(dist, 25);
+    } else {
+      dist = 25;
+    }
+    targetCircleMesh.position.copy(camera.position).addScaledVector(dir, dist);
     targetCircleMesh.position.y = 0.02;
   } else {
     targetCircleMesh.visible = false;

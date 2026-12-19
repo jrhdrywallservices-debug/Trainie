@@ -35,10 +35,8 @@ if (fs.existsSync(paintFile)) {
 }
 const paintFd = fs.openSync(paintFile, 'a');
 
-let audioBubbles = [
-  { id: 1, x: 3, y: 0.6, z: 2, title: 'Neon Chill Drop' }
-];
-let nextBubbleId = 2;
+let audioBubbles = [];
+let nextBubbleId = 1;
 
 const ANNEX = { minX: -ROOM.halfW - 3.4, minZ: ROOM.halfD - 3.4, maxZ: ROOM.halfD };
 
@@ -507,19 +505,36 @@ wss.on('connection', (ws) => {
         const targetX = (msg.target?.x || p.pos.x) + (Math.random() - 0.5) * 2 * precisionRadius;
         const targetZ = (msg.target?.z || p.pos.z - 5) + (Math.random() - 0.5) * 2 * precisionRadius;
 
-        const dir = { x: targetX - p.pos.x, y: 1.5, z: targetZ - p.pos.z };
-        const len = Math.hypot(dir.x, dir.y, dir.z) || 1;
-        const power = Math.max(6, Math.min(26, Number(msg.power) || 15));
+        const startX = p.pos.x - Math.sin(p.ry) * 0.9;
+        const startY = p.pos.y + 1.2;
+        const startZ = p.pos.z - Math.cos(p.ry) * 0.9;
+
+        const dx = targetX - startX;
+        const dz = targetZ - startZ;
+        const dist2d = Math.hypot(dx, dz);
+
+        const vy = Math.max(5, dist2d * 0.35 + 2);
+        const g = Math.abs(GRAVITY);
+        const endY = 0.15;
+
+        // 0 = (startY - endY) + vy*t - 0.5*g*t^2
+        const a = 0.5 * g;
+        const b = -vy;
+        const c = -(startY - endY);
+        const t = (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a);
+
+        const vx = dx / t;
+        const vz = dz / t;
 
         const stick = {
           id: nextStickId++,
           throwerId: id,
-          x: p.pos.x - Math.sin(p.ry) * 0.9,
-          y: p.pos.y + 1.2,
-          z: p.pos.z - Math.cos(p.ry) * 0.9,
-          vx: (dir.x / len) * power,
-          vy: Math.max(3, (dir.y / len) * power + 3),
-          vz: (dir.z / len) * power,
+          x: startX,
+          y: startY,
+          z: startZ,
+          vx: vx,
+          vy: vy,
+          vz: vz,
           rx: Math.random() * Math.PI,
           ry: p.ry,
           rz: 0,
