@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.30";
+    content: "v1.0.31";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -680,9 +680,11 @@ const stakeMat = new THREE.MeshStandardMaterial({ color: 0xff8c00, roughness: 0.
 });
 
 let kuubBlocksData = [];
+const inAirPrevState = new Map();
 
 function updateKuubBlocks(blocks) {
   kuubBlocksData = blocks;
+  const nowSec = performance.now() * 0.001;
   for (const b of blocks) {
     let mesh = kuubMeshes.get(b.id);
     if (!mesh) {
@@ -696,22 +698,35 @@ function updateKuubBlocks(blocks) {
     } else {
       mesh.visible = true;
     }
+
+    const wasInAir = inAirPrevState.get(b.id) || false;
+    if (wasInAir && !b.inAir) {
+      // Just landed and stood upright!
+      burst(b.x, 0.35, b.z, 0x39ff14, 16);
+      playBounceSfx(b.x, 0.35, b.z, 4);
+    }
+    inAirPrevState.set(b.id, !!b.inAir);
+
     if (b.heldBy === myId) {
       mesh.position.copy(pos);
-      mesh.position.y += 1.2;
-      mesh.rotation.set(0, yaw, 0);
+      mesh.position.y += 1.1;
+      mesh.rotation.set(0, yaw, Math.PI / 2);
     } else if (b.heldBy && remotes.has(b.heldBy)) {
       const r = remotes.get(b.heldBy);
       mesh.position.copy(r.group.position);
-      mesh.position.y += 1.2;
-      mesh.rotation.y = r.group.rotation.y;
+      mesh.position.y += 1.1;
+      mesh.rotation.set(0, r.group.rotation.y, Math.PI / 2);
+    } else if (b.inAir) {
+      mesh.position.set(b.x, b.y, b.z);
+      mesh.rotation.set(nowSec * 6, 0, Math.PI / 2);
     } else {
       mesh.position.set(b.x, b.y, b.z);
-      if (b.fallen && !b.inAir) {
-        mesh.rotation.z = Math.PI / 2;
+      if (b.fallen) {
+        mesh.rotation.set(0, 0, Math.PI / 2);
         mesh.position.y = 0.15;
       } else {
         mesh.rotation.set(0, 0, 0);
+        mesh.position.y = 0.35;
       }
     }
   }
