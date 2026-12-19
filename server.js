@@ -71,8 +71,13 @@ function broadcastPlayerCount() {
   }
 }
 
+let kingWeakTeam1 = false;
+let kingWeakTeam2 = false;
+
 function resetKuubs() {
   kuubBlocks = [];
+  kingWeakTeam1 = false;
+  kingWeakTeam2 = false;
   // Team 1 baseline (z = -6.2)
   for (let i = 0; i < 5; i++) {
     kuubBlocks.push({ id: i, type: 'mushroom', x: (i - 2) * 3.0, y: 0.35, z: -6.2, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
@@ -361,6 +366,18 @@ setInterval(() => {
               if (thrower) {
                 thrower.level = (thrower.level || 0) + 1;
                 send(thrower.ws, { t: 'levelUp', level: thrower.level });
+              }
+
+              // Check King weakness when opposing mushrooms are eliminated
+              const t1Cleared = kuubBlocks.slice(5, 10).every(b => b.fallen || b.removed);
+              if (t1Cleared && !kingWeakTeam1) {
+                kingWeakTeam1 = true;
+                broadcast({ t: 'kingWeak', team: 1, message: '👑 TEAM 1 CLEARED ALL SOLDIERS! THE KING IS WEAK!' }, null, 'kuub');
+              }
+              const t2Cleared = kuubBlocks.slice(0, 5).every(b => b.fallen || b.removed);
+              if (t2Cleared && !kingWeakTeam2) {
+                kingWeakTeam2 = true;
+                broadcast({ t: 'kingWeak', team: 2, message: '👑 TEAM 2 CLEARED ALL SOLDIERS! THE KING IS WEAK!' }, null, 'kuub');
               }
             }
           }
