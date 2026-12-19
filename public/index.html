@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.28";
+    content: "v1.0.29";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -471,12 +471,21 @@ kuubPortalMesh.visible = true; // Temporary override for testing Kuub Arena
 scene.add(kuubPortalMesh);
 
 let playerLevel = 0;
-const targetCircleGeo = new THREE.RingGeometry(2.3, 2.5, 32);
+const targetCircleGeo = new THREE.RingGeometry(1.85, 2.0, 32);
 const targetCircleMat = new THREE.MeshBasicMaterial({ color: 0x39ff14, side: THREE.DoubleSide, transparent: true, opacity: 0.7 });
 const targetCircleMesh = new THREE.Mesh(targetCircleGeo, targetCircleMat);
 targetCircleMesh.rotation.x = -Math.PI / 2;
 targetCircleMesh.position.y = 0.02;
 targetCircleMesh.visible = false;
+
+const centerDot = new THREE.Mesh(
+  new THREE.CircleGeometry(0.12, 16),
+  new THREE.MeshBasicMaterial({ color: 0x39ff14, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+);
+centerDot.rotation.x = -Math.PI / 2;
+centerDot.position.y = 0.001;
+targetCircleMesh.add(centerDot);
+
 scene.add(targetCircleMesh);
 
 const targetSpotlight = new THREE.SpotLight(0x39ff14, 25, 30, Math.PI / 5, 0.4, 1);
@@ -2774,8 +2783,8 @@ function animate() {
   // Update Target Circle Indicator & Spotlight in Kuub room
   if (joined && currentRoom === 'kuub') {
     targetCircleMesh.visible = true;
-    const baseRadius = 2.5 * Math.pow(0.98, playerLevel);
-    targetCircleMesh.scale.setScalar(baseRadius / 2.5);
+    const baseRadius = 2.0 * Math.pow(0.98, playerLevel);
+    targetCircleMesh.scale.setScalar(baseRadius / 2.0);
     const dir = new THREE.Vector3();
     camera.getWorldDirection(dir);
     let dist = 10;

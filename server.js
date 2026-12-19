@@ -695,9 +695,11 @@ wss.on('connection', (ws) => {
         p.sticksLeft--;
         send(ws, { t: 'sticksLeft', count: p.sticksLeft });
 
-        const precisionRadius = 2.5 * Math.pow(0.95, p.level || 0);
-        const targetX = (msg.target?.x || p.pos.x) + (Math.random() - 0.5) * 2 * precisionRadius;
-        const targetZ = (msg.target?.z || p.pos.z - 5) + (Math.random() - 0.5) * 2 * precisionRadius;
+        const precisionRadius = 2.0 * Math.pow(0.98, p.level || 0);
+        const r = (Math.random() + Math.random()) * 0.5 * precisionRadius;
+        const angle = Math.random() * Math.PI * 2;
+        const targetX = (msg.target?.x || p.pos.x) + Math.cos(angle) * r;
+        const targetZ = (msg.target?.z || p.pos.z - 5) + Math.sin(angle) * r;
 
         const startX = p.pos.x - Math.sin(p.ry) * 0.9;
         const startY = p.pos.y + 1.2;
@@ -744,9 +746,11 @@ wss.on('connection', (ws) => {
         if (!block) break;
         block.heldBy = null;
 
-        const precisionRadius = 2.5 * Math.pow(0.98, p.level || 0);
-        const targetX = (msg.target?.x || p.pos.x) + (Math.random() - 0.5) * 2 * precisionRadius;
-        const targetZ = (msg.target?.z || p.pos.z - 4) + (Math.random() - 0.5) * 2 * precisionRadius;
+        const precisionRadius = 2.0 * Math.pow(0.98, p.level || 0);
+        const r = (Math.random() + Math.random()) * 0.5 * precisionRadius;
+        const angle = Math.random() * Math.PI * 2;
+        const targetX = (msg.target?.x || p.pos.x) + Math.cos(angle) * r;
+        const targetZ = (msg.target?.z || p.pos.z - 4) + Math.sin(angle) * r;
 
         const startX = p.pos.x - Math.sin(p.ry) * 0.9;
         const startY = p.pos.y + 1.2;
