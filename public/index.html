@@ -2146,9 +2146,11 @@ function connect(name) {
         }
         joined = true;
 
-        balls.forEach(b => {
-          b.mesh.visible = currentRoom !== 'kuub';
-        });
+        if (typeof balls !== 'undefined') {
+          balls.forEach(b => {
+            b.mesh.visible = currentRoom !== 'kuub';
+          });
+        }
 
         if (currentRoom === 'kuub') {
           document.getElementById('startContestBtn').style.display = 'block';
