@@ -35,8 +35,7 @@ if (fs.existsSync(paintFile)) {
 }
 const paintFd = fs.openSync(paintFile, 'a');
 
-let audioBubbles = [];
-let nextBubbleId = 1;
+
 
 const BALL_COLORS = ['#ffe900', '#00f0ff', '#ff2d95', '#39ff14', '#b026ff'];
 const balls = BALL_COLORS.map((color, i) => ({
@@ -605,7 +604,6 @@ wss.on('connection', (ws) => {
         pos: { x: Math.cos(angle) * 4, y: 0, z: Math.sin(angle) * 4 },
         ry: 0,
         avatar: sanitizeAvatarImg(msg.avatar),
-        consumedBubbles: new Set(),
       };
       players.set(id, player);
       send(ws, {
@@ -620,7 +618,6 @@ wss.on('connection', (ws) => {
         music: musicUrl ? { url: musicUrl, elapsed: (Date.now() - musicStart) / 1000 } : null,
         room: ROOM,
         frog: frog,
-        bubbles: audioBubbles.filter(b => !player.consumedBubbles.has(b.id)),
         kuubBlocks: roomName === 'kuub' ? kuubBlocks : undefined,
       });
       broadcast({ t: 'playerJoined', id, name, color, pos: player.pos, ry: player.ry, avatar: player.avatar, room: roomName }, id, roomName);
@@ -692,7 +689,6 @@ wss.on('connection', (ws) => {
           music: musicUrl ? { url: musicUrl, elapsed: (Date.now() - musicStart) / 1000 } : null,
           room: ROOM,
           frog: frog,
-          bubbles: audioBubbles.filter(b => !p.consumedBubbles.has(b.id)),
           kuubBlocks: targetRoom === 'kuub' ? kuubBlocks : undefined,
         });
         broadcast({ t: 'playerJoined', id, name: p.name, color: p.color, pos: p.pos, ry: p.ry, avatar: p.avatar, room: targetRoom }, id, targetRoom);
@@ -836,24 +832,7 @@ wss.on('connection', (ws) => {
         broadcastKuubState();
         break;
       }
-      case 'dropBubble': {
-        const bubble = {
-          id: nextBubbleId++,
-          x: p.pos.x,
-          y: 0.6,
-          z: p.pos.z,
-          title: `${p.name}'s Voice Drop`,
-          audioData: msg.audioData || null
-        };
-        audioBubbles.push(bubble);
-        broadcast({ t: 'bubbleCreated', bubble });
-        break;
-      }
-      case 'consumeBubble': {
-        p.consumedBubbles.add(msg.id);
-        send(ws, { t: 'bubbleConsumed', id: msg.id });
-        break;
-      }
+
       case 'kick': {
         if (p.room === 'kuub') break; // No balls in Kuub Room
         const b = balls[msg.i | 0];
