@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.81";
+    content: "v1.0.82";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -113,13 +113,7 @@
   }
   body.swap-touch #grabBtn { right: auto; left: 68px; }
 
-  #dropAudioBtn {
-    position: fixed; right: 150px; bottom: 128px; width: 72px; height: 72px;
-    border-radius: 50%; border: 2px solid #00f0ff; background: #00f0ff1e;
-    color: #00f0ff; font-size: 11px; font-weight: bold; letter-spacing: 0.5px;
-    z-index: 5; text-shadow: 0 0 8px #00f0ff; touch-action: none;
-  }
-  body.swap-touch #dropAudioBtn { right: auto; left: 150px; }
+
 
   #swapControlsBtn {
     position: fixed; left: 50%; bottom: 24px; width: 44px; height: 44px; margin-left: -22px;
@@ -252,7 +246,6 @@
 <button id="kickBtn" class="touch-ui">KICK</button>
 <button id="jumpBtn" class="touch-ui">JUMP</button>
 <button id="grabBtn" class="touch-ui" hidden>TOSS</button>
-<button id="dropAudioBtn" class="touch-ui">DROP AUDIO</button>
 <button id="swapControlsBtn" class="touch-ui" title="Swap Controls">↔</button>
 <section id="avatarPanel" aria-label="Avatar body paint" hidden>
   <div class="paint-heading"><h2>Body Paint</h2><button id="avatarDone" class="ed-btn">Done</button></div>
@@ -408,45 +401,6 @@ const frogPupilMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
 });
 scene.add(frogGroup);
 
-// ---------- Audio Bubbles ----------
-const activeBubbles = new Map(); // id -> { group, data, sphere, ring }
-
-function makeBubbleSprite(text) {
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 128;
-  const ctx = c.getContext('2d');
-  ctx.font = 'bold 36px sans-serif';
-  ctx.fillStyle = 'rgba(0, 240, 255, 0.95)';
-  ctx.shadowColor = '#00f0ff';
-  ctx.shadowBlur = 10;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(text, 128, 64);
-  const tex = new THREE.CanvasTexture(c);
-  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
-  spr.scale.set(1.4, 0.7, 1);
-  spr.position.y = 0.7;
-  return spr;
-}
-
-function spawnAudioBubble(b) {
-  if (activeBubbles.has(b.id)) return;
-  const group = new THREE.Group();
-  const sphere = new THREE.Mesh(
-    new THREE.SphereGeometry(0.35, 24, 24),
-    new THREE.MeshStandardMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.7, roughness: 0.2, emissive: 0x00f0ff, emissiveIntensity: 1.0 })
-  );
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(0.45, 0.03, 8, 32),
-    new THREE.MeshBasicMaterial({ color: 0xff2d95 })
-  );
-  ring.rotation.x = Math.PI / 2;
-  const tag = makeBubbleSprite(b.title || 'Voice Drop');
-  group.add(sphere, ring, tag);
-  group.position.set(b.x, b.y || 0.6, b.z);
-  scene.add(group);
-  activeBubbles.set(b.id, { group, data: b, sphere, ring });
-}
-
 let currentRoom = 'ball';
 let lastPortalSwitchTime = 0;
 const kuubGroup = new THREE.Group();
@@ -505,101 +459,6 @@ kuubGroup.add(ballPortalMesh);
 
 let activeThrowerPos = null;
 let isKingWeak = false;
-
-function removeAudioBubble(id) {
-  const item = activeBubbles.get(id);
-  if (item) {
-    scene.remove(item.group);
-    activeBubbles.delete(id);
-  }
-}
-
-function playBubbleChime() {
-  sfx(ctx => {
-    const t = ctx.currentTime;
-    [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, t + idx * 0.06);
-      gain.gain.setValueAtTime(0.2, t + idx * 0.06);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.06 + 0.3);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(t + idx * 0.06);
-      osc.stop(t + idx * 0.06 + 0.35);
-    });
-  });
-}
-
-let mediaRecorder = null;
-let recordedAudioChunks = [];
-let isRecordingVoice = false;
-
-async function startRecordingVoiceDrop() {
-  if (isRecordingVoice) {
-    stopRecordingVoiceDrop();
-    return;
-  }
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    recordedAudioChunks = [];
-    mediaRecorder = new MediaRecorder(stream);
-    mediaRecorder.ondataavailable = e => {
-      if (e.data.size > 0) recordedAudioChunks.push(e.data);
-    };
-    mediaRecorder.onstop = () => {
-      const blob = new Blob(recordedAudioChunks, { type: 'audio/webm' });
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const base64Audio = reader.result;
-        wsSend({ t: 'dropBubble', audioData: base64Audio });
-        toast('🎙️ Voice audio drop placed!');
-      };
-      reader.readAsDataURL(blob);
-      stream.getTracks().forEach(t => t.stop());
-    };
-    mediaRecorder.start();
-    isRecordingVoice = true;
-    toast('🎙️ Recording voice drop... Tap DROP AUDIO again to stop & place!');
-    const btn = document.getElementById('dropAudioBtn');
-    if (btn) {
-      btn.style.borderColor = '#ff3131';
-      btn.style.color = '#ff3131';
-      btn.textContent = 'STOP & DROP';
-    }
-  } catch (err) {
-    console.warn('Microphone recording error:', err);
-    toast('Microphone permission denied for voice drop');
-  }
-}
-
-function stopRecordingVoiceDrop() {
-  if (mediaRecorder && isRecordingVoice) {
-    isRecordingVoice = false;
-    mediaRecorder.stop();
-    const btn = document.getElementById('dropAudioBtn');
-    if (btn) {
-      btn.style.borderColor = '#00f0ff';
-      btn.style.color = '#00f0ff';
-      btn.textContent = 'DROP AUDIO';
-    }
-  }
-}
-
-function dropAudioBubble() {
-  startRecordingVoiceDrop();
-}
-
-function playBubbleAudio(item) {
-  if (item.data.audioData) {
-    const audio = new Audio(item.data.audioData);
-    audio.play().catch(err => console.warn('Play voice drop error:', err));
-    toast(`🎵 Played ${item.data.title}`);
-  } else {
-    playBubbleChime();
-    toast(`🎵 Listened to: ${item.data.title}`);
-  }
-}
 
 // ---------- Kuub Game Arena ----------
 function buildMushroomKuub(team = 1, isLarge = false) {
@@ -1619,7 +1478,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyB') { setPaintPanel(true); return; }
   if (e.code === 'KeyE') { if (nearMirror()) openAvatarEditor(); else tryKick(); }
   if (e.code === 'KeyF') { tossFrog(); return; }
-  if (e.code === 'KeyH') { dropAudioBubble(); return; }
+
   if (e.code === 'KeyM') toggleMusic();
   if (e.code === 'KeyV') { toggleMic(); return; }
   const n = parseInt(e.key, 10);
