@@ -196,7 +196,7 @@ function broadcastContestStatus() {
 }
 
 const GRAVITY = -22;
-const BOUNCE = 0.75;
+const BOUNCE = 0.88;
 const AIR_FRICTION = 0.995;
 const GROUND_FRICTION = 0.982;
 const DT = 1 / 30;
@@ -325,7 +325,7 @@ setInterval(() => {
         const wasAsleep = !b.awake;
         b.pos.x = p.pos.x + nx * minD;
         b.pos.z = p.pos.z + nz * minD;
-        const push = 3.2 + Math.random() * 1.5;
+        const push = 4.5 + Math.random() * 2.2;
         const vn = b.vel.x * nx + b.vel.z * nz;
         if (vn < push) {
           b.vel.x += (push - vn) * nx;
@@ -845,10 +845,10 @@ wss.on('connection', (ws) => {
         const len = Math.hypot(+dir.x || 0, +dir.y || 0, +dir.z || 0) || 1;
         // Randomized strength: ~35% of kicks are rockets that send the ball flying.
         const rocket = Math.random() < 0.35;
-        const power = rocket ? 18 + Math.random() * 8 : 9 + Math.random() * 6;
+        const power = rocket ? 24 + Math.random() * 10 : 13 + Math.random() * 8;
         const up = rocket
-          ? 0.55 + Math.random() * 0.4
-          : Math.max(0.18, (+dir.y || 0) / len);
+          ? 0.65 + Math.random() * 0.35
+          : Math.max(0.22, (+dir.y || 0) / len);
         b.vel.x = b.vel.x * 0.2 + ((+dir.x || 0) / len) * power;
         b.vel.z = b.vel.z * 0.2 + ((+dir.z || 0) / len) * power;
         b.vel.y = Math.max(b.vel.y, 0) + up * power * 0.75;

@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.78";
+    content: "v1.0.79";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2483,8 +2483,10 @@ function connect(name) {
           if (!mesh) {
             mesh = new THREE.Mesh(
               new THREE.BoxGeometry(0.12, 0.12, 0.6),
-              new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 0.7 })
+              new THREE.MeshStandardMaterial({ color: 0xff2d95, roughness: 0.3, emissive: 0xff2d95, emissiveIntensity: 1.5 })
             );
+            const stickLight = new THREE.PointLight(0xff2d95, 4, 4);
+            mesh.add(stickLight);
             scene.add(mesh);
             kuubStickMeshes.set(s.id, mesh);
           }
