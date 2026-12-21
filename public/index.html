@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.103";
+    content: "v1.0.104";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2104,14 +2104,6 @@ function connect(name) {
     switch (msg.t) {
       case 'init': {
         const reconnecting = joined;
-        joined = true;
-        document.body.classList.add('joined');
-        const overlayEl = document.getElementById('overlay');
-        if (overlayEl) overlayEl.style.display = 'none';
-        for (const id of ['hud', 'status', 'crosshair', 'micBtn', 'exitBtn']) {
-          const el = document.getElementById(id);
-          if (el) el.style.display = 'block';
-        }
 
         try {
           myId = msg.id;
@@ -2421,7 +2413,23 @@ function join() {
   try { localStorage.setItem('playerName', name); } catch {}
   const joinBtn = document.getElementById('joinBtn');
   if (joinBtn) joinBtn.disabled = true;
-  // Unlock audio during this user gesture so the jukebox can start later.
+
+  try {
+    renderer.domElement.requestPointerLock?.().catch(() => {});
+  } catch {}
+
+  joined = true;
+  document.body.classList.add('joined');
+  const overlayEl = document.getElementById('overlay');
+  if (overlayEl) overlayEl.style.display = 'none';
+  document.activeElement?.blur();
+  renderer.domElement.focus();
+  for (const id of ['hud', 'status', 'crosshair', 'micBtn', 'exitBtn']) {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'block';
+  }
+
+  // Unlock audio during this user gesture
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (AC) {
