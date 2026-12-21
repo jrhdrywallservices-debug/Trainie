@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.104";
+    content: "v1.0.105";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2135,10 +2135,7 @@ function connect(name) {
             frogState.wearer = msg.frog.wearer;
             frogState.targetPos.set(msg.frog.x, msg.frog.y || 0.3, msg.frog.z);
           }
-          if (msg.bubbles) {
-            for (const id of activeBubbles.keys()) removeAudioBubble(id);
-            msg.bubbles.forEach(spawnAudioBubble);
-          }
+
           for (const id of [...peers.keys()]) closePeer(id);
           for (const id of [...remotes.keys()]) removeRemote(id);
           if (Array.isArray(msg.players)) msg.players.forEach(addRemote);
@@ -2601,18 +2598,7 @@ function animate() {
       frogGroup.rotation.y += dt * 3;
     }
 
-    // Audio Bubbles Proximity Check & Float
-    for (const [id, item] of activeBubbles) {
-      item.group.position.y = (item.data.y || 0.6) + Math.sin(now * 0.003 + id) * 0.15;
-      item.ring.rotation.z += 0.02;
 
-      const dist = camera.position.distanceTo(item.group.position);
-      if (dist < 1.4) {
-        playBubbleAudio(item);
-        wsSend({ t: 'consumeBubble', id: item.data.id });
-        removeAudioBubble(id);
-      }
-    }
 
     // Portal Signs Proximity Check
     if (joined && now - lastPortalSwitchTime > 3000) {
