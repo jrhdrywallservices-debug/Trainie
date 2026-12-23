@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.137";
+    content: "v1.0.138";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2591,71 +2591,16 @@ function animate() {
       if (joyVec.y) moveDir.addScaledVector(fwd, -joyVec.y);
     }
 
-    if (cueDashTimer > 0) {
-      const oldX = pos.x;
-      const oldZ = pos.z;
-
-      cueDashTimer -= dt;
-      pos.addScaledVector(cueDashVel, dt);
-      clampPlayer(pos);
-
-      const newX = pos.x;
-      const newZ = pos.z;
-
-      // Continuous Swept Line-Segment Collision Check (sweeps oldPos to newPos so high-speed dashes NEVER miss/tunnel!)
-      if (currentRoom === 'ball') {
-        const segX = newX - oldX;
-        const segZ = newZ - oldZ;
-        const segLenSq = segX * segX + segZ * segZ;
-
-        for (const b of balls) {
-          if (b.mesh.position.y < 0) continue; // sunk
-
-          let t = 0;
-          if (segLenSq > 0) {
-            t = Math.max(0, Math.min(1, ((b.target.pos.x - oldX) * segX + (b.target.pos.z - oldZ) * segZ) / segLenSq));
-          }
-          const closestX = oldX + t * segX;
-          const closestZ = oldZ + t * segZ;
-
-          const dx = b.target.pos.x - closestX;
-          const dz = b.target.pos.z - closestZ;
-          const hitDistSq = dx * dx + dz * dz;
-
-          const strikeRadius = 0.90; // Player radius (0.45) + ball radius (0.45)
-          if (hitDistSq < strikeRadius * strikeRadius) {
-            const hx = (b.target.pos.x - pos.x) / (Math.hypot(b.target.pos.x - pos.x, b.target.pos.z - pos.z) || 1);
-            const hz = (b.target.pos.z - pos.z) / (Math.hypot(b.target.pos.x - pos.x, b.target.pos.z - pos.z) || 1);
-
-            // True Cue Ball Contact (+15% boosted impact momentum!)
-            cueDashTimer = 0; // stop cue dash
-
-            const hitSpeed = Math.max(18.5, cueLaunchSpeed * 1.32);
-            b.target.vel.set(hx * hitSpeed, 0, hz * hitSpeed);
-            b.target.pos.x += hx * hitSpeed * dt * 2.5;
-            b.target.pos.z += hz * hitSpeed * dt * 2.5;
-
-            // Instant local impact feedback: SFX & cue deflection recoil (burst particle animation removed to eliminate reaction lag!)
-            playKickSfx(b.target.pos.x, b.target.pos.y, b.target.pos.z, 35);
-
-            currentVel.set(-hx * 4.0, 0, -hz * 4.0);
-            wsSend({ t: 'cueHitBall', ballNum: b.num, hx, hz, speed: hitSpeed });
-            break;
-          }
-        }
-      }
+    if (moveDir.lengthSq() > 0) {
+      moveDir.normalize().multiplyScalar(targetSpeed);
+      currentVel.lerp(moveDir, Math.min(1, ACCEL * dt));
     } else {
-      if (moveDir.lengthSq() > 0) {
-        moveDir.normalize().multiplyScalar(targetSpeed);
-        currentVel.lerp(moveDir, Math.min(1, ACCEL * dt));
-      } else {
-        currentVel.lerp(new THREE.Vector3(0, 0, 0), Math.min(1, FRICTION * dt));
-      }
+      currentVel.lerp(new THREE.Vector3(0, 0, 0), Math.min(1, FRICTION * dt));
+    }
 
-      if (currentVel.lengthSq() > 0.0001) {
-        pos.addScaledVector(currentVel, dt);
-        clampPlayer(pos);
-      }
+    if (currentVel.lengthSq() > 0.0001) {
+      pos.addScaledVector(currentVel, dt);
+      clampPlayer(pos);
     }
 
     // Gravity & Vertical Jumping
