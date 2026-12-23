@@ -410,7 +410,6 @@ setInterval(() => {
         }
       }
     }
-  }
 
     // player grabs the frog hat by walking over it
     if (!frog.wearer && frog.y < 1.6) {
