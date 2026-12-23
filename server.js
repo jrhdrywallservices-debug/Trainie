@@ -314,24 +314,37 @@ function collideBalls(a, b, events) {
   const dx = b.pos.x - a.pos.x;
   const dz = b.pos.z - a.pos.z;
   const d2 = dx * dx + dz * dz;
-  const minD = BALL_RADIUS * 2;
+  const minD = BALL_RADIUS * 2.0; // 0.90m
   if (d2 >= minD * minD || d2 === 0) return false;
 
   const d = Math.sqrt(d2);
   const nx = dx / d, nz = dz / d;
 
-  const push = (minD - d) * 0.501;
-  a.pos.x -= nx * push; a.pos.z -= nz * push;
-  b.pos.x += nx * push; b.pos.z += nz * push;
+  // 1. Position separation (prevent interpenetration)
+  const overlap = (minD - d) * 0.505;
+  a.pos.x -= nx * overlap;
+  a.pos.z -= nz * overlap;
+  b.pos.x += nx * overlap;
+  b.pos.z += nz * overlap;
 
-  const rel = (a.vel.x - b.vel.x) * nx + (a.vel.z - b.vel.z) * nz;
-  if (rel > 0) {
-    const j = rel * 0.98;
-    a.vel.x -= j * nx; a.vel.z -= j * nz;
-    b.vel.x += j * nx; b.vel.z += j * nz;
-    if (j > 1.2) events.push({ i: a.i, x: a.pos.x, y: a.pos.y, z: a.pos.z, s: j });
+  // 2. Exact 2D Phenolic Elastic Impulse (Equal Mass billiard physics: e = 0.98)
+  const relVel = (a.vel.x - b.vel.x) * nx + (a.vel.z - b.vel.z) * nz;
+  if (relVel > 0) {
+    const e = 0.98;
+    const J = relVel * (1 + e) * 0.5;
+
+    a.vel.x -= J * nx;
+    a.vel.z -= J * nz;
+    b.vel.x += J * nx;
+    b.vel.z += J * nz;
+
+    if (J > 1.2 && events.length < 8) {
+      events.push({ i: a.i !== undefined ? a.i : b.i, x: (a.pos.x + b.pos.x) / 2, y: BALL_RADIUS, z: (a.pos.z + b.pos.z) / 2, s: J });
+    }
   }
-  a.awake = b.awake = true;
+
+  a.awake = true;
+  b.awake = true;
   return true;
 }
 
