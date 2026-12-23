@@ -38,6 +38,7 @@ const paintFd = fs.openSync(paintFile, 'a');
 
 
 const NINE_BALL_CONFIG = [
+  { num: 0, color: '#ffffff', cue: true },
   { num: 1, color: '#ffe900' },
   { num: 2, color: '#0066ff' },
   { num: 3, color: '#ff3131' },
@@ -45,7 +46,7 @@ const NINE_BALL_CONFIG = [
   { num: 5, color: '#ff6600' },
   { num: 6, color: '#00cc44' },
   { num: 7, color: '#880000' },
-  { num: 8, color: '#171717' },
+  { num: 8, color: '#171717', stripe: true },
   { num: 9, color: '#ffe900', stripe: true },
 ];
 
@@ -57,6 +58,7 @@ function reset9BallRack() {
   const Z0 = -2.0;
 
   const cluster = [
+    { x: 0, z: 4.5 },                 // Cue Ball (headstring / kitchen)
     { x: 0, z: Z0 },                 // Row 1 (1-ball)
     { x: -R, z: Z0 + D },            // Row 2
     { x: R, z: Z0 + D },             // Row 2
@@ -68,7 +70,7 @@ function reset9BallRack() {
     { x: 0, z: Z0 + D * 4 }          // Row 5
   ];
 
-  const nums = [1, 2, 3, 4, 9, 5, 6, 7, 8];
+  const nums = [0, 1, 2, 3, 4, 9, 5, 6, 7, 8];
   balls = nums.map((num, i) => {
     const cfg = NINE_BALL_CONFIG.find(c => c.num === num);
     return {
@@ -76,6 +78,7 @@ function reset9BallRack() {
       num: cfg.num,
       color: cfg.color,
       stripe: !!cfg.stripe,
+      cue: !!cfg.cue,
       pos: { x: cluster[i].x, y: BALL_RADIUS, z: cluster[i].z },
       vel: { x: 0, y: 0, z: 0 },
       awake: false,
@@ -288,7 +291,18 @@ function stepBall(b, events) {
       b.pos.y = -10; // sink it
       events.push({ i: b.i, x: b.pos.x, y: 0.1, z: b.pos.z, s: 5, pocket: true, num: b.num });
 
-      if (b.num === 9) {
+      if (b.num === 0) {
+        broadcast({ t: 'toast', message: '⚠️ Scratch! Cue Ball pocketed!' }, null, 'ball');
+        setTimeout(() => {
+          b.pos.x = 0;
+          b.pos.z = 4.5;
+          b.pos.y = BALL_RADIUS;
+          b.vel.x = b.vel.y = b.vel.z = 0;
+          b.removed = false;
+          b.awake = false;
+          broadcast({ t: 'balls', b: [{ i: b.i, pos: b.pos, vel: b.vel, removed: b.removed }] }, null, 'ball');
+        }, 1500);
+      } else if (b.num === 9) {
         broadcast({ t: 'toast', message: '🎉 THE 9-BALL WAS SUNK! RACK COMPLETE!' }, null, 'ball');
         setTimeout(() => {
           reset9BallRack();

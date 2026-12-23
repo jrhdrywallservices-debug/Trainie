@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.141";
+    content: "v1.0.142";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -374,6 +374,7 @@ scene.add(boardFrame);
 
 // ---------- 9-Ball Billiards 3D Models & Pockets ----------
 const NINE_BALL_DEFS = [
+  { num: 0, colorHex: '#ffffff', lightColor: 0xffffff, isCue: true },
   { num: 1, colorHex: '#ffe900', lightColor: 0xffe900 },
   { num: 2, colorHex: '#0066ff', lightColor: 0x0066ff },
   { num: 3, colorHex: '#ff3131', lightColor: 0xff3131 },
@@ -381,7 +382,7 @@ const NINE_BALL_DEFS = [
   { num: 5, colorHex: '#ff6600', lightColor: 0xff6600 },
   { num: 6, colorHex: '#00cc44', lightColor: 0x00cc44 },
   { num: 7, colorHex: '#880000', lightColor: 0x880000 },
-  { num: 8, colorHex: '#171717', lightColor: 0xffffff },
+  { num: 8, colorHex: '#171717', lightColor: 0x555555, stripe: true },
   { num: 9, colorHex: '#ffe900', lightColor: 0xffe900, stripe: true }
 ];
 
@@ -392,6 +393,11 @@ function create9BallTexture(num, colorHex, isStripe = false) {
 
   ctx.fillStyle = isStripe ? '#ffffff' : colorHex;
   ctx.fillRect(0, 0, 256, 256);
+
+  if (num === 0) {
+    // Pure White Cue Ball!
+    return new THREE.CanvasTexture(canvas);
+  }
 
   if (isStripe) {
     ctx.fillStyle = colorHex;
@@ -2809,11 +2815,12 @@ function animate() {
       const camDir = new THREE.Vector3();
       camera.getWorldDirection(camDir);
 
+      // Cue Ball (b.num === 0) is the ONLY ball that can be targeted and struck!
       for (const b of balls) {
-        if (b.mesh.position.y < 0) continue; // sunk ball
+        if (b.mesh.position.y < 0 || b.num !== 0) continue; // Only Cue Ball!
         const bPos = b.mesh.position;
 
-        // 3D Spherical Raycast: Vector from camera to sphere center
+        // 3D Spherical Raycast: Vector from camera to Cue Ball center
         const u = new THREE.Vector3().subVectors(camPos, bPos);
         const bCoeff = 2.0 * u.dot(camDir);
         const cCoeff = u.lengthSq() - (BALL_RADIUS * BALL_RADIUS);
@@ -2830,31 +2837,28 @@ function animate() {
         }
       }
 
-      // Fallback ground reticle if sphere raycast missed
+      // Fallback ground reticle for Cue Ball
       if (!hoveredBall) {
-        let minTargetDist = 2.4 * 2.4;
-        for (const b of balls) {
-          if (b.mesh.position.y < 0) continue;
-          const bdx = b.mesh.position.x - targetCircleMesh.position.x;
-          const bdz = b.mesh.position.z - targetCircleMesh.position.z;
-          const d2 = bdx * bdx + bdz * bdz;
-          if (d2 < minTargetDist) {
-            minTargetDist = d2;
-            hoveredBall = b;
-            bestImpactPos = new THREE.Vector3().copy(b.mesh.position).addScaledVector(
-              new THREE.Vector3().subVectors(camera.position, b.mesh.position).normalize(),
+        const cueBall = balls.find(b => b.num === 0 && b.mesh.position.y >= 0);
+        if (cueBall) {
+          const bdx = cueBall.mesh.position.x - targetCircleMesh.position.x;
+          const bdz = cueBall.mesh.position.z - targetCircleMesh.position.z;
+          if (bdx * bdx + bdz * bdz < 2.5 * 2.5) {
+            hoveredBall = cueBall;
+            bestImpactPos = new THREE.Vector3().copy(cueBall.mesh.position).addScaledVector(
+              new THREE.Vector3().subVectors(camera.position, cueBall.mesh.position).normalize(),
               BALL_RADIUS
             );
-            bestNormal = new THREE.Vector3().subVectors(bestImpactPos, b.mesh.position).normalize();
+            bestNormal = new THREE.Vector3().subVectors(bestImpactPos, cueBall.mesh.position).normalize();
           }
         }
       }
 
       if (hoveredBall && bestImpactPos && bestNormal) {
-        targetCircleMat.color.setHex(0x00f0ff); // BLUE / CYAN ring!
+        targetCircleMat.color.setHex(0x00f0ff); // BLUE / CYAN ring when hovering over Cue Ball!
         targetCircleMat.opacity = 0.88;
 
-        // Position 3D cue impact target ring directly ON the spherical surface of the ball!
+        // Position 3D cue impact target ring directly ON the spherical surface of the Cue Ball!
         cueTargetMesh.visible = true;
         cueTargetMesh.position.copy(bestImpactPos).addScaledVector(bestNormal, 0.012);
         cueTargetMesh.lookAt(new THREE.Vector3().addVectors(bestImpactPos, bestNormal));
