@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.153";
+    content: "v1.0.154";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2505,6 +2505,9 @@ function connect(name) {
           b.target.pos.set(u.pos.x, u.pos.y, u.pos.z);
           b.target.vel.set(u.vel.x, u.vel.y, u.vel.z);
         });
+        break;
+      case 'toast':
+        if (msg.message) toast(msg.message);
         break;
       case 'bounce':
         msg.e.forEach(e => {

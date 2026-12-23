@@ -55,7 +55,7 @@ let balls = [];
 function reset9BallRack() {
   const D = BALL_RADIUS * 2.05;
   const R = BALL_RADIUS * 1.05;
-  const Z0 = -3.0;
+  const Z0 = -1.12; // 20% farther away from Cue Ball at z = -12.4
 
   const cluster = [
     { x: 0, z: -12.4 },               // Cue Ball (near wall on same side as 1-ball)
