@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.116";
+    content: "v1.0.117";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1716,9 +1716,9 @@ function tryKick() {
     const nx = dx / dist;
     const nz = dz / dist;
 
-    // Shot power mapped to target reticle distance: 8 m/s (gentle touch) -> 32 m/s (hard break)
+    // Shot power mapped to target reticle distance: +20% boost (9.6 m/s soft -> 38.4 m/s hard break)
     const normDist = Math.max(0, Math.min(1, (dist - 1.0) / 18.0));
-    const speed = 8.0 + normDist * 24.0;
+    const speed = (8.0 + normDist * 24.0) * 1.20;
     const duration = Math.min(0.65, dist / speed);
 
     cueLaunchSpeed = speed;
@@ -1726,7 +1726,7 @@ function tryKick() {
     cueDashTimer = duration;
 
     wsSend({ t: 'kickCue', target: { x: targetX, z: targetZ }, speed, duration: Math.round(duration * 1000) });
-    playKickSfx(pos.x, pos.y, pos.z, 10 + normDist * 20);
+    playKickSfx(pos.x, pos.y, pos.z, 14 + normDist * 22);
     return;
   }
 }
@@ -2581,20 +2581,25 @@ function animate() {
       pos.addScaledVector(cueDashVel, dt);
       clampPlayer(pos);
 
-      // Cue Ball local collision check with object balls for realistic impact reaction
+      // Cue Ball local collision check with object balls for realistic fluid impact reaction
       if (currentRoom === 'ball') {
         for (const b of balls) {
           if (b.mesh.position.y < 0) continue;
           const bdx = b.mesh.position.x - pos.x;
           const bdz = b.mesh.position.z - pos.z;
           if (bdx * bdx + bdz * bdz < 0.85 * 0.85) {
-            cueDashTimer = 0; // Stop cue dash on impact!
             const hitDist = Math.hypot(bdx, bdz) || 0.001;
             const hx = bdx / hitDist;
             const hz = bdz / hitDist;
-            const recoil = Math.max(1.5, cueLaunchSpeed * 0.12);
-            currentVel.set(-hx * recoil, 0, -hz * recoil); // Deflection recoil based on shot speed
-            b.target.vel.set(hx * cueLaunchSpeed, 0, hz * cueLaunchSpeed);
+
+            // Transfer 1.2x boosted cue impulse to object ball
+            b.target.vel.set(hx * cueLaunchSpeed * 1.20, 0, hz * cueLaunchSpeed * 1.20);
+            b.target.pos.addScaledVector(b.target.vel, dt);
+
+            // Smooth deflection recoil without stuttering/hesitation
+            cueDashTimer = 0.12;
+            cueDashVel.set(-hx * 3.0, 0, -hz * 3.0);
+            currentVel.set(-hx * 3.0, 0, -hz * 3.0);
             break;
           }
         }
@@ -2671,12 +2676,12 @@ function animate() {
         b.mesh.position.y = BALL_RADIUS; // Sticky to felt floor!
       }
 
-      // Compute physical directional rolling rotation: w = v / R
+      // Compute physical forward directional rolling rotation: w = v / R
       const vx = b.target.vel.x;
       const vz = b.target.vel.z;
       const speed = Math.hypot(vx, vz);
       if (speed > 0.01) {
-        const axis = new THREE.Vector3(-vz, 0, vx).normalize();
+        const axis = new THREE.Vector3(vz, 0, -vx).normalize();
         const angle = (speed / BALL_RADIUS) * dt;
         b.mesh.rotateOnWorldAxis(axis, angle);
       }

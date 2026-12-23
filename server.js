@@ -399,12 +399,12 @@ setInterval(() => {
         const isDashing = Date.now() - (p.lastDash || 0) < (p.dashDuration || 500);
         if (isDashing) {
           p.lastDash = 0;
-          const hitSpeed = p.cuePower || 16.0;
+          const hitSpeed = (p.cuePower || 16.0) * 1.20;
           b.vel.x = nx * hitSpeed;
           b.vel.z = nz * hitSpeed;
           b.awake = true;
           moved.add(b);
-          events.push({ i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, s: Math.min(10, hitSpeed * 0.3) });
+          events.push({ i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, s: Math.min(12, hitSpeed * 0.35) });
         } else {
           const push = 3.5;
           b.vel.x = nx * push;
