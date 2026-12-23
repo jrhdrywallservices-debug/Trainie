@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.142";
+    content: "v1.0.143";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1717,43 +1717,34 @@ function tryKick() {
     return;
   }
   if (currentRoom === 'ball') {
-    if (!hoveredBall) {
-      toast('🎱 Aim target reticle over a ball to shoot!');
+    const cueBall = balls.find(b => b.num === 0 && b.mesh.position.y >= 0);
+    if (!cueBall) {
+      toast('🎱 Cue Ball is currently pocketed!');
       return;
     }
 
-    const camDir = new THREE.Vector3();
-    camera.getWorldDirection(camDir);
-
-    let impulseDir = new THREE.Vector3();
-    let spinY = 0;
-
-    if (hoveredBallContactNormal) {
-      // 3D Spherical Contact Normal gives exact side-hit deflection & English!
-      impulseDir.copy(hoveredBallContactNormal).negate();
-      impulseDir.y = 0; // Grounded on felt
-      if (impulseDir.lengthSq() < 0.01) {
-        impulseDir.set(-Math.sin(yaw), 0, -Math.cos(yaw));
-      } else {
-        impulseDir.normalize();
-      }
-
-      // Compute side-hit English spin (spinY) from cross product of camDir and contactNormal
-      spinY = (camDir.x * hoveredBallContactNormal.z - camDir.z * hoveredBallContactNormal.x);
-    } else {
-      const dx = hoveredBall.mesh.position.x - pos.x;
-      const dz = hoveredBall.mesh.position.z - pos.z;
-      impulseDir.set(dx, 0, dz).normalize();
+    const targetX = targetCircleMesh.position.x;
+    const targetZ = targetCircleMesh.position.z;
+    let dx = targetX - cueBall.mesh.position.x;
+    let dz = targetZ - cueBall.mesh.position.z;
+    let dist = Math.hypot(dx, dz);
+    if (dist < 0.1) {
+      dx = 0;
+      dz = -1.0;
+      dist = 1.0;
     }
 
-    const speed = 28.0;
+    const nx = dx / dist;
+    const nz = dz / dist;
+    const speed = 42.0; // Explosive 42.0 m/s Cue Ball Break Shot!
 
-    // Apply immediate local impulse + English curve velocity to target ball
-    hoveredBall.target.vel.set(impulseDir.x * speed, 0, impulseDir.z * speed);
-    hoveredBall.spinY = spinY * 8.0;
+    // Launch local Cue Ball towards target ring position
+    cueBall.target.vel.set(nx * speed, 0, nz * speed);
+    cueBall.target.pos.x += nx * speed * (1 / 60);
+    cueBall.target.pos.z += nz * speed * (1 / 60);
 
-    playKickSfx(hoveredBall.mesh.position.x, hoveredBall.mesh.position.y, hoveredBall.mesh.position.z, 30 + Math.abs(spinY) * 12);
-    wsSend({ t: 'kickCue', targetBallNum: hoveredBall.num, nx: impulseDir.x, nz: impulseDir.z, spinY: spinY * 8.0, speed });
+    playKickSfx(cueBall.mesh.position.x, cueBall.mesh.position.y, cueBall.mesh.position.z, 40);
+    wsSend({ t: 'kickCue', target: { x: targetX, z: targetZ }, speed });
     return;
   }
 }
@@ -2806,75 +2797,13 @@ function animate() {
     targetCircleMesh.position.y = 0.02;
 
     if (currentRoom === 'ball') {
-      hoveredBall = null;
-      let minRayDist = Infinity;
-      let bestImpactPos = null;
-      let bestNormal = null;
-
-      const camPos = camera.position;
-      const camDir = new THREE.Vector3();
-      camera.getWorldDirection(camDir);
-
-      // Cue Ball (b.num === 0) is the ONLY ball that can be targeted and struck!
-      for (const b of balls) {
-        if (b.mesh.position.y < 0 || b.num !== 0) continue; // Only Cue Ball!
-        const bPos = b.mesh.position;
-
-        // 3D Spherical Raycast: Vector from camera to Cue Ball center
-        const u = new THREE.Vector3().subVectors(camPos, bPos);
-        const bCoeff = 2.0 * u.dot(camDir);
-        const cCoeff = u.lengthSq() - (BALL_RADIUS * BALL_RADIUS);
-        const delta = bCoeff * bCoeff - 4.0 * cCoeff;
-
-        if (delta >= 0) {
-          const t = (-bCoeff - Math.sqrt(delta)) / 2.0;
-          if (t > 0 && t < minRayDist) {
-            minRayDist = t;
-            hoveredBall = b;
-            bestImpactPos = new THREE.Vector3().copy(camPos).addScaledVector(camDir, t);
-            bestNormal = new THREE.Vector3().subVectors(bestImpactPos, bPos).normalize();
-          }
-        }
-      }
-
-      // Fallback ground reticle for Cue Ball
-      if (!hoveredBall) {
-        const cueBall = balls.find(b => b.num === 0 && b.mesh.position.y >= 0);
-        if (cueBall) {
-          const bdx = cueBall.mesh.position.x - targetCircleMesh.position.x;
-          const bdz = cueBall.mesh.position.z - targetCircleMesh.position.z;
-          if (bdx * bdx + bdz * bdz < 2.5 * 2.5) {
-            hoveredBall = cueBall;
-            bestImpactPos = new THREE.Vector3().copy(cueBall.mesh.position).addScaledVector(
-              new THREE.Vector3().subVectors(camera.position, cueBall.mesh.position).normalize(),
-              BALL_RADIUS
-            );
-            bestNormal = new THREE.Vector3().subVectors(bestImpactPos, cueBall.mesh.position).normalize();
-          }
-        }
-      }
-
-      if (hoveredBall && bestImpactPos && bestNormal) {
-        targetCircleMat.color.setHex(0x00f0ff); // BLUE / CYAN ring when hovering over Cue Ball!
-        targetCircleMat.opacity = 0.88;
-
-        // Position 3D cue impact target ring directly ON the spherical surface of the Cue Ball!
-        cueTargetMesh.visible = true;
-        cueTargetMesh.position.copy(bestImpactPos).addScaledVector(bestNormal, 0.012);
-        cueTargetMesh.lookAt(new THREE.Vector3().addVectors(bestImpactPos, bestNormal));
-
-        hoveredBallContactNormal = bestNormal;
-      } else {
-        targetCircleMat.color.setHex(0x334455);
-        targetCircleMat.opacity = 0.30;
-        cueTargetMesh.visible = false;
-        hoveredBallContactNormal = null;
-      }
+      targetCircleMat.color.setHex(0x00f0ff); // BLUE / CYAN Target Ring!
+      targetCircleMat.opacity = 0.88;
+      cueTargetMesh.visible = false;
     } else {
       targetCircleMat.color.setHex(0x39ff14);
       targetCircleMat.opacity = 0.70;
       cueTargetMesh.visible = false;
-      hoveredBallContactNormal = null;
     }
 
     const targetX = targetCircleMesh.position.x;

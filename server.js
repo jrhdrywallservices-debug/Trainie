@@ -58,7 +58,7 @@ function reset9BallRack() {
   const Z0 = -2.0;
 
   const cluster = [
-    { x: 0, z: 4.5 },                 // Cue Ball (headstring / kitchen)
+    { x: 0, z: 7.8 },                 // Cue Ball (near wall opposite 1-ball at -2.0)
     { x: 0, z: Z0 },                 // Row 1 (1-ball)
     { x: -R, z: Z0 + D },            // Row 2
     { x: R, z: Z0 + D },             // Row 2
@@ -295,7 +295,7 @@ function stepBall(b, events) {
         broadcast({ t: 'toast', message: '⚠️ Scratch! Cue Ball pocketed!' }, null, 'ball');
         setTimeout(() => {
           b.pos.x = 0;
-          b.pos.z = 4.5;
+          b.pos.z = 7.8;
           b.pos.y = BALL_RADIUS;
           b.vel.x = b.vel.y = b.vel.z = 0;
           b.removed = false;
@@ -940,20 +940,20 @@ wss.on('connection', (ws) => {
 
       case 'kickCue': {
         if (p.room !== 'ball') break;
-        const ballNum = Number(msg.targetBallNum);
-        const targetBall = balls.find(b => b.num === ballNum && !b.removed);
-        if (targetBall) {
-          const nx = Number(msg.nx) || 0;
-          const nz = Number(msg.nz) || -1;
-          const speed = Math.max(16, Math.min(50, Number(msg.speed) || 28.0));
-          const spinY = Number(msg.spinY) || 0;
+        const cueBall = balls.find(b => b.num === 0 && !b.removed);
+        if (cueBall) {
+          const targetX = Number(msg.target?.x) || 0;
+          const targetZ = Number(msg.target?.z) || -2.0;
+          const dx = targetX - cueBall.pos.x;
+          const dz = targetZ - cueBall.pos.z;
+          const dist = Math.hypot(dx, dz) || 1;
+          const speed = Math.max(20, Math.min(50, Number(msg.speed) || 42.0));
 
-          targetBall.vel.x = nx * speed;
-          targetBall.vel.z = nz * speed;
-          targetBall.spinY = spinY;
-          targetBall.awake = true;
+          cueBall.vel.x = (dx / dist) * speed;
+          cueBall.vel.z = (dz / dist) * speed;
+          cueBall.awake = true;
 
-          broadcast({ t: 'balls', b: [{ i: targetBall.i, pos: targetBall.pos, vel: targetBall.vel }] }, null, 'ball');
+          broadcast({ t: 'balls', b: [{ i: cueBall.i, pos: cueBall.pos, vel: cueBall.vel }] }, null, 'ball');
         }
         break;
       }
