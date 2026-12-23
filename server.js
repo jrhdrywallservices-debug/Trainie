@@ -952,23 +952,22 @@ wss.on('connection', (ws) => {
         p.cuePower = speed;
         p.dashDuration = Math.min(650, Number(msg.duration) || 400);
         p.lastDash = Date.now();
+        break;
+      }
 
-        // Immediate server-side impact check for instant network broadcast
-        if (typeof msg.targetBallNum === 'number') {
-          const targetBall = balls.find(b => b.num === msg.targetBallNum && !b.removed);
-          if (targetBall) {
-            const bdx = targetBall.pos.x - p.pos.x;
-            const bdz = targetBall.pos.z - p.pos.z;
-            const hitDist = Math.hypot(bdx, bdz) || 1;
-            const hx = bdx / hitDist;
-            const hz = bdz / hitDist;
-
-            targetBall.vel.x = hx * speed * 1.20;
-            targetBall.vel.z = hz * speed * 1.20;
-            targetBall.awake = true;
-            broadcast({ t: 'balls', b: [{ i: targetBall.i, pos: targetBall.pos, vel: targetBall.vel }] }, null, 'ball');
-          }
+      case 'cueHitBall': {
+        if (p.room !== 'ball') break;
+        const targetBall = balls.find(b => b.num === msg.ballNum && !b.removed);
+        if (targetBall) {
+          const speed = Math.max(12, Math.min(45, Number(msg.speed) || 20.0));
+          const hx = Number(msg.hx) || 0;
+          const hz = Number(msg.hz) || -1;
+          targetBall.vel.x = hx * speed;
+          targetBall.vel.z = hz * speed;
+          targetBall.awake = true;
+          broadcast({ t: 'balls', b: [{ i: targetBall.i, pos: targetBall.pos, vel: targetBall.vel }] }, null, 'ball');
         }
+        p.lastDash = 0;
         break;
       }
 
