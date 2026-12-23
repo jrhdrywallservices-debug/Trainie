@@ -397,26 +397,12 @@ setInterval(() => {
         const dz = b.pos.z - p.pos.z;
         const d2 = dx * dx + dz * dz;
         const minD = 0.85;
-        if (d2 >= minD * minD) continue;
+        if (d2 < minD * minD && d2 > 0) {
+          const d = Math.sqrt(d2);
+          const nx = dx / d, nz = dz / d;
 
-        const d = Math.sqrt(d2) || 0.001;
-        const nx = dx / d, nz = dz / d;
-
-        b.pos.x = p.pos.x + nx * minD;
-        b.pos.z = p.pos.z + nz * minD;
-        b.pos.y = BALL_RADIUS;
-        b.vel.y = 0;
-
-        const isDashing = Date.now() - (p.lastDash || 0) < (p.dashDuration || 500);
-        if (isDashing) {
-          const hitSpeed = (p.cuePower || 16.0) * 1.20;
-          b.vel.x = nx * hitSpeed;
-          b.vel.z = nz * hitSpeed;
-          b.awake = true;
-          moved.add(b);
-          events.push({ i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, s: Math.min(12, hitSpeed * 0.35) });
-        } else {
-          const push = 3.5;
+          // Gently nudge ball when player walks into it
+          const push = 2.5;
           b.vel.x = nx * push;
           b.vel.z = nz * push;
           b.awake = true;
@@ -424,6 +410,7 @@ setInterval(() => {
         }
       }
     }
+  }
 
     // player grabs the frog hat by walking over it
     if (!frog.wearer && frog.y < 1.6) {
