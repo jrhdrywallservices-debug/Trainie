@@ -405,12 +405,12 @@ setInterval(() => {
         const isDashing = Date.now() - (p.lastDash || 0) < (p.dashDuration || 500);
         if (isDashing) {
           p.lastDash = 0;
-          const hitSpeed = 16.0;
+          const hitSpeed = p.cuePower || 16.0;
           b.vel.x = nx * hitSpeed;
           b.vel.z = nz * hitSpeed;
           b.awake = true;
           moved.add(b);
-          events.push({ i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, s: 4.5 });
+          events.push({ i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, s: Math.min(10, hitSpeed * 0.3) });
         } else {
           const push = 3.5;
           b.vel.x = nx * push;
@@ -949,9 +949,14 @@ wss.on('connection', (ws) => {
         const targetZ = Number(msg.target?.z) || (p.pos.z - 5);
         const dx = targetX - p.pos.x;
         const dz = targetZ - p.pos.z;
-        const len = Math.hypot(dx, dz) || 1;
-        p.velX = (dx / len) * 36;
-        p.velZ = (dz / len) * 36;
+        const dist = Math.hypot(dx, dz);
+        const len = dist || 1;
+        const normDist = Math.max(0, Math.min(1, (dist - 1.0) / 18.0));
+        const speed = Math.max(6, Math.min(36, Number(msg.speed) || (8.0 + normDist * 24.0)));
+
+        p.velX = (dx / len) * speed;
+        p.velZ = (dz / len) * speed;
+        p.cuePower = speed;
         p.dashDuration = Math.min(650, Number(msg.duration) || 400);
         p.lastDash = Date.now();
         break;

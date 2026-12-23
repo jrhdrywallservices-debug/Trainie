@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.114";
+    content: "v1.0.115";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -286,6 +286,7 @@ let playerVy = 0;
 const currentVel = new THREE.Vector3();
 const cueDashVel = new THREE.Vector3();
 let cueDashTimer = 0;
+let cueLaunchSpeed = 16.0;
 const BALL_RADIUS = 0.45;
 const BOARD = { w: 8, h: 4, y: 2.6, z: -ROOM.halfD + 0.06 };
 const PALETTE = ['#ff2d95', '#00f0ff', '#39ff14', '#ffe900', '#ff6a00', '#b026ff', '#ffffff', '#ff3131',
@@ -1709,15 +1710,17 @@ function tryKick() {
     const nx = dx / dist;
     const nz = dz / dist;
 
-    // Smooth cue launch at 16 m/s
-    const speed = 16.0;
-    const duration = Math.min(0.6, dist / speed);
+    // Shot power mapped to target reticle distance: 8 m/s (gentle touch) -> 32 m/s (hard break)
+    const normDist = Math.max(0, Math.min(1, (dist - 1.0) / 18.0));
+    const speed = 8.0 + normDist * 24.0;
+    const duration = Math.min(0.65, dist / speed);
 
+    cueLaunchSpeed = speed;
     cueDashVel.set(nx * speed, 0, nz * speed);
     cueDashTimer = duration;
 
-    wsSend({ t: 'kickCue', target: { x: targetX, z: targetZ }, duration: Math.round(duration * 1000) });
-    playKickSfx(pos.x, pos.y, pos.z, 20);
+    wsSend({ t: 'kickCue', target: { x: targetX, z: targetZ }, speed, duration: Math.round(duration * 1000) });
+    playKickSfx(pos.x, pos.y, pos.z, 10 + normDist * 20);
     return;
   }
 }
@@ -2583,7 +2586,9 @@ function animate() {
             const hitDist = Math.hypot(bdx, bdz) || 0.001;
             const hx = bdx / hitDist;
             const hz = bdz / hitDist;
-            currentVel.set(-hx * 2.5, 0, -hz * 2.5); // Cue ball deflection recoil
+            const recoil = Math.max(1.5, cueLaunchSpeed * 0.12);
+            currentVel.set(-hx * recoil, 0, -hz * recoil); // Deflection recoil based on shot speed
+            b.target.vel.set(hx * cueLaunchSpeed, 0, hz * cueLaunchSpeed);
             break;
           }
         }
@@ -2774,6 +2779,16 @@ function animate() {
     }
     targetCircleMesh.position.copy(camera.position).addScaledVector(dir, dist);
     targetCircleMesh.position.y = 0.02;
+
+    if (currentRoom === 'ball') {
+      const targetDist = Math.hypot(targetCircleMesh.position.x - pos.x, targetCircleMesh.position.z - pos.z);
+      const normDist = Math.max(0, Math.min(1, (targetDist - 1.0) / 18.0));
+      if (normDist < 0.35) targetCircleMat.color.setHex(0x00f0ff);      // Soft touch (Cyan)
+      else if (normDist < 0.7) targetCircleMat.color.setHex(0x39ff14); // Medium shot (Green)
+      else targetCircleMat.color.setHex(0xffe900);                     // Hard break (Yellow)
+    } else {
+      targetCircleMat.color.setHex(0x39ff14);
+    }
 
     const targetX = targetCircleMesh.position.x;
     const targetZ = targetCircleMesh.position.z;
