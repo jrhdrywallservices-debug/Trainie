@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.112";
+    content: "v1.0.113";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1698,20 +1698,25 @@ function tryKick() {
   if (currentRoom === 'ball') {
     const targetX = targetCircleMesh.position.x;
     const targetZ = targetCircleMesh.position.z;
-    const dx = targetX - pos.x;
-    const dz = targetZ - pos.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist < 0.2) return;
-
-    const speed = 36.0;
-    const duration = Math.min(0.65, dist / speed);
+    let dx = targetX - pos.x;
+    let dz = targetZ - pos.z;
+    let dist = Math.hypot(dx, dz);
+    if (dist < 0.1) {
+      dx = -Math.sin(yaw);
+      dz = -Math.cos(yaw);
+      dist = 1.0;
+    }
     const nx = dx / dist;
     const nz = dz / dist;
+
+    // Sustained high-speed Cue Rocket Launch (40 m/s for 0.45s) on one tap!
+    const speed = 40.0;
+    const duration = 0.45;
 
     cueDashVel.set(nx * speed, 0, nz * speed);
     cueDashTimer = duration;
 
-    wsSend({ t: 'kickCue', target: { x: targetX, z: targetZ }, duration: Math.round(duration * 1000) });
+    wsSend({ t: 'kickCue', target: { x: targetX, z: targetZ }, duration: 450 });
     playKickSfx(pos.x, pos.y, pos.z, 28);
     return;
   }

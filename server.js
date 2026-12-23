@@ -231,108 +231,111 @@ function broadcastContestStatus() {
 }
 
 const GRAVITY = -22;
-const BOUNCE = 0.88;
-const AIR_FRICTION = 0.995;
-const GROUND_FRICTION = 0.982;
+const BOUNCE = 0.92;
+const AIR_FRICTION = 0.997;
+const GROUND_FRICTION = 0.992;
 const DT = 1 / 30;
 
 function stepBall(b, events) {
-  b.vel.y += GRAVITY * DT;
+  if (b.removed) return;
+
   b.pos.x += b.vel.x * DT;
   b.pos.y += b.vel.y * DT;
   b.pos.z += b.vel.z * DT;
 
-  let impact = 0;
-  // floor
-  if (b.pos.y < BALL_RADIUS) {
+  // Keep grounded on felt pool table floor
+  if (b.pos.y <= BALL_RADIUS) {
     b.pos.y = BALL_RADIUS;
-    impact = Math.max(impact, Math.abs(b.vel.y));
-    b.vel.y = Math.abs(b.vel.y) > 0.8 ? -b.vel.y * BOUNCE : 0;
+    b.vel.y = 0;
     b.vel.x *= GROUND_FRICTION;
     b.vel.z *= GROUND_FRICTION;
   }
-  // ceiling
-  if (b.pos.y > ROOM.height - BALL_RADIUS) {
-    b.pos.y = ROOM.height - BALL_RADIUS;
-    impact = Math.max(impact, Math.abs(b.vel.y));
-    b.vel.y = -Math.abs(b.vel.y) * BOUNCE;
-  }
-  // walls and pockets
-  const limX = ROOM.halfW - BALL_RADIUS;
-  const limZ = ROOM.halfD - BALL_RADIUS;
 
-  // Pocket check
+  // Pocket check & gravitational suction towards pocket center
   const pockets = [
-    {x: -ROOM.halfW, z: -ROOM.halfD}, {x: ROOM.halfW, z: -ROOM.halfD},
-    {x: -ROOM.halfW, z: ROOM.halfD}, {x: ROOM.halfW, z: ROOM.halfD},
-    {x: -ROOM.halfW, z: 0}, {x: ROOM.halfW, z: 0}
+    { x: -ROOM.halfW + 0.6, z: -ROOM.halfD + 0.6 },
+    { x: ROOM.halfW - 0.6, z: -ROOM.halfD + 0.6 },
+    { x: -ROOM.halfW + 0.6, z: ROOM.halfD - 0.6 },
+    { x: ROOM.halfW - 0.6, z: ROOM.halfD - 0.6 },
+    { x: -ROOM.halfW + 0.6, z: 0 },
+    { x: ROOM.halfW - 0.6, z: 0 }
   ];
-  let inPocket = false;
+
   for (const p of pockets) {
-    const dx = b.pos.x - p.x;
-    const dz = b.pos.z - p.z;
-    if (dx * dx + dz * dz < 1.0 * 1.0) {
-      inPocket = true;
-      break;
+    const dx = p.x - b.pos.x;
+    const dz = p.z - b.pos.z;
+    const d2 = dx * dx + dz * dz;
+
+    // Suction pull near pockets
+    if (d2 < 1.4 * 1.4 && d2 > 0.01) {
+      const d = Math.sqrt(d2);
+      b.vel.x += (dx / d) * 4.5 * DT;
+      b.vel.z += (dz / d) * 4.5 * DT;
+    }
+
+    if (d2 < 0.95 * 0.95 && !b.removed) {
+      b.removed = true;
+      b.awake = false;
+      b.vel.x = b.vel.y = b.vel.z = 0;
+      b.pos.y = -10; // sink it
+      events.push({ i: b.i, x: b.pos.x, y: 0.1, z: b.pos.z, s: 5, pocket: true, num: b.num });
+
+      if (b.num === 9) {
+        broadcast({ t: 'toast', message: '🎉 THE 9-BALL WAS SUNK! RACK COMPLETE!' }, null, 'ball');
+        setTimeout(() => {
+          reset9BallRack();
+          broadcast({ t: 'balls', b: balls.map(b => ({ i: b.i, pos: b.pos, vel: b.vel, removed: b.removed })) }, null, 'ball');
+        }, 4000);
+      } else {
+        broadcast({ t: 'toast', message: `🎱 ${b.num}-ball pocketed!` }, null, 'ball');
+      }
+      return;
     }
   }
 
-  if (inPocket && !b.removed) {
-    b.removed = true;
-    b.awake = false;
-    b.vel.x = b.vel.y = b.vel.z = 0;
-    b.pos.y = -10; // sink it
-    events.push({ i: b.i, x: b.pos.x, y: 0.1, z: b.pos.z, s: 5, pocket: true, num: b.num });
-
-    if (b.num === 9) {
-      broadcast({ t: 'toast', message: '🎉 THE 9-BALL WAS SUNK! RACK COMPLETE!' }, null, 'ball');
-      setTimeout(() => {
-        reset9BallRack();
-        broadcast({ t: 'balls', b: balls.map(b => ({ i: b.i, pos: b.pos, vel: b.vel, removed: b.removed })) }, null, 'ball');
-      }, 4000);
-    } else {
-      broadcast({ t: 'toast', message: `🎱 ${b.num}-ball pocketed!` }, null, 'ball');
-    }
-    return;
-  }
+  // Cushion bounces
+  const limX = ROOM.halfW - BALL_RADIUS - 0.3;
+  const limZ = ROOM.halfD - BALL_RADIUS - 0.3;
+  let impact = 0;
 
   if (b.pos.x > limX) { b.pos.x = limX; impact = Math.max(impact, Math.abs(b.vel.x)); b.vel.x = -Math.abs(b.vel.x) * BOUNCE; }
   if (b.pos.x < -limX) { b.pos.x = -limX; impact = Math.max(impact, Math.abs(b.vel.x)); b.vel.x = Math.abs(b.vel.x) * BOUNCE; }
   if (b.pos.z > limZ) { b.pos.z = limZ; impact = Math.max(impact, Math.abs(b.vel.z)); b.vel.z = -Math.abs(b.vel.z) * BOUNCE; }
   if (b.pos.z < -limZ) { b.pos.z = -limZ; impact = Math.max(impact, Math.abs(b.vel.z)); b.vel.z = Math.abs(b.vel.z) * BOUNCE; }
 
-  if (impact > 2.2) events.push({ i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, s: impact });
+  if (impact > 2.0) events.push({ i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, s: impact });
 
   b.vel.x *= AIR_FRICTION;
   b.vel.z *= AIR_FRICTION;
 
-  const speed2 = b.vel.x ** 2 + b.vel.y ** 2 + b.vel.z ** 2;
-  if (speed2 < 0.0004 && b.pos.y <= BALL_RADIUS + 0.001) {
+  const speed2 = b.vel.x ** 2 + b.vel.z ** 2;
+  if (speed2 < 0.0004) {
     b.vel.x = b.vel.y = b.vel.z = 0;
     b.awake = false;
   }
 }
 
 function collideBalls(a, b, events) {
+  if (a.removed || b.removed) return false;
   const dx = b.pos.x - a.pos.x;
-  const dy = b.pos.y - a.pos.y;
   const dz = b.pos.z - a.pos.z;
-  const d2 = dx * dx + dy * dy + dz * dz;
+  const d2 = dx * dx + dz * dz;
   const minD = BALL_RADIUS * 2;
   if (d2 >= minD * minD || d2 === 0) return false;
+
   const d = Math.sqrt(d2);
-  const nx = dx / d, ny = dy / d, nz = dz / d;
-  // separate overlap
-  const push = (minD - d) / 2;
-  a.pos.x -= nx * push; a.pos.y -= ny * push; a.pos.z -= nz * push;
-  b.pos.x += nx * push; b.pos.y += ny * push; b.pos.z += nz * push;
-  // elastic exchange of normal velocity (equal mass)
-  const rel = (a.vel.x - b.vel.x) * nx + (a.vel.y - b.vel.y) * ny + (a.vel.z - b.vel.z) * nz;
+  const nx = dx / d, nz = dz / d;
+
+  const push = (minD - d) * 0.501;
+  a.pos.x -= nx * push; a.pos.z -= nz * push;
+  b.pos.x += nx * push; b.pos.z += nz * push;
+
+  const rel = (a.vel.x - b.vel.x) * nx + (a.vel.z - b.vel.z) * nz;
   if (rel > 0) {
-    const j = rel * 0.88;
-    a.vel.x -= j * nx; a.vel.y -= j * ny; a.vel.z -= j * nz;
-    b.vel.x += j * nx; b.vel.y += j * ny; b.vel.z += j * nz;
-    if (j > 1.5) events.push({ i: a.i, x: a.pos.x, y: a.pos.y, z: a.pos.z, s: j });
+    const j = rel * 0.96;
+    a.vel.x -= j * nx; a.vel.z -= j * nz;
+    b.vel.x += j * nx; b.vel.z += j * nz;
+    if (j > 1.2) events.push({ i: a.i, x: a.pos.x, y: a.pos.y, z: a.pos.z, s: j });
   }
   a.awake = b.awake = true;
   return true;
