@@ -58,19 +58,19 @@ function reset9BallRack() {
   const Z0 = -2.0;
 
   const cluster = [
-    { x: 0, z: 7.8 },                 // Cue Ball (near wall opposite 1-ball at -2.0)
-    { x: 0, z: Z0 },                 // Row 1 (1-ball)
+    { x: 0, z: 7.8 },                 // Cue Ball (near wall opposite apex at -2.0)
+    { x: 0, z: Z0 },                 // Row 1 Apex (9-ball!)
     { x: -R, z: Z0 + D },            // Row 2
     { x: R, z: Z0 + D },             // Row 2
     { x: -R * 2, z: Z0 + D * 2 },    // Row 3
-    { x: 0, z: Z0 + D * 2 },         // Row 3 Center (9-ball!)
+    { x: 0, z: Z0 + D * 2 },         // Row 3 Center (1-ball!)
     { x: R * 2, z: Z0 + D * 2 },     // Row 3
     { x: -R, z: Z0 + D * 3 },        // Row 4
     { x: R, z: Z0 + D * 3 },         // Row 4
     { x: 0, z: Z0 + D * 4 }          // Row 5
   ];
 
-  const nums = [0, 1, 2, 3, 4, 9, 5, 6, 7, 8];
+  const nums = [0, 9, 2, 3, 4, 1, 5, 6, 7, 8];
   balls = nums.map((num, i) => {
     const cfg = NINE_BALL_CONFIG.find(c => c.num === num);
     return {

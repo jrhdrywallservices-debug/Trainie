@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.144";
+    content: "v1.0.145";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2784,7 +2784,8 @@ function animate() {
   // Update Target Circle Indicator in Kuub / 9-Ball room
   if (joined && (currentRoom === 'kuub' || currentRoom === 'ball')) {
     targetCircleMesh.visible = true;
-    const baseRadius = 2.53 * Math.pow(0.98, playerLevel);
+    const isBallRoom = currentRoom === 'ball';
+    const baseRadius = (2.53 * Math.pow(0.98, playerLevel)) * (isBallRoom ? 0.60 : 1.0); // 40% smaller in 9-Ball room ONLY!
     targetCircleMesh.scale.setScalar(baseRadius / 2.53);
     const dir = new THREE.Vector3();
     camera.getWorldDirection(dir);
