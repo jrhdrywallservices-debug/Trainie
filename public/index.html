@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.131";
+    content: "v1.0.132";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1720,16 +1720,16 @@ function tryKick() {
     const nx = dx / dist;
     const nz = dz / dist;
 
-    // Randomized cue shot velocity (24.0 m/s to 38.0 m/s) on every hit!
-    const speed = 24.0 + Math.random() * 14.0;
-    const duration = Math.min(0.65, dist / speed);
+    // Direct precision cue stroke velocity (28.0 m/s)
+    const speed = 28.0;
 
-    cueLaunchSpeed = speed;
-    cueDashVel.set(nx * speed, 0, nz * speed);
-    cueDashTimer = duration;
+    // Instantly strike hovered ball locally
+    hoveredBall.target.vel.set(nx * speed, 0, nz * speed);
+    hoveredBall.target.pos.x += nx * speed * (1 / 60);
+    hoveredBall.target.pos.z += nz * speed * (1 / 60);
 
-    wsSend({ t: 'kickCue', targetBallNum: hoveredBall.num, target: { x: targetX, z: targetZ }, speed, duration: Math.round(duration * 1000) });
-    playKickSfx(pos.x, pos.y, pos.z, 22 + Math.random() * 16);
+    playKickSfx(hoveredBall.mesh.position.x, hoveredBall.mesh.position.y, hoveredBall.mesh.position.z, 30);
+    wsSend({ t: 'kickCue', targetBallNum: hoveredBall.num, nx, nz, speed });
     return;
   }
 }
@@ -2579,81 +2579,16 @@ function animate() {
       if (joyVec.y) moveDir.addScaledVector(fwd, -joyVec.y);
     }
 
-    if (cueDashTimer > 0) {
-      const oldX = pos.x;
-      const oldZ = pos.z;
-
-      cueDashTimer -= dt;
-      pos.addScaledVector(cueDashVel, dt);
-      clampPlayer(pos);
-
-      const newX = pos.x;
-      const newZ = pos.z;
-
-      // Continuous Swept Line-Segment Collision Check (sweeps oldPos to newPos so high-speed dashes NEVER miss/tunnel!)
-      if (currentRoom === 'ball') {
-        const segX = newX - oldX;
-        const segZ = newZ - oldZ;
-        const segLenSq = segX * segX + segZ * segZ;
-
-        for (const b of balls) {
-          if (b.mesh.position.y < 0) continue; // sunk
-
-          let t = 0;
-          if (segLenSq > 0) {
-            t = Math.max(0, Math.min(1, ((b.target.pos.x - oldX) * segX + (b.target.pos.z - oldZ) * segZ) / segLenSq));
-          }
-          const closestX = oldX + t * segX;
-          const closestZ = oldZ + t * segZ;
-
-          const dx = b.target.pos.x - closestX;
-          const dz = b.target.pos.z - closestZ;
-          const hitDistSq = dx * dx + dz * dz;
-
-          const strikeRadius = 0.90; // Player radius (0.45) + ball radius (0.45)
-          if (hitDistSq < strikeRadius * strikeRadius) {
-            const hx = (b.target.pos.x - pos.x) / (Math.hypot(b.target.pos.x - pos.x, b.target.pos.z - pos.z) || 1);
-            const hz = (b.target.pos.z - pos.z) / (Math.hypot(b.target.pos.x - pos.x, b.target.pos.z - pos.z) || 1);
-
-            // True Cue Ball Contact (Continuous 100% linear velocity transfer)
-            cueDashTimer = 0; // stop cue dash
-
-            const hitSpeed = Math.max(20.0, cueLaunchSpeed * 1.40);
-            b.target.vel.set(hx * hitSpeed, 0, hz * hitSpeed);
-
-            // Compute exact 90-degree tangent line deflection for cue ball
-            const cvx = cueDashVel.x;
-            const cvz = cueDashVel.z;
-            const tx = -hz;
-            const tz = hx;
-            const dotT = cvx * tx + cvz * tz;
-            const tangX = tx * dotT * 0.75;
-            const tangZ = tz * dotT * 0.75;
-
-            // Instant local impact audio feedback
-            playKickSfx(b.target.pos.x, b.target.pos.y, b.target.pos.z, 38);
-
-            cueDashTimer = 0.14;
-            cueDashVel.set(tangX - hx * 2.0, 0, tangZ - hz * 2.0);
-            currentVel.copy(cueDashVel);
-
-            wsSend({ t: 'cueHitBall', ballNum: b.num, hx, hz, speed: hitSpeed });
-            break;
-          }
-        }
-      }
+    if (moveDir.lengthSq() > 0) {
+      moveDir.normalize().multiplyScalar(targetSpeed);
+      currentVel.lerp(moveDir, Math.min(1, ACCEL * dt));
     } else {
-      if (moveDir.lengthSq() > 0) {
-        moveDir.normalize().multiplyScalar(targetSpeed);
-        currentVel.lerp(moveDir, Math.min(1, ACCEL * dt));
-      } else {
-        currentVel.lerp(new THREE.Vector3(0, 0, 0), Math.min(1, FRICTION * dt));
-      }
+      currentVel.lerp(new THREE.Vector3(0, 0, 0), Math.min(1, FRICTION * dt));
+    }
 
-      if (currentVel.lengthSq() > 0.0001) {
-        pos.addScaledVector(currentVel, dt);
-        clampPlayer(pos);
-      }
+    if (currentVel.lengthSq() > 0.0001) {
+      pos.addScaledVector(currentVel, dt);
+      clampPlayer(pos);
     }
 
     // Gravity & Vertical Jumping
