@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.113";
+    content: "v1.0.114";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1709,15 +1709,15 @@ function tryKick() {
     const nx = dx / dist;
     const nz = dz / dist;
 
-    // Sustained high-speed Cue Rocket Launch (40 m/s for 0.45s) on one tap!
-    const speed = 40.0;
-    const duration = 0.45;
+    // Smooth cue launch at 16 m/s
+    const speed = 16.0;
+    const duration = Math.min(0.6, dist / speed);
 
     cueDashVel.set(nx * speed, 0, nz * speed);
     cueDashTimer = duration;
 
-    wsSend({ t: 'kickCue', target: { x: targetX, z: targetZ }, duration: 450 });
-    playKickSfx(pos.x, pos.y, pos.z, 28);
+    wsSend({ t: 'kickCue', target: { x: targetX, z: targetZ }, duration: Math.round(duration * 1000) });
+    playKickSfx(pos.x, pos.y, pos.z, 20);
     return;
   }
 }
@@ -2571,6 +2571,23 @@ function animate() {
       cueDashTimer -= dt;
       pos.addScaledVector(cueDashVel, dt);
       clampPlayer(pos);
+
+      // Cue Ball local collision check with object balls for realistic impact reaction
+      if (currentRoom === 'ball') {
+        for (const b of balls) {
+          if (b.mesh.position.y < 0) continue;
+          const bdx = b.mesh.position.x - pos.x;
+          const bdz = b.mesh.position.z - pos.z;
+          if (bdx * bdx + bdz * bdz < 0.85 * 0.85) {
+            cueDashTimer = 0; // Stop cue dash on impact!
+            const hitDist = Math.hypot(bdx, bdz) || 0.001;
+            const hx = bdx / hitDist;
+            const hz = bdz / hitDist;
+            currentVel.set(-hx * 2.5, 0, -hz * 2.5); // Cue ball deflection recoil
+            break;
+          }
+        }
+      }
     } else {
       if (moveDir.lengthSq() > 0) {
         moveDir.normalize().multiplyScalar(targetSpeed);
@@ -2636,11 +2653,14 @@ function animate() {
       lastDrawSent = now;
     }
 
-    // Ball interpolation + spin
+    // Ball interpolation + rolling spin (strictly grounded to felt floor)
     for (const b of balls) {
-      b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 12));
-      b.mesh.rotation.x += b.target.vel.z * dt * 2;
-      b.mesh.rotation.z -= b.target.vel.x * dt * 2;
+      b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 14));
+      if (b.target.pos.y > 0) {
+        b.mesh.position.y = BALL_RADIUS; // Sticky to felt floor!
+      }
+      b.mesh.rotation.x += b.target.vel.z * dt * 2.5;
+      b.mesh.rotation.z -= b.target.vel.x * dt * 2.5;
     }
 
     // Frog Hat Animation
