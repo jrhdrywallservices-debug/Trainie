@@ -231,25 +231,22 @@ function broadcastContestStatus() {
 }
 
 const GRAVITY = -22;
-const BOUNCE = 0.92;
-const AIR_FRICTION = 0.997;
-const GROUND_FRICTION = 0.992;
+const BOUNCE = 0.90;
+const AIR_FRICTION = 0.998;
+const GROUND_FRICTION = 0.988;
 const DT = 1 / 30;
 
 function stepBall(b, events) {
   if (b.removed) return;
 
   b.pos.x += b.vel.x * DT;
-  b.pos.y += b.vel.y * DT;
   b.pos.z += b.vel.z * DT;
+  b.pos.y = BALL_RADIUS; // Grounded on felt pool table floor
+  b.vel.y = 0;
 
-  // Keep grounded on felt pool table floor
-  if (b.pos.y <= BALL_RADIUS) {
-    b.pos.y = BALL_RADIUS;
-    b.vel.y = 0;
-    b.vel.x *= GROUND_FRICTION;
-    b.vel.z *= GROUND_FRICTION;
-  }
+  // Realistic felt friction drag
+  b.vel.x *= GROUND_FRICTION;
+  b.vel.z *= GROUND_FRICTION;
 
   // Pocket check & gravitational suction towards pocket center
   const pockets = [
@@ -266,11 +263,11 @@ function stepBall(b, events) {
     const dz = p.z - b.pos.z;
     const d2 = dx * dx + dz * dz;
 
-    // Suction pull near pockets
+    // Gentle suction pull near pockets
     if (d2 < 1.4 * 1.4 && d2 > 0.01) {
       const d = Math.sqrt(d2);
-      b.vel.x += (dx / d) * 4.5 * DT;
-      b.vel.z += (dz / d) * 4.5 * DT;
+      b.vel.x += (dx / d) * 4.0 * DT;
+      b.vel.z += (dz / d) * 4.0 * DT;
     }
 
     if (d2 < 0.95 * 0.95 && !b.removed) {
@@ -305,11 +302,8 @@ function stepBall(b, events) {
 
   if (impact > 2.0) events.push({ i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, s: impact });
 
-  b.vel.x *= AIR_FRICTION;
-  b.vel.z *= AIR_FRICTION;
-
   const speed2 = b.vel.x ** 2 + b.vel.z ** 2;
-  if (speed2 < 0.0004) {
+  if (speed2 < 0.001) {
     b.vel.x = b.vel.y = b.vel.z = 0;
     b.awake = false;
   }

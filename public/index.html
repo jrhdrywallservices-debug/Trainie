@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.115";
+    content: "v1.0.116";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -450,9 +450,15 @@ const balls = NINE_BALL_DEFS.map((def, i) => {
   const tex = create9BallTexture(def.num, def.colorHex, def.stripe);
   const mesh = new THREE.Mesh(
     new THREE.SphereGeometry(BALL_RADIUS, 32, 24),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.3, metalness: 0.1 })
+    new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.25,
+      metalness: 0.1,
+      emissive: def.lightColor,
+      emissiveIntensity: 0.45
+    })
   );
-  const light = new THREE.PointLight(def.lightColor, 3, 4);
+  const light = new THREE.PointLight(def.lightColor, 3.2, 5.0);
   mesh.add(light);
   scene.add(mesh);
   return { mesh, target: { pos: mesh.position.clone(), vel: new THREE.Vector3() }, heldBy: null };
@@ -2658,14 +2664,22 @@ function animate() {
       lastDrawSent = now;
     }
 
-    // Ball interpolation + rolling spin (strictly grounded to felt floor)
+    // Ball interpolation + realistic directional rolling spin + sticky felt table height
     for (const b of balls) {
-      b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 14));
+      b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 16));
       if (b.target.pos.y > 0) {
         b.mesh.position.y = BALL_RADIUS; // Sticky to felt floor!
       }
-      b.mesh.rotation.x += b.target.vel.z * dt * 2.5;
-      b.mesh.rotation.z -= b.target.vel.x * dt * 2.5;
+
+      // Compute physical directional rolling rotation: w = v / R
+      const vx = b.target.vel.x;
+      const vz = b.target.vel.z;
+      const speed = Math.hypot(vx, vz);
+      if (speed > 0.01) {
+        const axis = new THREE.Vector3(-vz, 0, vx).normalize();
+        const angle = (speed / BALL_RADIUS) * dt;
+        b.mesh.rotateOnWorldAxis(axis, angle);
+      }
     }
 
     // Frog Hat Animation
