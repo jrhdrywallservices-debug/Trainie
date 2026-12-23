@@ -291,8 +291,10 @@ function stepBall(b, events) {
       b.pos.y = -10; // sink it
       events.push({ i: b.i, x: b.pos.x, y: 0.1, z: b.pos.z, s: 5, pocket: true, num: b.num });
 
+      const shooter = b.lastShooterName || 'A player';
+
       if (b.num === 0) {
-        broadcast({ t: 'toast', message: '⚠️ Scratch! Cue Ball pocketed!' }, null, 'ball');
+        broadcast({ t: 'toast', message: `⚠️ ${shooter} Scratched! Cue Ball pocketed!` }, null, 'ball');
         setTimeout(() => {
           b.pos.x = 0;
           b.pos.z = -12.4;
@@ -300,16 +302,17 @@ function stepBall(b, events) {
           b.vel.x = b.vel.y = b.vel.z = 0;
           b.removed = false;
           b.awake = false;
+          b.lastShooterName = null;
           broadcast({ t: 'balls', b: [{ i: b.i, pos: b.pos, vel: b.vel, removed: b.removed }] }, null, 'ball');
         }, 1500);
       } else if (b.num === 9) {
-        broadcast({ t: 'toast', message: '🎉 THE 9-BALL WAS SUNK! RACK COMPLETE!' }, null, 'ball');
+        broadcast({ t: 'toast', message: `🎉 ${shooter} SUNK THE 9-BALL! GAME OVER - RACK COMPLETE!` }, null, 'ball');
         setTimeout(() => {
           reset9BallRack();
           broadcast({ t: 'balls', b: balls.map(b => ({ i: b.i, pos: b.pos, vel: b.vel, removed: b.removed })) }, null, 'ball');
         }, 4000);
       } else {
-        broadcast({ t: 'toast', message: `🎱 ${b.num}-ball pocketed!` }, null, 'ball');
+        broadcast({ t: 'toast', message: `🎱 ${shooter} pocketed the ${b.num}-ball!` }, null, 'ball');
       }
       return;
     }
@@ -364,6 +367,9 @@ function collideBalls(a, b, events) {
   const vt = relVx * tx + relVz * tz; // Tangential cut-shot velocity
 
   if (vn > 0) {
+    if (a.lastShooterName && !b.lastShooterName) b.lastShooterName = a.lastShooterName;
+    if (b.lastShooterName && !a.lastShooterName) a.lastShooterName = b.lastShooterName;
+
     const e = 0.985; // Phenolic resin elasticity
     const Jn = vn * (1 + e) * 0.5;
 
@@ -978,6 +984,7 @@ wss.on('connection', (ws) => {
 
           cueBall.vel.x = (dx / dist) * speed;
           cueBall.vel.z = (dz / dist) * speed;
+          cueBall.lastShooterName = p.name; // Track shooter name!
           cueBall.awake = true;
 
           broadcast({ t: 'balls', b: [{ i: cueBall.i, pos: cueBall.pos, vel: cueBall.vel }] }, null, 'ball');
