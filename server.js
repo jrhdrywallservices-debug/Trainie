@@ -945,13 +945,30 @@ wss.on('connection', (ws) => {
         const dist = Math.hypot(dx, dz);
         const len = dist || 1;
         const normDist = Math.max(0, Math.min(1, (dist - 1.0) / 18.0));
-        const speed = Math.max(6, Math.min(36, Number(msg.speed) || (8.0 + normDist * 24.0)));
+        const speed = Math.max(8, Math.min(42, Number(msg.speed) || ((8.0 + normDist * 24.0) * 1.20)));
 
         p.velX = (dx / len) * speed;
         p.velZ = (dz / len) * speed;
         p.cuePower = speed;
         p.dashDuration = Math.min(650, Number(msg.duration) || 400);
         p.lastDash = Date.now();
+
+        // Immediate server-side impact check for instant network broadcast
+        if (typeof msg.targetBallNum === 'number') {
+          const targetBall = balls.find(b => b.num === msg.targetBallNum && !b.removed);
+          if (targetBall) {
+            const bdx = targetBall.pos.x - p.pos.x;
+            const bdz = targetBall.pos.z - p.pos.z;
+            const hitDist = Math.hypot(bdx, bdz) || 1;
+            const hx = bdx / hitDist;
+            const hz = bdz / hitDist;
+
+            targetBall.vel.x = hx * speed * 1.20;
+            targetBall.vel.z = hz * speed * 1.20;
+            targetBall.awake = true;
+            broadcast({ t: 'balls', b: [{ i: targetBall.i, pos: targetBall.pos, vel: targetBall.vel }] }, null, 'ball');
+          }
+        }
         break;
       }
 

@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.119";
+    content: "v1.0.120";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -287,6 +287,7 @@ const currentVel = new THREE.Vector3();
 const cueDashVel = new THREE.Vector3();
 let cueDashTimer = 0;
 let cueLaunchSpeed = 16.0;
+let hoveredBall = null;
 const BALL_RADIUS = 0.45;
 const BOARD = { w: 8, h: 4, y: 2.6, z: -ROOM.halfD + 0.06 };
 const PALETTE = ['#ff2d95', '#00f0ff', '#39ff14', '#ffe900', '#ff6a00', '#b026ff', '#ffffff', '#ff3131',
@@ -1703,16 +1704,18 @@ function tryKick() {
     return;
   }
   if (currentRoom === 'ball') {
-    const targetX = targetCircleMesh.position.x;
-    const targetZ = targetCircleMesh.position.z;
+    if (!hoveredBall) {
+      toast('🎱 Aim target reticle over a ball to shoot!');
+      return;
+    }
+
+    const targetX = hoveredBall.mesh.position.x;
+    const targetZ = hoveredBall.mesh.position.z;
     let dx = targetX - pos.x;
     let dz = targetZ - pos.z;
     let dist = Math.hypot(dx, dz);
-    if (dist < 0.1) {
-      dx = -Math.sin(yaw);
-      dz = -Math.cos(yaw);
-      dist = 1.0;
-    }
+    if (dist < 0.1) return;
+
     const nx = dx / dist;
     const nz = dz / dist;
 
@@ -1725,7 +1728,7 @@ function tryKick() {
     cueDashVel.set(nx * speed, 0, nz * speed);
     cueDashTimer = duration;
 
-    wsSend({ t: 'kickCue', target: { x: targetX, z: targetZ }, speed, duration: Math.round(duration * 1000) });
+    wsSend({ t: 'kickCue', targetBallNum: hoveredBall.num, target: { x: targetX, z: targetZ }, speed, duration: Math.round(duration * 1000) });
     playKickSfx(pos.x, pos.y, pos.z, 14 + normDist * 22);
     return;
   }
@@ -2791,7 +2794,7 @@ function animate() {
     camera.lookAt(0, 1.4, 0);
   }
 
-  // Update Target Circle Indicator in Kuub room & Gamma Brighten + Funny Fear Animation for targeted mushrooms
+  // Update Target Circle Indicator in Kuub / 9-Ball room
   if (joined && (currentRoom === 'kuub' || currentRoom === 'ball')) {
     targetCircleMesh.visible = true;
     const baseRadius = 2.53 * Math.pow(0.98, playerLevel);
@@ -2809,9 +2812,29 @@ function animate() {
     targetCircleMesh.position.y = 0.02;
 
     if (currentRoom === 'ball') {
-      targetCircleMat.color.setHex(0x00f0ff); // Locked Cyan / Neon Blue ring as requested!
+      hoveredBall = null;
+      let minTargetDist = 2.8 * 2.8;
+      for (const b of balls) {
+        if (b.mesh.position.y < 0) continue;
+        const bdx = b.mesh.position.x - targetCircleMesh.position.x;
+        const bdz = b.mesh.position.z - targetCircleMesh.position.z;
+        const d2 = bdx * bdx + bdz * bdz;
+        if (d2 < minTargetDist) {
+          minTargetDist = d2;
+          hoveredBall = b;
+        }
+      }
+
+      if (hoveredBall) {
+        targetCircleMat.color.setHex(0x00f0ff); // BLUE / CYAN ring when hovering over a ball!
+        targetCircleMat.opacity = 0.88;
+      } else {
+        targetCircleMat.color.setHex(0x334455); // DIM GREY when not targeting a ball
+        targetCircleMat.opacity = 0.30;
+      }
     } else {
       targetCircleMat.color.setHex(0x39ff14);
+      targetCircleMat.opacity = 0.70;
     }
 
     const targetX = targetCircleMesh.position.x;
