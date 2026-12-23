@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.148";
+    content: "v1.0.149";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -269,8 +269,8 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Constants ----------
-// 2:1 Regulation Billiards Table Ratio (Long side rails with center pockets are double the length!)
-const ROOM = { halfW: 10, halfD: 20, height: 6 };
+// 20% reduced length (halfD = 16, total length = 32m)
+const ROOM = { halfW: 10, halfD: 16, height: 6 };
 // Dressing-room annex attached outside the left wall, entered through a doorway
 const ANNEX = { minX: -ROOM.halfW - 3.4, maxX: -ROOM.halfW, minZ: ROOM.halfD - 3.4, maxZ: ROOM.halfD, height: 3.2 };
 const DOOR = { z0: ROOM.halfD - 2.8, z1: ROOM.halfD - 1.0, height: 2.3 };

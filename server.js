@@ -6,8 +6,8 @@ const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 3000;
 
-// Room bounds (must match client): 2:1 billiards ratio (side rails with center pockets are double the length!)
-const ROOM = { halfW: 10, halfD: 20, height: 6 };
+// Room bounds (must match client): 20% reduced length (halfD = 16)
+const ROOM = { halfW: 10, halfD: 16, height: 6 };
 const BALL_RADIUS = 0.45;
 
 const app = express();
@@ -55,10 +55,10 @@ let balls = [];
 function reset9BallRack() {
   const D = BALL_RADIUS * 2.05;
   const R = BALL_RADIUS * 1.05;
-  const Z0 = -4.0;
+  const Z0 = -3.0;
 
   const cluster = [
-    { x: 0, z: -15.6 },               // Cue Ball (near wall on same side as 1-ball)
+    { x: 0, z: -12.4 },               // Cue Ball (near wall on same side as 1-ball)
     { x: 0, z: Z0 },                 // Row 1 Apex (9-ball!)
     { x: -R, z: Z0 + D },            // Row 2
     { x: R, z: Z0 + D },             // Row 2
@@ -295,7 +295,7 @@ function stepBall(b, events) {
         broadcast({ t: 'toast', message: '⚠️ Scratch! Cue Ball pocketed!' }, null, 'ball');
         setTimeout(() => {
           b.pos.x = 0;
-          b.pos.z = -15.6;
+          b.pos.z = -12.4;
           b.pos.y = BALL_RADIUS;
           b.vel.x = b.vel.y = b.vel.z = 0;
           b.removed = false;
