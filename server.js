@@ -326,7 +326,7 @@ function collideBalls(a, b, events) {
 
   const rel = (a.vel.x - b.vel.x) * nx + (a.vel.z - b.vel.z) * nz;
   if (rel > 0) {
-    const j = rel * 0.96;
+    const j = rel * 0.98;
     a.vel.x -= j * nx; a.vel.z -= j * nz;
     b.vel.x += j * nx; b.vel.z += j * nz;
     if (j > 1.2) events.push({ i: a.i, x: a.pos.x, y: a.pos.y, z: a.pos.z, s: j });

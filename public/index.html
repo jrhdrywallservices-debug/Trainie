@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.125";
+    content: "v1.0.126";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2616,19 +2616,31 @@ function animate() {
             const hx = (b.target.pos.x - pos.x) / (Math.hypot(b.target.pos.x - pos.x, b.target.pos.z - pos.z) || 1);
             const hz = (b.target.pos.z - pos.z) / (Math.hypot(b.target.pos.x - pos.x, b.target.pos.z - pos.z) || 1);
 
-            // True Cue Ball Contact (Instant 0-frame visual snap & 1.45x impact speed!)
+            // True Cue Ball Contact
             cueDashTimer = 0; // stop cue dash
 
-            const hitSpeed = Math.max(22.0, cueLaunchSpeed * 1.45);
+            const hitSpeed = Math.max(20.0, cueLaunchSpeed * 1.40);
             b.target.vel.set(hx * hitSpeed, 0, hz * hitSpeed);
-            b.target.pos.x += hx * hitSpeed * dt * 4.0;
-            b.target.pos.z += hz * hitSpeed * dt * 4.0;
+            b.target.pos.x += hx * hitSpeed * dt * 3.0;
+            b.target.pos.z += hz * hitSpeed * dt * 3.0;
             b.mesh.position.copy(b.target.pos); // Zero-frame instant visual position snap!
 
-            // Instant local impact feedback
-            playKickSfx(b.target.pos.x, b.target.pos.y, b.target.pos.z, 40);
+            // Compute exact 90-degree tangent line deflection for cue ball
+            const cvx = cueDashVel.x;
+            const cvz = cueDashVel.z;
+            const tx = -hz;
+            const tz = hx;
+            const dotT = cvx * tx + cvz * tz;
+            const tangX = tx * dotT * 0.75;
+            const tangZ = tz * dotT * 0.75;
 
-            currentVel.set(-hx * 4.5, 0, -hz * 4.5);
+            // Instant local impact audio feedback
+            playKickSfx(b.target.pos.x, b.target.pos.y, b.target.pos.z, 38);
+
+            cueDashTimer = 0.14;
+            cueDashVel.set(tangX - hx * 2.0, 0, tangZ - hz * 2.0);
+            currentVel.copy(cueDashVel);
+
             wsSend({ t: 'cueHitBall', ballNum: b.num, hx, hz, speed: hitSpeed });
             break;
           }
