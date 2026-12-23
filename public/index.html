@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.118";
+    content: "v1.0.119";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2669,20 +2669,29 @@ function animate() {
       lastDrawSent = now;
     }
 
-    // Ball interpolation + realistic directional rolling spin + sticky felt table height
+    // Ball interpolation + displacement-based rolling spin (never spins in place)
     for (const b of balls) {
+      const prevX = b.mesh.position.x;
+      const prevZ = b.mesh.position.z;
+
       b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 16));
+      b.target.vel.multiplyScalar(Math.exp(-4.0 * dt));
+
       if (b.target.pos.y > 0) {
         b.mesh.position.y = BALL_RADIUS; // Sticky to felt floor!
       }
 
-      // Compute physical forward directional rolling rotation: w = v / R
-      const vx = b.target.vel.x;
-      const vz = b.target.vel.z;
-      const speed = Math.hypot(vx, vz);
-      if (speed > 0.01) {
+      // Compute rolling spin directly from actual 3D translation displacement (never spins in place!)
+      const moveDistX = b.mesh.position.x - prevX;
+      const moveDistZ = b.mesh.position.z - prevZ;
+      const moveDist = Math.hypot(moveDistX, moveDistZ);
+
+      if (moveDist > 0.0005) {
+        const vx = moveDistX / dt;
+        const vz = moveDistZ / dt;
+        // Right-Hand Rule forward rolling axis: (vz, 0, -vx)
         const axis = new THREE.Vector3(vz, 0, -vx).normalize();
-        const angle = (speed / BALL_RADIUS) * dt;
+        const angle = moveDist / BALL_RADIUS;
         b.mesh.rotateOnWorldAxis(axis, angle);
       }
     }
@@ -2800,11 +2809,7 @@ function animate() {
     targetCircleMesh.position.y = 0.02;
 
     if (currentRoom === 'ball') {
-      const targetDist = Math.hypot(targetCircleMesh.position.x - pos.x, targetCircleMesh.position.z - pos.z);
-      const normDist = Math.max(0, Math.min(1, (targetDist - 1.0) / 18.0));
-      if (normDist < 0.35) targetCircleMat.color.setHex(0x00f0ff);      // Soft touch (Cyan)
-      else if (normDist < 0.7) targetCircleMat.color.setHex(0x39ff14); // Medium shot (Green)
-      else targetCircleMat.color.setHex(0xffe900);                     // Hard break (Yellow)
+      targetCircleMat.color.setHex(0x00f0ff); // Locked Cyan / Neon Blue ring as requested!
     } else {
       targetCircleMat.color.setHex(0x39ff14);
     }
