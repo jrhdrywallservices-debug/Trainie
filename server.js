@@ -933,10 +933,13 @@ wss.on('connection', (ws) => {
 
       case 'kickCue': {
         if (p.room !== 'ball') break;
-        const dir = msg.dir || { x: 0, z: -1 };
-        const len = Math.hypot(dir.x, dir.z) || 1;
-        p.velX = (dir.x / len) * 35;
-        p.velZ = (dir.z / len) * 35;
+        const targetX = Number(msg.target?.x) || p.pos.x;
+        const targetZ = Number(msg.target?.z) || (p.pos.z - 5);
+        const dx = targetX - p.pos.x;
+        const dz = targetZ - p.pos.z;
+        const len = Math.hypot(dx, dz) || 1;
+        p.velX = (dx / len) * 38;
+        p.velZ = (dz / len) * 38;
         p.lastDash = Date.now();
         break;
       }
