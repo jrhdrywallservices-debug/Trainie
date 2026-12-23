@@ -361,7 +361,7 @@ resetFrog();
 setInterval(() => {
   const events = [];
   const moved = new Set();
-  const SUB_STEPS = 8;
+  const SUB_STEPS = 12;
   const subDT = DT / SUB_STEPS;
 
   for (let step = 0; step < SUB_STEPS; step++) {

@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.129";
+    content: "v1.0.130";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2710,25 +2710,28 @@ function animate() {
       lastDrawSent = now;
     }
 
-    // Ball interpolation + displacement-based rolling spin (never spins in place)
+    // Ball interpolation + 60 FPS network extrapolation + 1:1 directional rolling spin
     for (const b of balls) {
       const prevX = b.mesh.position.x;
       const prevZ = b.mesh.position.z;
 
-      // Ultra-fast responsive lerp (36x) for 0-lag visual tracking
-      b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 36));
-      b.target.vel.multiplyScalar(Math.exp(-4.0 * dt));
+      // Extrapolate target position continuously between network ticks for 60 FPS fluidity
+      b.target.pos.x += b.target.vel.x * dt;
+      b.target.pos.z += b.target.vel.z * dt;
+      b.target.vel.multiplyScalar(Math.exp(-3.5 * dt)); // Realistic felt friction decay
+
+      b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 28));
 
       if (b.target.pos.y > 0) {
         b.mesh.position.y = BALL_RADIUS; // Sticky to felt floor!
       }
 
-      // Compute rolling spin directly from actual 3D translation displacement (never spins in place!)
+      // Compute rolling spin directly from actual 3D translation displacement
       const moveDistX = b.mesh.position.x - prevX;
       const moveDistZ = b.mesh.position.z - prevZ;
       const moveDist = Math.hypot(moveDistX, moveDistZ);
 
-      if (moveDist > 0.0005) {
+      if (moveDist > 0.0003) {
         const vx = moveDistX / dt;
         const vz = moveDistZ / dt;
         // Right-Hand Rule forward rolling axis: (vz, 0, -vx)
