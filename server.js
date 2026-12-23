@@ -233,7 +233,7 @@ function broadcastContestStatus() {
 const GRAVITY = -22;
 const BOUNCE = 0.90;
 const AIR_FRICTION = 0.998;
-const GROUND_FRICTION = 0.995;
+const GROUND_FRICTION = 0.988;
 const DT = 1 / 30;
 
 function stepBall(b, events) {
@@ -314,37 +314,24 @@ function collideBalls(a, b, events) {
   const dx = b.pos.x - a.pos.x;
   const dz = b.pos.z - a.pos.z;
   const d2 = dx * dx + dz * dz;
-  const minD = BALL_RADIUS * 2.0; // 0.90m
+  const minD = BALL_RADIUS * 2;
   if (d2 >= minD * minD || d2 === 0) return false;
 
   const d = Math.sqrt(d2);
   const nx = dx / d, nz = dz / d;
 
-  // 1. Position separation (prevent interpenetration)
-  const overlap = (minD - d) * 0.505;
-  a.pos.x -= nx * overlap;
-  a.pos.z -= nz * overlap;
-  b.pos.x += nx * overlap;
-  b.pos.z += nz * overlap;
+  const push = (minD - d) * 0.501;
+  a.pos.x -= nx * push; a.pos.z -= nz * push;
+  b.pos.x += nx * push; b.pos.z += nz * push;
 
-  // 2. Exact 2D Phenolic Elastic Impulse (Equal Mass billiard physics: e = 0.98)
-  const relVel = (a.vel.x - b.vel.x) * nx + (a.vel.z - b.vel.z) * nz;
-  if (relVel > 0) {
-    const e = 0.98;
-    const J = relVel * (1 + e) * 0.5;
-
-    a.vel.x -= J * nx;
-    a.vel.z -= J * nz;
-    b.vel.x += J * nx;
-    b.vel.z += J * nz;
-
-    if (J > 1.2 && events.length < 8) {
-      events.push({ i: a.i !== undefined ? a.i : b.i, x: (a.pos.x + b.pos.x) / 2, y: BALL_RADIUS, z: (a.pos.z + b.pos.z) / 2, s: J });
-    }
+  const rel = (a.vel.x - b.vel.x) * nx + (a.vel.z - b.vel.z) * nz;
+  if (rel > 0) {
+    const j = rel * 0.96;
+    a.vel.x -= j * nx; a.vel.z -= j * nz;
+    b.vel.x += j * nx; b.vel.z += j * nz;
+    if (j > 1.2) events.push({ i: a.i, x: a.pos.x, y: a.pos.y, z: a.pos.z, s: j });
   }
-
-  a.awake = true;
-  b.awake = true;
+  a.awake = b.awake = true;
   return true;
 }
 
@@ -374,115 +361,19 @@ resetFrog();
 setInterval(() => {
   const events = [];
   const moved = new Set();
-  const SUB_STEPS = 12;
-  const subDT = DT / SUB_STEPS;
 
-  for (let step = 0; step < SUB_STEPS; step++) {
-    // 1. Move awake balls
-    for (const b of balls) {
-      if (!b.awake || b.removed) continue;
-      b.pos.x += b.vel.x * subDT;
-      b.pos.z += b.vel.z * subDT;
-      b.pos.y = BALL_RADIUS;
-      b.vel.y = 0;
-
-      const stepFriction = Math.pow(GROUND_FRICTION, subDT / DT);
-      b.vel.x *= stepFriction;
-      b.vel.z *= stepFriction;
-
-      // Pocket check & gravitational suction
-      const pockets = [
-        { x: -ROOM.halfW + 0.6, z: -ROOM.halfD + 0.6 },
-        { x: ROOM.halfW - 0.6, z: -ROOM.halfD + 0.6 },
-        { x: -ROOM.halfW + 0.6, z: ROOM.halfD - 0.6 },
-        { x: ROOM.halfW - 0.6, z: ROOM.halfD - 0.6 },
-        { x: -ROOM.halfW + 0.6, z: 0 },
-        { x: ROOM.halfW - 0.6, z: 0 }
-      ];
-
-      for (const p of pockets) {
-        const dx = p.x - b.pos.x;
-        const dz = p.z - b.pos.z;
-        const d2 = dx * dx + dz * dz;
-
-        if (d2 < 1.4 * 1.4 && d2 > 0.01) {
-          const d = Math.sqrt(d2);
-          b.vel.x += (dx / d) * 4.0 * subDT;
-          b.vel.z += (dz / d) * 4.0 * subDT;
-        }
-
-        if (d2 < 0.95 * 0.95 && !b.removed) {
-          b.removed = true;
-          b.awake = false;
-          b.vel.x = b.vel.y = b.vel.z = 0;
-          b.pos.y = -10;
-          events.push({ i: b.i, x: b.pos.x, y: 0.1, z: b.pos.z, s: 5, pocket: true, num: b.num });
-
-          if (b.num === 9) {
-            broadcast({ t: 'toast', message: '🎉 THE 9-BALL WAS SUNK! RACK COMPLETE!' }, null, 'ball');
-            setTimeout(() => {
-              reset9BallRack();
-              broadcast({ t: 'balls', b: balls.map(b => ({ i: b.i, pos: b.pos, vel: b.vel, removed: b.removed })) }, null, 'ball');
-            }, 4000);
-          } else {
-            broadcast({ t: 'toast', message: `🎱 ${b.num}-ball pocketed!` }, null, 'ball');
-          }
-          break;
-        }
-      }
-
-      // Cushion bounces
-      const limX = ROOM.halfW - BALL_RADIUS - 0.3;
-      const limZ = ROOM.halfD - BALL_RADIUS - 0.3;
-      let impact = 0;
-
-      if (b.pos.x > limX) { b.pos.x = limX; impact = Math.max(impact, Math.abs(b.vel.x)); b.vel.x = -Math.abs(b.vel.x) * BOUNCE; }
-      if (b.pos.x < -limX) { b.pos.x = -limX; impact = Math.max(impact, Math.abs(b.vel.x)); b.vel.x = Math.abs(b.vel.x) * BOUNCE; }
-      if (b.pos.z > limZ) { b.pos.z = limZ; impact = Math.max(impact, Math.abs(b.vel.z)); b.vel.z = -Math.abs(b.vel.z) * BOUNCE; }
-      if (b.pos.z < -limZ) { b.pos.z = -limZ; impact = Math.max(impact, Math.abs(b.vel.z)); b.vel.z = Math.abs(b.vel.z) * BOUNCE; }
-
-      if (impact > 2.0 && events.length < 8) events.push({ i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, s: impact });
-
-      const speed2 = b.vel.x ** 2 + b.vel.z ** 2;
-      if (speed2 < 0.001) {
-        b.vel.x = b.vel.y = b.vel.z = 0;
-        b.awake = false;
-      }
-      moved.add(b);
-    }
-
-    // 2. Ball-to-Ball specular phenolic collisions (98% restitution)
-    for (let i = 0; i < balls.length; i++) {
-      for (let j = i + 1; j < balls.length; j++) {
-        const a = balls[i];
-        const b = balls[j];
-        if ((!a.awake && !b.awake) || a.removed || b.removed) continue;
-
-        const dx = b.pos.x - a.pos.x;
-        const dz = b.pos.z - a.pos.z;
-        const d2 = dx * dx + dz * dz;
-        const minD = BALL_RADIUS * 2; // 0.90m
-        if (d2 >= minD * minD || d2 === 0) continue;
-
-        const d = Math.sqrt(d2);
-        const nx = dx / d, nz = dz / d;
-
-        // Anti-overlap push
-        const push = (minD - d) * 0.501;
-        a.pos.x -= nx * push; a.pos.z -= nz * push;
-        b.pos.x += nx * push; b.pos.z += nz * push;
-
-        // 98% phenolic resin specular momentum transfer
-        const rel = (a.vel.x - b.vel.x) * nx + (a.vel.z - b.vel.z) * nz;
-        if (rel > 0) {
-          const jImp = rel * 0.98;
-          a.vel.x -= jImp * nx; a.vel.z -= jImp * nz;
-          b.vel.x += jImp * nx; b.vel.z += jImp * nz;
-          if (jImp > 1.2 && events.length < 8) events.push({ i: a.i, x: a.pos.x, y: a.pos.y, z: a.pos.z, s: jImp });
-        }
-        a.awake = b.awake = true;
-        moved.add(a);
-        moved.add(b);
+  // Main room ball physics
+  for (const b of balls) {
+    if (!b.awake) continue;
+    stepBall(b, events);
+    moved.add(b);
+  }
+  for (let i = 0; i < balls.length; i++) {
+    for (let j = i + 1; j < balls.length; j++) {
+      if (!balls[i].awake && !balls[j].awake) continue;
+      if (collideBalls(balls[i], balls[j], events)) {
+        moved.add(balls[i]);
+        moved.add(balls[j]);
       }
     }
   }
@@ -1047,19 +938,20 @@ wss.on('connection', (ws) => {
 
       case 'kickCue': {
         if (p.room !== 'ball') break;
-        const ballNum = Number(msg.targetBallNum);
-        const targetBall = balls.find(b => b.num === ballNum && !b.removed);
-        if (targetBall) {
-          const nx = Number(msg.nx) || 0;
-          const nz = Number(msg.nz) || -1;
-          const speed = Math.max(16, Math.min(50, Number(msg.speed) || 36.0));
+        const targetX = Number(msg.target?.x) || p.pos.x;
+        const targetZ = Number(msg.target?.z) || (p.pos.z - 5);
+        const dx = targetX - p.pos.x;
+        const dz = targetZ - p.pos.z;
+        const dist = Math.hypot(dx, dz);
+        const len = dist || 1;
+        const normDist = Math.max(0, Math.min(1, (dist - 1.0) / 18.0));
+        const speed = Math.max(8, Math.min(42, Number(msg.speed) || ((8.0 + normDist * 24.0) * 1.20)));
 
-          targetBall.vel.x = nx * speed;
-          targetBall.vel.z = nz * speed;
-          targetBall.awake = true;
-
-          broadcast({ t: 'balls', b: [{ i: targetBall.i, pos: targetBall.pos, vel: targetBall.vel }] }, null, 'ball');
-        }
+        p.velX = (dx / len) * speed;
+        p.velZ = (dz / len) * speed;
+        p.cuePower = speed;
+        p.dashDuration = Math.min(650, Number(msg.duration) || 400);
+        p.lastDash = Date.now();
         break;
       }
 
@@ -1067,12 +959,16 @@ wss.on('connection', (ws) => {
         if (p.room !== 'ball') break;
         const targetBall = balls.find(b => b.num === msg.ballNum && !b.removed);
         if (targetBall) {
-          const speed = Math.max(16, Math.min(60, Number(msg.speed) || 25.0));
+          const speed = Math.max(14, Math.min(50, Number(msg.speed) || 20.0)) * 1.15;
           const hx = Number(msg.hx) || 0;
           const hz = Number(msg.hz) || -1;
           targetBall.vel.x = hx * speed;
           targetBall.vel.z = hz * speed;
           targetBall.awake = true;
+
+          // Advance position immediately so network broadcast doesn't snap client back to static spot!
+          targetBall.pos.x += targetBall.vel.x * (1 / 30) * 2;
+          targetBall.pos.z += targetBall.vel.z * (1 / 30) * 2;
 
           broadcast({ t: 'balls', b: [{ i: targetBall.i, pos: targetBall.pos, vel: targetBall.vel }] }, null, 'ball');
         }

@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.134";
+    content: "v1.0.135";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -380,7 +380,7 @@ const NINE_BALL_DEFS = [
   { num: 5, colorHex: '#ff6600', lightColor: 0xff6600 },
   { num: 6, colorHex: '#00cc44', lightColor: 0x00cc44 },
   { num: 7, colorHex: '#880000', lightColor: 0x880000 },
-  { num: 8, colorHex: '#171717', lightColor: 0x555555, stripe: true },
+  { num: 8, colorHex: '#171717', lightColor: 0xffffff },
   { num: 9, colorHex: '#ffe900', lightColor: 0xffe900, stripe: true }
 ];
 
@@ -449,18 +449,17 @@ scene.add(pocketsGroup);
 
 const balls = NINE_BALL_DEFS.map((def, i) => {
   const tex = create9BallTexture(def.num, def.colorHex, def.stripe);
-  const isEight = def.num === 8;
   const mesh = new THREE.Mesh(
     new THREE.SphereGeometry(BALL_RADIUS, 32, 24),
     new THREE.MeshStandardMaterial({
       map: tex,
       roughness: 0.25,
       metalness: 0.1,
-      emissive: isEight ? 0x111111 : def.lightColor,
-      emissiveIntensity: isEight ? 0.05 : 0.45
+      emissive: def.lightColor,
+      emissiveIntensity: 0.45
     })
   );
-  const light = new THREE.PointLight(def.lightColor, isEight ? 0.8 : 3.2, 5.0);
+  const light = new THREE.PointLight(def.lightColor, 3.2, 5.0);
   mesh.add(light);
   scene.add(mesh);
   return { mesh, target: { pos: mesh.position.clone(), vel: new THREE.Vector3() }, heldBy: null };
@@ -518,12 +517,6 @@ const targetCircleMesh = new THREE.Mesh(targetCircleGeo, targetCircleMat);
 targetCircleMesh.rotation.x = -Math.PI / 2;
 targetCircleMesh.position.y = 0.02;
 targetCircleMesh.visible = false;
-
-const cueTargetGeo = new THREE.RingGeometry(0.08, 0.16, 32);
-const cueTargetMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, side: THREE.DoubleSide, transparent: true, opacity: 0.95 });
-const cueTargetMesh = new THREE.Mesh(cueTargetGeo, cueTargetMat);
-cueTargetMesh.visible = false;
-scene.add(cueTargetMesh);
 
 const centerDot = new THREE.Mesh(
   new THREE.CircleGeometry(0.12, 16),
@@ -1726,16 +1719,17 @@ function tryKick() {
     const nx = dx / dist;
     const nz = dz / dist;
 
-    // Direct precision cue stroke velocity (28.0 m/s)
-    const speed = 28.0;
+    // Shot power mapped to target reticle distance: +15% additional boost (11.0 m/s soft -> 44.0 m/s hard break)
+    const normDist = Math.max(0, Math.min(1, (dist - 1.0) / 18.0));
+    const speed = (9.6 + normDist * 28.8) * 1.15;
+    const duration = Math.min(0.65, dist / speed);
 
-    // Instantly strike hovered ball locally
-    hoveredBall.target.vel.set(nx * speed, 0, nz * speed);
-    hoveredBall.target.pos.x += nx * speed * (1 / 60);
-    hoveredBall.target.pos.z += nz * speed * (1 / 60);
+    cueLaunchSpeed = speed;
+    cueDashVel.set(nx * speed, 0, nz * speed);
+    cueDashTimer = duration;
 
-    playKickSfx(hoveredBall.mesh.position.x, hoveredBall.mesh.position.y, hoveredBall.mesh.position.z, 30);
-    wsSend({ t: 'kickCue', targetBallNum: hoveredBall.num, nx, nz, speed });
+    wsSend({ t: 'kickCue', targetBallNum: hoveredBall.num, target: { x: targetX, z: targetZ }, speed, duration: Math.round(duration * 1000) });
+    playKickSfx(pos.x, pos.y, pos.z, 16 + normDist * 24);
     return;
   }
 }
@@ -2585,16 +2579,71 @@ function animate() {
       if (joyVec.y) moveDir.addScaledVector(fwd, -joyVec.y);
     }
 
-    if (moveDir.lengthSq() > 0) {
-      moveDir.normalize().multiplyScalar(targetSpeed);
-      currentVel.lerp(moveDir, Math.min(1, ACCEL * dt));
-    } else {
-      currentVel.lerp(new THREE.Vector3(0, 0, 0), Math.min(1, FRICTION * dt));
-    }
+    if (cueDashTimer > 0) {
+      const oldX = pos.x;
+      const oldZ = pos.z;
 
-    if (currentVel.lengthSq() > 0.0001) {
-      pos.addScaledVector(currentVel, dt);
+      cueDashTimer -= dt;
+      pos.addScaledVector(cueDashVel, dt);
       clampPlayer(pos);
+
+      const newX = pos.x;
+      const newZ = pos.z;
+
+      // Continuous Swept Line-Segment Collision Check (sweeps oldPos to newPos so high-speed dashes NEVER miss/tunnel!)
+      if (currentRoom === 'ball') {
+        const segX = newX - oldX;
+        const segZ = newZ - oldZ;
+        const segLenSq = segX * segX + segZ * segZ;
+
+        for (const b of balls) {
+          if (b.mesh.position.y < 0) continue; // sunk
+
+          let t = 0;
+          if (segLenSq > 0) {
+            t = Math.max(0, Math.min(1, ((b.target.pos.x - oldX) * segX + (b.target.pos.z - oldZ) * segZ) / segLenSq));
+          }
+          const closestX = oldX + t * segX;
+          const closestZ = oldZ + t * segZ;
+
+          const dx = b.target.pos.x - closestX;
+          const dz = b.target.pos.z - closestZ;
+          const hitDistSq = dx * dx + dz * dz;
+
+          const strikeRadius = 0.90; // Player radius (0.45) + ball radius (0.45)
+          if (hitDistSq < strikeRadius * strikeRadius) {
+            const hx = (b.target.pos.x - pos.x) / (Math.hypot(b.target.pos.x - pos.x, b.target.pos.z - pos.z) || 1);
+            const hz = (b.target.pos.z - pos.z) / (Math.hypot(b.target.pos.x - pos.x, b.target.pos.z - pos.z) || 1);
+
+            // True Cue Ball Contact (+15% boosted impact momentum!)
+            cueDashTimer = 0; // stop cue dash
+
+            const hitSpeed = Math.max(18.5, cueLaunchSpeed * 1.32);
+            b.target.vel.set(hx * hitSpeed, 0, hz * hitSpeed);
+            b.target.pos.x += hx * hitSpeed * dt * 2.5;
+            b.target.pos.z += hz * hitSpeed * dt * 2.5;
+
+            // Instant local impact feedback: SFX & cue deflection recoil (burst particle animation removed to eliminate reaction lag!)
+            playKickSfx(b.target.pos.x, b.target.pos.y, b.target.pos.z, 35);
+
+            currentVel.set(-hx * 4.0, 0, -hz * 4.0);
+            wsSend({ t: 'cueHitBall', ballNum: b.num, hx, hz, speed: hitSpeed });
+            break;
+          }
+        }
+      }
+    } else {
+      if (moveDir.lengthSq() > 0) {
+        moveDir.normalize().multiplyScalar(targetSpeed);
+        currentVel.lerp(moveDir, Math.min(1, ACCEL * dt));
+      } else {
+        currentVel.lerp(new THREE.Vector3(0, 0, 0), Math.min(1, FRICTION * dt));
+      }
+
+      if (currentVel.lengthSq() > 0.0001) {
+        pos.addScaledVector(currentVel, dt);
+        clampPlayer(pos);
+      }
     }
 
     // Gravity & Vertical Jumping
@@ -2648,57 +2697,30 @@ function animate() {
       lastDrawSent = now;
     }
 
-    // Ball interpolation + 60 FPS network extrapolation + 1:1 directional rolling spin
+    // Ball interpolation + displacement-based rolling spin (never spins in place)
     for (const b of balls) {
       const prevX = b.mesh.position.x;
       const prevZ = b.mesh.position.z;
 
-      // Extrapolate target position continuously between network ticks for 60 FPS fluidity
-      b.target.pos.x += b.target.vel.x * dt;
-      b.target.pos.z += b.target.vel.z * dt;
-      b.target.vel.multiplyScalar(Math.pow(0.995, dt / (1 / 30))); // Smooth long roll-out distance across felt!
-
-      b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 28));
+      b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 16));
+      b.target.vel.multiplyScalar(Math.exp(-4.0 * dt));
 
       if (b.target.pos.y > 0) {
         b.mesh.position.y = BALL_RADIUS; // Sticky to felt floor!
       }
 
-      // Compute rolling spin directly from actual 3D translation displacement
+      // Compute rolling spin directly from actual 3D translation displacement (never spins in place!)
       const moveDistX = b.mesh.position.x - prevX;
       const moveDistZ = b.mesh.position.z - prevZ;
       const moveDist = Math.hypot(moveDistX, moveDistZ);
 
-      if (moveDist > 0.0003) {
+      if (moveDist > 0.0005) {
         const vx = moveDistX / dt;
         const vz = moveDistZ / dt;
         // Right-Hand Rule forward rolling axis: (vz, 0, -vx)
         const axis = new THREE.Vector3(vz, 0, -vx).normalize();
         const angle = moveDist / BALL_RADIUS;
         b.mesh.rotateOnWorldAxis(axis, angle);
-      }
-    }
-
-    // Visual anti-overlap on client (prevents visual mesh interpenetration without fighting server velocity)
-    for (let i = 0; i < balls.length; i++) {
-      for (let j = i + 1; j < balls.length; j++) {
-        const a = balls[i];
-        const b = balls[j];
-        if (a.target.pos.y < 0 || b.target.pos.y < 0) continue;
-
-        const dx = b.target.pos.x - a.target.pos.x;
-        const dz = b.target.pos.z - a.target.pos.z;
-        const d2 = dx * dx + dz * dz;
-        const minD = BALL_RADIUS * 2; // 0.90m
-        if (d2 >= minD * minD || d2 === 0) continue;
-
-        const d = Math.sqrt(d2);
-        const nx = dx / d, nz = dz / d;
-
-        // Smooth visual separation
-        const push = (minD - d) * 0.501;
-        a.target.pos.x -= nx * push; a.target.pos.z -= nz * push;
-        b.target.pos.x += nx * push; b.target.pos.z += nz * push;
       }
     }
 
@@ -2831,23 +2853,13 @@ function animate() {
       if (hoveredBall) {
         targetCircleMat.color.setHex(0x00f0ff); // BLUE / CYAN ring when hovering over a ball!
         targetCircleMat.opacity = 0.88;
-
-        // Visible round 3D cue impact target ring projected directly onto 3D ball surface facing camera!
-        cueTargetMesh.visible = true;
-        const bPos = hoveredBall.mesh.position;
-        const ray = new THREE.Vector3().subVectors(camera.position, bPos).normalize();
-        const impactPos = new THREE.Vector3().copy(bPos).addScaledVector(ray, BALL_RADIUS + 0.015);
-        cueTargetMesh.position.copy(impactPos);
-        cueTargetMesh.lookAt(camera.position);
       } else {
         targetCircleMat.color.setHex(0x334455); // DIM GREY when not targeting a ball
         targetCircleMat.opacity = 0.30;
-        cueTargetMesh.visible = false;
       }
     } else {
       targetCircleMat.color.setHex(0x39ff14);
       targetCircleMat.opacity = 0.70;
-      cueTargetMesh.visible = false;
     }
 
     const targetX = targetCircleMesh.position.x;
