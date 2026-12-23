@@ -244,9 +244,20 @@ function stepBall(b, events) {
   b.pos.y = BALL_RADIUS; // Grounded on felt pool table floor
   b.vel.y = 0;
 
-  // Realistic felt friction drag
+  // Realistic felt friction drag & English sidespin curve throw math
   b.vel.x *= GROUND_FRICTION;
   b.vel.z *= GROUND_FRICTION;
+
+  if (b.spinY && Math.abs(b.spinY) > 0.05) {
+    const speed = Math.hypot(b.vel.x, b.vel.z);
+    if (speed > 0.5) {
+      const perpX = -b.vel.z / speed;
+      const perpZ = b.vel.x / speed;
+      b.vel.x += perpX * b.spinY * DT * 1.8;
+      b.vel.z += perpZ * b.spinY * DT * 1.8;
+      b.spinY *= 0.96;
+    }
+  }
 
   // Pocket check & gravitational suction towards pocket center
   const pockets = [
@@ -938,20 +949,21 @@ wss.on('connection', (ws) => {
 
       case 'kickCue': {
         if (p.room !== 'ball') break;
-        const targetX = Number(msg.target?.x) || p.pos.x;
-        const targetZ = Number(msg.target?.z) || (p.pos.z - 5);
-        const dx = targetX - p.pos.x;
-        const dz = targetZ - p.pos.z;
-        const dist = Math.hypot(dx, dz);
-        const len = dist || 1;
-        const normDist = Math.max(0, Math.min(1, (dist - 1.0) / 18.0));
-        const speed = Math.max(8, Math.min(42, Number(msg.speed) || ((8.0 + normDist * 24.0) * 1.20)));
+        const ballNum = Number(msg.targetBallNum);
+        const targetBall = balls.find(b => b.num === ballNum && !b.removed);
+        if (targetBall) {
+          const nx = Number(msg.nx) || 0;
+          const nz = Number(msg.nz) || -1;
+          const speed = Math.max(16, Math.min(50, Number(msg.speed) || 28.0));
+          const spinY = Number(msg.spinY) || 0;
 
-        p.velX = (dx / len) * speed;
-        p.velZ = (dz / len) * speed;
-        p.cuePower = speed;
-        p.dashDuration = Math.min(650, Number(msg.duration) || 400);
-        p.lastDash = Date.now();
+          targetBall.vel.x = nx * speed;
+          targetBall.vel.z = nz * speed;
+          targetBall.spinY = spinY;
+          targetBall.awake = true;
+
+          broadcast({ t: 'balls', b: [{ i: targetBall.i, pos: targetBall.pos, vel: targetBall.vel }] }, null, 'ball');
+        }
         break;
       }
 
