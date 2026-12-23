@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.122";
+    content: "v1.0.123";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2623,11 +2623,10 @@ function animate() {
             b.target.pos.x += hx * hitSpeed * dt * 2.5;
             b.target.pos.z += hz * hitSpeed * dt * 2.5;
 
-            // Instant local impact feedback: SFX, burst, cue deflection recoil
-            playKickSfx(b.target.pos.x, b.target.pos.y, b.target.pos.z, 30);
-            burst(b.target.pos.x, 0.5, b.target.pos.z, 0x00f0ff, 18);
+            // Instant local impact feedback: SFX & cue deflection recoil (burst particle animation removed to eliminate reaction lag!)
+            playKickSfx(b.target.pos.x, b.target.pos.y, b.target.pos.z, 35);
 
-            currentVel.set(-hx * 3.5, 0, -hz * 3.5);
+            currentVel.set(-hx * 4.0, 0, -hz * 4.0);
             wsSend({ t: 'cueHitBall', ballNum: b.num, hx, hz, speed: hitSpeed });
             break;
           }
