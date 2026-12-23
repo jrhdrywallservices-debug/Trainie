@@ -714,7 +714,7 @@ wss.on('connection', (ws) => {
           const z = Math.max(-ROOM.halfD, Math.min(ROOM.halfD, msg.pos.z));
           const minX = z >= ANNEX.minZ && z <= ANNEX.maxZ ? ANNEX.minX : -ROOM.halfW;
 
-          if (Date.now() - (p.lastDash || 0) < 500) {
+          if (Date.now() - (p.lastDash || 0) < (p.dashDuration || 500)) {
             // Apply cue ball dash velocity
             p.pos.x += p.velX * DT;
             p.pos.z += p.velZ * DT;
@@ -938,8 +938,9 @@ wss.on('connection', (ws) => {
         const dx = targetX - p.pos.x;
         const dz = targetZ - p.pos.z;
         const len = Math.hypot(dx, dz) || 1;
-        p.velX = (dx / len) * 38;
-        p.velZ = (dz / len) * 38;
+        p.velX = (dx / len) * 36;
+        p.velZ = (dz / len) * 36;
+        p.dashDuration = Math.min(650, Number(msg.duration) || 400);
         p.lastDash = Date.now();
         break;
       }

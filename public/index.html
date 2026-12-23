@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.111";
+    content: "v1.0.112";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -284,6 +284,8 @@ const MOUSE_SENS = 0.0020;
 let isGrounded = true;
 let playerVy = 0;
 const currentVel = new THREE.Vector3();
+const cueDashVel = new THREE.Vector3();
+let cueDashTimer = 0;
 const BALL_RADIUS = 0.45;
 const BOARD = { w: 8, h: 4, y: 2.6, z: -ROOM.halfD + 0.06 };
 const PALETTE = ['#ff2d95', '#00f0ff', '#39ff14', '#ffe900', '#ff6a00', '#b026ff', '#ffffff', '#ff3131',
@@ -1698,15 +1700,19 @@ function tryKick() {
     const targetZ = targetCircleMesh.position.z;
     const dx = targetX - pos.x;
     const dz = targetZ - pos.z;
-    const len = Math.hypot(dx, dz) || 1;
-    const nx = dx / len;
-    const nz = dz / len;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.2) return;
 
-    // Zero-latency local client cue ball launch
-    currentVel.set(nx * 38.0, 0, nz * 38.0);
+    const speed = 36.0;
+    const duration = Math.min(0.65, dist / speed);
+    const nx = dx / dist;
+    const nz = dz / dist;
 
-    wsSend({ t: 'kickCue', target: { x: targetX, z: targetZ } });
-    playKickSfx(pos.x, pos.y, pos.z, 25);
+    cueDashVel.set(nx * speed, 0, nz * speed);
+    cueDashTimer = duration;
+
+    wsSend({ t: 'kickCue', target: { x: targetX, z: targetZ }, duration: Math.round(duration * 1000) });
+    playKickSfx(pos.x, pos.y, pos.z, 28);
     return;
   }
 }
@@ -2556,16 +2562,22 @@ function animate() {
       if (joyVec.y) moveDir.addScaledVector(fwd, -joyVec.y);
     }
 
-    if (moveDir.lengthSq() > 0) {
-      moveDir.normalize().multiplyScalar(targetSpeed);
-      currentVel.lerp(moveDir, Math.min(1, ACCEL * dt));
-    } else {
-      currentVel.lerp(new THREE.Vector3(0, 0, 0), Math.min(1, FRICTION * dt));
-    }
-
-    if (currentVel.lengthSq() > 0.0001) {
-      pos.addScaledVector(currentVel, dt);
+    if (cueDashTimer > 0) {
+      cueDashTimer -= dt;
+      pos.addScaledVector(cueDashVel, dt);
       clampPlayer(pos);
+    } else {
+      if (moveDir.lengthSq() > 0) {
+        moveDir.normalize().multiplyScalar(targetSpeed);
+        currentVel.lerp(moveDir, Math.min(1, ACCEL * dt));
+      } else {
+        currentVel.lerp(new THREE.Vector3(0, 0, 0), Math.min(1, FRICTION * dt));
+      }
+
+      if (currentVel.lengthSq() > 0.0001) {
+        pos.addScaledVector(currentVel, dt);
+        clampPlayer(pos);
+      }
     }
 
     // Gravity & Vertical Jumping
