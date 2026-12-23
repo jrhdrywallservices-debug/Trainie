@@ -58,7 +58,7 @@ function reset9BallRack() {
   const Z0 = -2.0;
 
   const cluster = [
-    { x: 0, z: 7.8 },                 // Cue Ball (near wall opposite apex at -2.0)
+    { x: 0, z: -7.8 },                // Cue Ball (same side as 1-ball)
     { x: 0, z: Z0 },                 // Row 1 Apex (9-ball!)
     { x: -R, z: Z0 + D },            // Row 2
     { x: R, z: Z0 + D },             // Row 2
@@ -295,7 +295,7 @@ function stepBall(b, events) {
         broadcast({ t: 'toast', message: '⚠️ Scratch! Cue Ball pocketed!' }, null, 'ball');
         setTimeout(() => {
           b.pos.x = 0;
-          b.pos.z = 7.8;
+          b.pos.z = -7.8;
           b.pos.y = BALL_RADIUS;
           b.vel.x = b.vel.y = b.vel.z = 0;
           b.removed = false;
