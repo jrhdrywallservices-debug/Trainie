@@ -37,10 +37,22 @@ const paintFd = fs.openSync(paintFile, 'a');
 
 
 
-const BALL_COLORS = ['#ffe900', '#00f0ff', '#ff2d95', '#39ff14', '#b026ff'];
+const BALL_COLORS = ['#ffe900', '#00f0ff', '#ff2d95', '#39ff14', '#ff8c00', '#16854b', '#ff3131', '#171717', '#ffffff'];
+const D = BALL_RADIUS * 2.05;
+const R = BALL_RADIUS * 1.05;
+const Z0 = -2.0;
+
+const cluster = [
+  {x: 0, z: Z0},
+  {x: -R, z: Z0 + D}, {x: R, z: Z0 + D},
+  {x: -R*2, z: Z0 + D*2}, {x: 0, z: Z0 + D*2}, {x: R*2, z: Z0 + D*2},
+  {x: -R, z: Z0 + D*3}, {x: R, z: Z0 + D*3},
+  {x: 0, z: Z0 + D*4}
+];
+
 const balls = BALL_COLORS.map((color, i) => ({
   i, color,
-  pos: { x: (i - 2) * 1.8, y: BALL_RADIUS, z: i % 2 ? 2.2 : -2.2 },
+  pos: { x: cluster[i].x, y: BALL_RADIUS, z: cluster[i].z },
   vel: { x: 0, y: 0, z: 0 },
   awake: false,
   heldBy: null
@@ -218,9 +230,34 @@ function stepBall(b, events) {
     impact = Math.max(impact, Math.abs(b.vel.y));
     b.vel.y = -Math.abs(b.vel.y) * BOUNCE;
   }
-  // walls
+  // walls and pockets
   const limX = ROOM.halfW - BALL_RADIUS;
   const limZ = ROOM.halfD - BALL_RADIUS;
+
+  // Pocket check
+  const pockets = [
+    {x: -ROOM.halfW, z: -ROOM.halfD}, {x: ROOM.halfW, z: -ROOM.halfD},
+    {x: -ROOM.halfW, z: ROOM.halfD}, {x: ROOM.halfW, z: ROOM.halfD},
+    {x: -ROOM.halfW, z: 0}, {x: ROOM.halfW, z: 0}
+  ];
+  let inPocket = false;
+  for (const p of pockets) {
+    const dx = b.pos.x - p.x;
+    const dz = b.pos.z - p.z;
+    if (dx * dx + dz * dz < 1.0 * 1.0) {
+      inPocket = true;
+      break;
+    }
+  }
+
+  if (inPocket) {
+    b.awake = false;
+    b.vel.x = b.vel.y = b.vel.z = 0;
+    b.pos.y = -10; // sink it
+    events.push({ i: b.i, x: b.pos.x, y: 0.1, z: b.pos.z, s: 5, pocket: true });
+    return;
+  }
+
   if (b.pos.x > limX) { b.pos.x = limX; impact = Math.max(impact, Math.abs(b.vel.x)); b.vel.x = -Math.abs(b.vel.x) * BOUNCE; }
   if (b.pos.x < -limX) { b.pos.x = -limX; impact = Math.max(impact, Math.abs(b.vel.x)); b.vel.x = Math.abs(b.vel.x) * BOUNCE; }
   if (b.pos.z > limZ) { b.pos.z = limZ; impact = Math.max(impact, Math.abs(b.vel.z)); b.vel.z = -Math.abs(b.vel.z) * BOUNCE; }
@@ -606,6 +643,9 @@ wss.on('connection', (ws) => {
         level: 0,
         pos: { x: Math.cos(angle) * 4, y: 0, z: Math.sin(angle) * 4 },
         ry: 0,
+        velX: 0,
+        velZ: 0,
+        lastDash: 0,
         avatar: sanitizeAvatarImg(msg.avatar),
       };
       players.set(id, player);
@@ -635,11 +675,21 @@ wss.on('connection', (ws) => {
         if (msg.pos && typeof msg.pos.x === 'number') {
           const z = Math.max(-ROOM.halfD, Math.min(ROOM.halfD, msg.pos.z));
           const minX = z >= ANNEX.minZ && z <= ANNEX.maxZ ? ANNEX.minX : -ROOM.halfW;
-          p.pos = {
-            x: Math.max(minX, Math.min(ROOM.halfW, msg.pos.x)),
-            y: Math.max(0, Math.min(ROOM.height, msg.pos.y)),
-            z,
-          };
+
+          if (Date.now() - (p.lastDash || 0) < 500) {
+            // Apply cue ball dash velocity
+            p.pos.x += p.velX * DT;
+            p.pos.z += p.velZ * DT;
+            p.pos.x = Math.max(minX, Math.min(ROOM.halfW, p.pos.x));
+            p.pos.z = Math.max(-ROOM.halfD, Math.min(ROOM.halfD, p.pos.z));
+          } else {
+            p.velX = 0; p.velZ = 0;
+            p.pos = {
+              x: Math.max(minX, Math.min(ROOM.halfW, msg.pos.x)),
+              y: Math.max(0, Math.min(ROOM.height, msg.pos.y)),
+              z,
+            };
+          }
           p.ry = Number(msg.ry) || 0;
           broadcast({ t: 'playerMoved', id, pos: p.pos, ry: p.ry }, id, p.room);
         }
@@ -833,6 +883,16 @@ wss.on('connection', (ws) => {
         block.vx = dx / t; block.vy = vy; block.vz = dz / t;
         block.inAir = true;
         broadcastKuubState();
+        break;
+      }
+
+      case 'kickCue': {
+        if (p.room !== 'ball') break;
+        const dir = msg.dir || { x: 0, z: -1 };
+        const len = Math.hypot(dir.x, dir.z) || 1;
+        p.velX = (dir.x / len) * 35;
+        p.velZ = (dir.z / len) * 35;
+        p.lastDash = Date.now();
         break;
       }
 

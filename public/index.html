@@ -1618,34 +1618,15 @@ function tryKick() {
     releaseThrow();
     return;
   }
-
-  const dir = new THREE.Vector3();
-  camera.getWorldDirection(dir);
-
-  // Kick the nearest ball within reach.
-  let best = -1, bestD = 3.6 * 3.6;
-  balls.forEach((b, i) => {
-    const dx = b.target.pos.x - pos.x;
-    const dz = b.target.pos.z - pos.z;
-    const d = dx * dx + dz * dz;
-    if (d < bestD) { bestD = d; best = i; }
-  });
-  if (best < 0) return;
-  const kickDir = new THREE.Vector3();
-  camera.getWorldDirection(kickDir);
-  kickDir.y = Math.max(kickDir.y, 0.18) + 0.25;
-
-  // Local client prediction for zero-latency kick feedback
-  const b = balls[best];
-  if (b) {
-    const pSpeed = currentVel.length();
-    const power = 10 + Math.min(pSpeed, 6);
-    b.target.vel.x = b.target.vel.x * 0.2 + kickDir.x * power;
-    b.target.vel.z = b.target.vel.z * 0.2 + kickDir.z * power;
-    b.target.vel.y = Math.max(b.target.vel.y, 0) + kickDir.y * power * 0.7;
+  if (currentRoom === 'ball') {
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    dir.y = 0;
+    dir.normalize();
+    wsSend({ t: 'kickCue', dir: { x: dir.x, z: dir.z } });
+    playKickSfx(pos.x, pos.y, pos.z, 20);
+    return;
   }
-
-  wsSend({ t: 'kick', i: best, dir: { x: kickDir.x, y: kickDir.y, z: kickDir.z } });
 }
 
 function tossFrog() {
@@ -2395,6 +2376,8 @@ function join() {
     const el = document.getElementById(id);
     if (el) el.style.display = 'block';
   }
+  const kickBtn = document.getElementById('kickBtn');
+  if (kickBtn) kickBtn.style.display = 'block';
 
   // Unlock audio during this user gesture
   try {
@@ -2430,7 +2413,10 @@ function leaveRoom() {
   stopMusic();
   setPaintPanel(false);
   document.body.classList.remove('joined');
-  for (const id of ['hud', 'status', 'crosshair', 'exitBtn', 'musicBtn', 'micBtn']) document.getElementById(id).style.display = 'none';
+  for (const id of ['hud', 'status', 'crosshair', 'exitBtn', 'musicBtn', 'micBtn', 'kickBtn']) {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  }
   document.getElementById('mirrorHint').style.display = 'none';
   document.getElementById('mirrorBtn').hidden = true;
   wasNearMirror = false;
@@ -2590,6 +2576,24 @@ function animate() {
       }
     }
 
+    // Portal Signs Proximity Check
+    if (joined && now - lastPortalSwitchTime > 3000) {
+      if (currentRoom === 'ball' && camera.position.distanceTo(kuubPortalMesh.position) < 2.0) {
+        wsSend({ t: 'switchRoom', room: 'kuub' });
+        currentRoom = 'kuub';
+        lastPortalSwitchTime = now;
+        document.getElementById('startContestBtn').style.display = 'block';
+        toast('🏟️ Entering Kuub Arena...');
+      } else if (currentRoom === 'kuub' && camera.position.distanceTo(ballPortalMesh.position) < 2.0) {
+        wsSend({ t: 'switchRoom', room: 'ball' });
+        currentRoom = 'ball';
+        lastPortalSwitchTime = now;
+        document.getElementById('startContestBtn').style.display = 'none';
+        document.getElementById('turnBanner').style.display = 'none';
+        toast('🎱 Entering 9-Ball Room...');
+      }
+    }
+
     // Make Kuub eyes look ONLY at the active thrower (or camera if none)
     for (const mesh of kuubMeshes.values()) {
       if (mesh.userData && mesh.userData.eyes) {
@@ -2625,7 +2629,7 @@ function animate() {
   }
 
   // Update Target Circle Indicator in Kuub room & Gamma Brighten + Funny Fear Animation for targeted mushrooms
-  if (joined && currentRoom === 'kuub') {
+  if (joined && (currentRoom === 'kuub' || currentRoom === 'ball')) {
     targetCircleMesh.visible = true;
     const baseRadius = 2.53 * Math.pow(0.98, playerLevel);
     targetCircleMesh.scale.setScalar(baseRadius / 2.53);
