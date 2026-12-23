@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.124";
+    content: "v1.0.125";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -380,7 +380,7 @@ const NINE_BALL_DEFS = [
   { num: 5, colorHex: '#ff6600', lightColor: 0xff6600 },
   { num: 6, colorHex: '#00cc44', lightColor: 0x00cc44 },
   { num: 7, colorHex: '#880000', lightColor: 0x880000 },
-  { num: 8, colorHex: '#171717', lightColor: 0xffffff },
+  { num: 8, colorHex: '#171717', lightColor: 0x555555, stripe: true },
   { num: 9, colorHex: '#ffe900', lightColor: 0xffe900, stripe: true }
 ];
 
@@ -449,17 +449,18 @@ scene.add(pocketsGroup);
 
 const balls = NINE_BALL_DEFS.map((def, i) => {
   const tex = create9BallTexture(def.num, def.colorHex, def.stripe);
+  const isEight = def.num === 8;
   const mesh = new THREE.Mesh(
     new THREE.SphereGeometry(BALL_RADIUS, 32, 24),
     new THREE.MeshStandardMaterial({
       map: tex,
       roughness: 0.25,
       metalness: 0.1,
-      emissive: def.lightColor,
-      emissiveIntensity: 0.45
+      emissive: isEight ? 0x111111 : def.lightColor,
+      emissiveIntensity: isEight ? 0.05 : 0.45
     })
   );
-  const light = new THREE.PointLight(def.lightColor, 3.2, 5.0);
+  const light = new THREE.PointLight(def.lightColor, isEight ? 0.8 : 3.2, 5.0);
   mesh.add(light);
   scene.add(mesh);
   return { mesh, target: { pos: mesh.position.clone(), vel: new THREE.Vector3() }, heldBy: null };
