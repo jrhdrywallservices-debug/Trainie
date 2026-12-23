@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.126";
+    content: "v1.0.127";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1720,9 +1720,8 @@ function tryKick() {
     const nx = dx / dist;
     const nz = dz / dist;
 
-    // Shot power mapped to target reticle distance: +15% additional boost (11.0 m/s soft -> 44.0 m/s hard break)
-    const normDist = Math.max(0, Math.min(1, (dist - 1.0) / 18.0));
-    const speed = (9.6 + normDist * 28.8) * 1.15;
+    // Randomized cue shot velocity (24.0 m/s to 38.0 m/s) on every hit!
+    const speed = 24.0 + Math.random() * 14.0;
     const duration = Math.min(0.65, dist / speed);
 
     cueLaunchSpeed = speed;
@@ -1730,7 +1729,7 @@ function tryKick() {
     cueDashTimer = duration;
 
     wsSend({ t: 'kickCue', targetBallNum: hoveredBall.num, target: { x: targetX, z: targetZ }, speed, duration: Math.round(duration * 1000) });
-    playKickSfx(pos.x, pos.y, pos.z, 16 + normDist * 24);
+    playKickSfx(pos.x, pos.y, pos.z, 22 + Math.random() * 16);
     return;
   }
 }

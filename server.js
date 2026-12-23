@@ -944,8 +944,7 @@ wss.on('connection', (ws) => {
         const dz = targetZ - p.pos.z;
         const dist = Math.hypot(dx, dz);
         const len = dist || 1;
-        const normDist = Math.max(0, Math.min(1, (dist - 1.0) / 18.0));
-        const speed = Math.max(8, Math.min(42, Number(msg.speed) || ((8.0 + normDist * 24.0) * 1.20)));
+        const speed = msg.speed ? Number(msg.speed) : (24.0 + Math.random() * 14.0);
 
         p.velX = (dx / len) * speed;
         p.velZ = (dz / len) * speed;
