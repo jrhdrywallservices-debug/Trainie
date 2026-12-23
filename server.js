@@ -959,12 +959,17 @@ wss.on('connection', (ws) => {
         if (p.room !== 'ball') break;
         const targetBall = balls.find(b => b.num === msg.ballNum && !b.removed);
         if (targetBall) {
-          const speed = Math.max(12, Math.min(45, Number(msg.speed) || 20.0));
+          const speed = Math.max(14, Math.min(50, Number(msg.speed) || 20.0)) * 1.15;
           const hx = Number(msg.hx) || 0;
           const hz = Number(msg.hz) || -1;
           targetBall.vel.x = hx * speed;
           targetBall.vel.z = hz * speed;
           targetBall.awake = true;
+
+          // Advance position immediately so network broadcast doesn't snap client back to static spot!
+          targetBall.pos.x += targetBall.vel.x * (1 / 30) * 2;
+          targetBall.pos.z += targetBall.vel.z * (1 / 30) * 2;
+
           broadcast({ t: 'balls', b: [{ i: targetBall.i, pos: targetBall.pos, vel: targetBall.vel }] }, null, 'ball');
         }
         p.lastDash = 0;

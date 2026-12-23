@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.121";
+    content: "v1.0.122";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1719,9 +1719,9 @@ function tryKick() {
     const nx = dx / dist;
     const nz = dz / dist;
 
-    // Shot power mapped to target reticle distance: +20% boost (9.6 m/s soft -> 38.4 m/s hard break)
+    // Shot power mapped to target reticle distance: +15% additional boost (11.0 m/s soft -> 44.0 m/s hard break)
     const normDist = Math.max(0, Math.min(1, (dist - 1.0) / 18.0));
-    const speed = (8.0 + normDist * 24.0) * 1.20;
+    const speed = (9.6 + normDist * 28.8) * 1.15;
     const duration = Math.min(0.65, dist / speed);
 
     cueLaunchSpeed = speed;
@@ -1729,7 +1729,7 @@ function tryKick() {
     cueDashTimer = duration;
 
     wsSend({ t: 'kickCue', targetBallNum: hoveredBall.num, target: { x: targetX, z: targetZ }, speed, duration: Math.round(duration * 1000) });
-    playKickSfx(pos.x, pos.y, pos.z, 14 + normDist * 22);
+    playKickSfx(pos.x, pos.y, pos.z, 16 + normDist * 24);
     return;
   }
 }
@@ -2615,13 +2615,13 @@ function animate() {
             const hx = (b.target.pos.x - pos.x) / (Math.hypot(b.target.pos.x - pos.x, b.target.pos.z - pos.z) || 1);
             const hz = (b.target.pos.z - pos.z) / (Math.hypot(b.target.pos.x - pos.x, b.target.pos.z - pos.z) || 1);
 
-            // True Cue Ball Contact!
+            // True Cue Ball Contact (+15% boosted impact momentum!)
             cueDashTimer = 0; // stop cue dash
 
-            const hitSpeed = Math.max(16.0, cueLaunchSpeed * 1.15);
+            const hitSpeed = Math.max(18.5, cueLaunchSpeed * 1.32);
             b.target.vel.set(hx * hitSpeed, 0, hz * hitSpeed);
-            b.target.pos.x += hx * hitSpeed * dt * 2.0;
-            b.target.pos.z += hz * hitSpeed * dt * 2.0;
+            b.target.pos.x += hx * hitSpeed * dt * 2.5;
+            b.target.pos.z += hz * hitSpeed * dt * 2.5;
 
             // Instant local impact feedback: SFX, burst, cue deflection recoil
             playKickSfx(b.target.pos.x, b.target.pos.y, b.target.pos.z, 30);
