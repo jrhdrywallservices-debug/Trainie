@@ -361,19 +361,115 @@ resetFrog();
 setInterval(() => {
   const events = [];
   const moved = new Set();
+  const SUB_STEPS = 8;
+  const subDT = DT / SUB_STEPS;
 
-  // Main room ball physics
-  for (const b of balls) {
-    if (!b.awake) continue;
-    stepBall(b, events);
-    moved.add(b);
-  }
-  for (let i = 0; i < balls.length; i++) {
-    for (let j = i + 1; j < balls.length; j++) {
-      if (!balls[i].awake && !balls[j].awake) continue;
-      if (collideBalls(balls[i], balls[j], events)) {
-        moved.add(balls[i]);
-        moved.add(balls[j]);
+  for (let step = 0; step < SUB_STEPS; step++) {
+    // 1. Move awake balls
+    for (const b of balls) {
+      if (!b.awake || b.removed) continue;
+      b.pos.x += b.vel.x * subDT;
+      b.pos.z += b.vel.z * subDT;
+      b.pos.y = BALL_RADIUS;
+      b.vel.y = 0;
+
+      const stepFriction = Math.pow(GROUND_FRICTION, subDT / DT);
+      b.vel.x *= stepFriction;
+      b.vel.z *= stepFriction;
+
+      // Pocket check & gravitational suction
+      const pockets = [
+        { x: -ROOM.halfW + 0.6, z: -ROOM.halfD + 0.6 },
+        { x: ROOM.halfW - 0.6, z: -ROOM.halfD + 0.6 },
+        { x: -ROOM.halfW + 0.6, z: ROOM.halfD - 0.6 },
+        { x: ROOM.halfW - 0.6, z: ROOM.halfD - 0.6 },
+        { x: -ROOM.halfW + 0.6, z: 0 },
+        { x: ROOM.halfW - 0.6, z: 0 }
+      ];
+
+      for (const p of pockets) {
+        const dx = p.x - b.pos.x;
+        const dz = p.z - b.pos.z;
+        const d2 = dx * dx + dz * dz;
+
+        if (d2 < 1.4 * 1.4 && d2 > 0.01) {
+          const d = Math.sqrt(d2);
+          b.vel.x += (dx / d) * 4.0 * subDT;
+          b.vel.z += (dz / d) * 4.0 * subDT;
+        }
+
+        if (d2 < 0.95 * 0.95 && !b.removed) {
+          b.removed = true;
+          b.awake = false;
+          b.vel.x = b.vel.y = b.vel.z = 0;
+          b.pos.y = -10;
+          events.push({ i: b.i, x: b.pos.x, y: 0.1, z: b.pos.z, s: 5, pocket: true, num: b.num });
+
+          if (b.num === 9) {
+            broadcast({ t: 'toast', message: '🎉 THE 9-BALL WAS SUNK! RACK COMPLETE!' }, null, 'ball');
+            setTimeout(() => {
+              reset9BallRack();
+              broadcast({ t: 'balls', b: balls.map(b => ({ i: b.i, pos: b.pos, vel: b.vel, removed: b.removed })) }, null, 'ball');
+            }, 4000);
+          } else {
+            broadcast({ t: 'toast', message: `🎱 ${b.num}-ball pocketed!` }, null, 'ball');
+          }
+          break;
+        }
+      }
+
+      // Cushion bounces
+      const limX = ROOM.halfW - BALL_RADIUS - 0.3;
+      const limZ = ROOM.halfD - BALL_RADIUS - 0.3;
+      let impact = 0;
+
+      if (b.pos.x > limX) { b.pos.x = limX; impact = Math.max(impact, Math.abs(b.vel.x)); b.vel.x = -Math.abs(b.vel.x) * BOUNCE; }
+      if (b.pos.x < -limX) { b.pos.x = -limX; impact = Math.max(impact, Math.abs(b.vel.x)); b.vel.x = Math.abs(b.vel.x) * BOUNCE; }
+      if (b.pos.z > limZ) { b.pos.z = limZ; impact = Math.max(impact, Math.abs(b.vel.z)); b.vel.z = -Math.abs(b.vel.z) * BOUNCE; }
+      if (b.pos.z < -limZ) { b.pos.z = -limZ; impact = Math.max(impact, Math.abs(b.vel.z)); b.vel.z = Math.abs(b.vel.z) * BOUNCE; }
+
+      if (impact > 2.0 && events.length < 8) events.push({ i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, s: impact });
+
+      const speed2 = b.vel.x ** 2 + b.vel.z ** 2;
+      if (speed2 < 0.001) {
+        b.vel.x = b.vel.y = b.vel.z = 0;
+        b.awake = false;
+      }
+      moved.add(b);
+    }
+
+    // 2. Ball-to-Ball specular phenolic collisions (98% restitution)
+    for (let i = 0; i < balls.length; i++) {
+      for (let j = i + 1; j < balls.length; j++) {
+        const a = balls[i];
+        const b = balls[j];
+        if ((!a.awake && !b.awake) || a.removed || b.removed) continue;
+
+        const dx = b.pos.x - a.pos.x;
+        const dz = b.pos.z - a.pos.z;
+        const d2 = dx * dx + dz * dz;
+        const minD = BALL_RADIUS * 2; // 0.90m
+        if (d2 >= minD * minD || d2 === 0) continue;
+
+        const d = Math.sqrt(d2);
+        const nx = dx / d, nz = dz / d;
+
+        // Anti-overlap push
+        const push = (minD - d) * 0.501;
+        a.pos.x -= nx * push; a.pos.z -= nz * push;
+        b.pos.x += nx * push; b.pos.z += nz * push;
+
+        // 98% phenolic resin specular momentum transfer
+        const rel = (a.vel.x - b.vel.x) * nx + (a.vel.z - b.vel.z) * nz;
+        if (rel > 0) {
+          const jImp = rel * 0.98;
+          a.vel.x -= jImp * nx; a.vel.z -= jImp * nz;
+          b.vel.x += jImp * nx; b.vel.z += jImp * nz;
+          if (jImp > 1.2 && events.length < 8) events.push({ i: a.i, x: a.pos.x, y: a.pos.y, z: a.pos.z, s: jImp });
+        }
+        a.awake = b.awake = true;
+        moved.add(a);
+        moved.add(b);
       }
     }
   }

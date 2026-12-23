@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.127";
+    content: "v1.0.128";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2735,6 +2735,38 @@ function animate() {
         const axis = new THREE.Vector3(vz, 0, -vx).normalize();
         const angle = moveDist / BALL_RADIUS;
         b.mesh.rotateOnWorldAxis(axis, angle);
+      }
+    }
+
+    // Client-side local ball-to-ball specular collisions for 0-latency instant impact feedback
+    for (let i = 0; i < balls.length; i++) {
+      for (let j = i + 1; j < balls.length; j++) {
+        const a = balls[i];
+        const b = balls[j];
+        if (a.target.pos.y < 0 || b.target.pos.y < 0) continue;
+
+        const dx = b.target.pos.x - a.target.pos.x;
+        const dz = b.target.pos.z - a.target.pos.z;
+        const d2 = dx * dx + dz * dz;
+        const minD = BALL_RADIUS * 2; // 0.90m
+        if (d2 >= minD * minD || d2 === 0) continue;
+
+        const d = Math.sqrt(d2);
+        const nx = dx / d, nz = dz / d;
+
+        // Instantly separate overlap on screen
+        const push = (minD - d) * 0.501;
+        a.target.pos.x -= nx * push; a.target.pos.z -= nz * push;
+        b.target.pos.x += nx * push; b.target.pos.z += nz * push;
+
+        // Phenolic resin 98% momentum exchange on client
+        const rel = (a.target.vel.x - b.target.vel.x) * nx + (a.target.vel.z - b.target.vel.z) * nz;
+        if (rel > 0) {
+          const jImp = rel * 0.98;
+          a.target.vel.x -= jImp * nx; a.target.vel.z -= jImp * nz;
+          b.target.vel.x += jImp * nx; b.target.vel.z += jImp * nz;
+          playKickSfx(a.target.pos.x, a.target.pos.y, a.target.pos.z, 28);
+        }
       }
     }
 
