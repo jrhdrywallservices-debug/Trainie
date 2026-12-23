@@ -339,24 +339,45 @@ function collideBalls(a, b, events) {
   const dx = b.pos.x - a.pos.x;
   const dz = b.pos.z - a.pos.z;
   const d2 = dx * dx + dz * dz;
-  const minD = BALL_RADIUS * 2;
+  const minD = BALL_RADIUS * 2.0; // 0.90m (full ball diameter across 360-deg X-Z hemisphere)
   if (d2 >= minD * minD || d2 === 0) return false;
 
   const d = Math.sqrt(d2);
-  const nx = dx / d, nz = dz / d;
+  const nx = dx / d, nz = dz / d; // Normal vector
+  const tx = -nz, tz = nx;       // Tangent vector along contact hemisphere
 
-  const push = (minD - d) * 0.501;
-  a.pos.x -= nx * push; a.pos.z -= nz * push;
-  b.pos.x += nx * push; b.pos.z += nz * push;
+  // Position separation (prevent interpenetration)
+  const overlap = (minD - d) * 0.505;
+  a.pos.x -= nx * overlap; a.pos.z -= nz * overlap;
+  b.pos.x += nx * overlap; b.pos.z += nz * overlap;
 
-  const rel = (a.vel.x - b.vel.x) * nx + (a.vel.z - b.vel.z) * nz;
-  if (rel > 0) {
-    const j = rel * 0.96;
-    a.vel.x -= j * nx; a.vel.z -= j * nz;
-    b.vel.x += j * nx; b.vel.z += j * nz;
-    if (j > 1.2) events.push({ i: a.i, x: a.pos.x, y: a.pos.y, z: a.pos.z, s: j });
+  // Relative velocity components
+  const relVelX = a.vel.x - b.vel.x;
+  const relVelZ = a.vel.z - b.vel.z;
+  const vn = relVelX * nx + relVelZ * nz; // Normal velocity
+  const vt = relVelX * tx + relVelZ * tz; // Tangential velocity (hemisphere cut-shot)
+
+  if (vn > 0) {
+    const e = 0.98; // 98% phenolic resin elasticity
+    const Jn = vn * (1 + e) * 0.5; // Normal impulse
+
+    // Phenolic surface friction (cut-shot throw across entire hemisphere width!)
+    const mu = 0.16;
+    const Jt = Math.max(-mu * Jn, Math.min(mu * Jn, vt * 0.22));
+
+    // Apply normal + tangential frictional impulses to both balls
+    a.vel.x -= (Jn * nx + Jt * tx);
+    a.vel.z -= (Jn * nz + Jt * tz);
+    b.vel.x += (Jn * nx + Jt * tx);
+    b.vel.z += (Jn * nz + Jt * tz);
+
+    if (Jn > 1.0 && events.length < 8) {
+      events.push({ i: a.i !== undefined ? a.i : b.i, x: (a.pos.x + b.pos.x) / 2, y: BALL_RADIUS, z: (a.pos.z + b.pos.z) / 2, s: Jn });
+    }
   }
-  a.awake = b.awake = true;
+
+  a.awake = true;
+  b.awake = true;
   return true;
 }
 
