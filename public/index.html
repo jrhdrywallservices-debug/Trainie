@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.128";
+    content: "v1.0.129";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2738,7 +2738,7 @@ function animate() {
       }
     }
 
-    // Client-side local ball-to-ball specular collisions for 0-latency instant impact feedback
+    // Visual anti-overlap on client (prevents visual mesh interpenetration without fighting server velocity)
     for (let i = 0; i < balls.length; i++) {
       for (let j = i + 1; j < balls.length; j++) {
         const a = balls[i];
@@ -2754,19 +2754,10 @@ function animate() {
         const d = Math.sqrt(d2);
         const nx = dx / d, nz = dz / d;
 
-        // Instantly separate overlap on screen
+        // Smooth visual separation
         const push = (minD - d) * 0.501;
         a.target.pos.x -= nx * push; a.target.pos.z -= nz * push;
         b.target.pos.x += nx * push; b.target.pos.z += nz * push;
-
-        // Phenolic resin 98% momentum exchange on client
-        const rel = (a.target.vel.x - b.target.vel.x) * nx + (a.target.vel.z - b.target.vel.z) * nz;
-        if (rel > 0) {
-          const jImp = rel * 0.98;
-          a.target.vel.x -= jImp * nx; a.target.vel.z -= jImp * nz;
-          b.target.vel.x += jImp * nx; b.target.vel.z += jImp * nz;
-          playKickSfx(a.target.pos.x, a.target.pos.y, a.target.pos.z, 28);
-        }
       }
     }
 
