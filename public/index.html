@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.130";
+    content: "v1.0.131";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2615,14 +2615,11 @@ function animate() {
             const hx = (b.target.pos.x - pos.x) / (Math.hypot(b.target.pos.x - pos.x, b.target.pos.z - pos.z) || 1);
             const hz = (b.target.pos.z - pos.z) / (Math.hypot(b.target.pos.x - pos.x, b.target.pos.z - pos.z) || 1);
 
-            // True Cue Ball Contact
+            // True Cue Ball Contact (Continuous 100% linear velocity transfer)
             cueDashTimer = 0; // stop cue dash
 
             const hitSpeed = Math.max(20.0, cueLaunchSpeed * 1.40);
             b.target.vel.set(hx * hitSpeed, 0, hz * hitSpeed);
-            b.target.pos.x += hx * hitSpeed * dt * 3.0;
-            b.target.pos.z += hz * hitSpeed * dt * 3.0;
-            b.mesh.position.copy(b.target.pos); // Zero-frame instant visual position snap!
 
             // Compute exact 90-degree tangent line deflection for cue ball
             const cvx = cueDashVel.x;
