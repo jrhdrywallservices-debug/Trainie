@@ -398,7 +398,6 @@ setInterval(() => {
 
         const isDashing = Date.now() - (p.lastDash || 0) < (p.dashDuration || 500);
         if (isDashing) {
-          p.lastDash = 0;
           const hitSpeed = (p.cuePower || 16.0) * 1.20;
           b.vel.x = nx * hitSpeed;
           b.vel.z = nz * hitSpeed;
