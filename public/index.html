@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.149";
+    content: "v1.0.150";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1053,14 +1053,38 @@ document.getElementById('musicBtn').addEventListener('click', e => {
   toggleMusic();
 });
 
-// ---------- WebRTC Live Voice Chat & 3D Spatial Audio ----------
+// ---------- WebRTC Voice & 3D Spatial Audio Engine ----------
 let localStream = null;
 let micEnabled = false;
-const peers = new Map(); // remoteId -> { pc, posAudio, audioEl, stream }
+let voiceAudioCtx = null;
+const peers = new Map(); // remoteId -> { pc, gainNode, sourceNode, audioEl, stream, candidateQueue, makingOffer, ignoreOffer }
+
+function getVoiceAudioContext() {
+  if (!voiceAudioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) voiceAudioCtx = new AC();
+  }
+  if (voiceAudioCtx && voiceAudioCtx.state === 'suspended') {
+    voiceAudioCtx.resume().catch(() => {});
+  }
+  return voiceAudioCtx;
+}
+
+// User gesture unlock for WebAudio Contexts across desktop & mobile browsers
+['click', 'touchstart', 'keydown'].forEach(evt => {
+  window.addEventListener(evt, () => {
+    getVoiceAudioContext();
+  }, { passive: true, once: false });
+});
+
 const rtcConfig = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' }
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:stun3.l.google.com:19302' },
+    { urls: 'stun:stun4.l.google.com:19302' },
+    { urls: 'stun:stun.services.mozilla.com' }
   ]
 };
 
@@ -1088,7 +1112,13 @@ async function initLocalStream() {
   if (localStream) return localStream;
   try {
     localStream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+        channelCount: 1,
+        sampleRate: 48000
+      }
     });
     localStream.getAudioTracks().forEach(t => t.enabled = micEnabled);
     setupVoiceVAD(localStream);
@@ -1106,17 +1136,22 @@ async function setMicEnabled(enabled) {
     await initLocalStream();
   }
   if (localStream) {
-    localStream.getAudioTracks().forEach(t => t.enabled = micEnabled);
+    const audioTrack = localStream.getAudioTracks()[0];
+    if (audioTrack) audioTrack.enabled = micEnabled;
+
     for (const [remoteId, pData] of peers) {
       if (pData.pc) {
         const senders = pData.pc.getSenders();
-        const hasTrack = senders.some(s => s.track && s.track.kind === 'audio');
-        if (!hasTrack) {
-          localStream.getAudioTracks().forEach(t => pData.pc.addTrack(t, localStream));
+        const audioSender = senders.find(s => s.track && s.track.kind === 'audio');
+        if (audioSender && audioTrack) {
+          audioSender.replaceTrack(audioTrack).catch(err => console.warn('replaceTrack error:', err));
+        } else if (audioTrack) {
+          pData.pc.addTrack(audioTrack, localStream);
         }
       }
     }
   }
+
   const btn = document.getElementById('micBtn');
   if (btn) {
     btn.classList.toggle('muted', !micEnabled);
@@ -1138,7 +1173,10 @@ document.getElementById('micBtn').addEventListener('click', e => {
 function createPeerConnection(remoteId, isInitiator) {
   closePeer(remoteId);
   const pc = new RTCPeerConnection(rtcConfig);
-  const pData = { pc, posAudio: null, audioEl: null, stream: null, makingOffer: false, ignoreOffer: false };
+  const pData = {
+    pc, gainNode: null, sourceNode: null, audioEl: null, stream: null,
+    candidateQueue: [], makingOffer: false, ignoreOffer: false
+  };
   peers.set(remoteId, pData);
 
   if (localStream) {
@@ -1176,7 +1214,9 @@ function createPeerConnection(remoteId, isInitiator) {
   };
 
   pc.ontrack = e => {
-    attachRemoteVoiceStream(remoteId, e.streams[0]);
+    if (e.streams && e.streams[0]) {
+      attachRemoteVoiceStream(remoteId, e.streams[0]);
+    }
   };
 
   return pData;
@@ -1197,15 +1237,25 @@ async function handleSignalMessage(fromId, signal) {
       if (pData.ignoreOffer) return;
 
       await pc.setRemoteDescription(new RTCSessionDescription(signal));
+
+      // Flush queued ICE candidates that arrived before setRemoteDescription
+      if (pData.candidateQueue && pData.candidateQueue.length) {
+        for (const cand of pData.candidateQueue) {
+          try { await pc.addIceCandidate(cand); } catch (e) {}
+        }
+        pData.candidateQueue.length = 0;
+      }
+
       if (signal.type === 'offer') {
         await pc.setLocalDescription();
         wsSend({ t: 'signal', target: fromId, signal: { type: 'answer', sdp: pc.localDescription.sdp } });
       }
     } else if (signal.candidate) {
-      try {
-        await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
-      } catch (err) {
-        console.warn('ICE candidate error:', err);
+      const candidate = new RTCIceCandidate(signal.candidate);
+      if (pc.remoteDescription && pc.remoteDescription.type) {
+        try { await pc.addIceCandidate(candidate); } catch (err) {}
+      } else {
+        if (pData.candidateQueue) pData.candidateQueue.push(candidate);
       }
     }
   } catch (err) {
@@ -1216,8 +1266,29 @@ async function handleSignalMessage(fromId, signal) {
 function attachRemoteVoiceStream(remoteId, mediaStream) {
   const pData = peers.get(remoteId);
   if (!pData) return;
-  if (pData.stream === mediaStream) return; // already attached
+  if (pData.stream === mediaStream) return;
 
+  pData.stream = mediaStream;
+
+  // 1. Unified WebAudio Graph Route (Dependable 3D Spatial Attenuation)
+  const actx = getVoiceAudioContext();
+  if (actx) {
+    try {
+      if (pData.sourceNode) pData.sourceNode.disconnect();
+      if (pData.gainNode) pData.gainNode.disconnect();
+
+      pData.sourceNode = actx.createMediaStreamSource(mediaStream);
+      pData.gainNode = actx.createGain();
+      pData.gainNode.gain.setValueAtTime(1.0, actx.currentTime);
+
+      pData.sourceNode.connect(pData.gainNode);
+      pData.gainNode.connect(actx.destination);
+    } catch (err) {
+      console.warn('WebAudio routing error:', err);
+    }
+  }
+
+  // 2. Mobile/Browser Autoplay Fallback Audio Element
   if (pData.audioEl) {
     pData.audioEl.srcObject = null;
     pData.audioEl = null;
@@ -1229,19 +1300,17 @@ function attachRemoteVoiceStream(remoteId, mediaStream) {
   audioEl.playsInline = true;
   audioEl.muted = false;
   audioEl.volume = 1.0;
-  audioEl.onpause = () => {
-    audioEl.play().catch(() => {});
-  };
-  audioEl.play().catch(err => console.warn('Audio play error:', err));
-
+  audioEl.onpause = () => { audioEl.play().catch(() => {}); };
+  audioEl.play().catch(err => console.warn('Audio element play warning:', err));
   pData.audioEl = audioEl;
-  pData.stream = mediaStream;
 }
 
 function closePeer(remoteId) {
   const p = peers.get(remoteId);
   if (p) {
     if (p.pc) p.pc.close();
+    if (p.sourceNode) { try { p.sourceNode.disconnect(); } catch (e) {} }
+    if (p.gainNode) { try { p.gainNode.disconnect(); } catch (e) {} }
     if (p.audioEl) { p.audioEl.srcObject = null; p.audioEl = null; }
     peers.delete(remoteId);
   }
@@ -1250,14 +1319,14 @@ function closePeer(remoteId) {
 let vadAnalyser = null;
 let vadCheckInterval = null;
 let isSpeaking = false;
+let vadEnergyBuffer = [0, 0, 0];
 
 function setupVoiceVAD(stream) {
   try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    const audioCtx = AC ? new AC() : null;
-    if (!audioCtx) return;
-    const source = audioCtx.createMediaStreamSource(stream);
-    vadAnalyser = audioCtx.createAnalyser();
+    const actx = getVoiceAudioContext();
+    if (!actx) return;
+    const source = actx.createMediaStreamSource(stream);
+    vadAnalyser = actx.createAnalyser();
     vadAnalyser.fftSize = 256;
     source.connect(vadAnalyser);
     const dataArray = new Uint8Array(vadAnalyser.frequencyBinCount);
@@ -1275,14 +1344,19 @@ function setupVoiceVAD(stream) {
       let sum = 0;
       for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
       const avg = sum / dataArray.length;
-      const speakingNow = avg > 12;
+
+      vadEnergyBuffer.shift();
+      vadEnergyBuffer.push(avg);
+      const smoothedAvg = vadEnergyBuffer.reduce((a, b) => a + b, 0) / vadEnergyBuffer.length;
+
+      const speakingNow = smoothedAvg > 10;
       if (speakingNow !== isSpeaking) {
         isSpeaking = speakingNow;
         wsSend({ t: 'speaking', speaking: isSpeaking });
       }
-    }, 120);
+    }, 100);
   } catch (err) {
-    console.warn('VAD error:', err);
+    console.warn('VAD setup error:', err);
   }
 }
 
