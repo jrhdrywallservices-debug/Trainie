@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.123";
+    content: "v1.0.124";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2615,18 +2615,19 @@ function animate() {
             const hx = (b.target.pos.x - pos.x) / (Math.hypot(b.target.pos.x - pos.x, b.target.pos.z - pos.z) || 1);
             const hz = (b.target.pos.z - pos.z) / (Math.hypot(b.target.pos.x - pos.x, b.target.pos.z - pos.z) || 1);
 
-            // True Cue Ball Contact (+15% boosted impact momentum!)
+            // True Cue Ball Contact (Instant 0-frame visual snap & 1.45x impact speed!)
             cueDashTimer = 0; // stop cue dash
 
-            const hitSpeed = Math.max(18.5, cueLaunchSpeed * 1.32);
+            const hitSpeed = Math.max(22.0, cueLaunchSpeed * 1.45);
             b.target.vel.set(hx * hitSpeed, 0, hz * hitSpeed);
-            b.target.pos.x += hx * hitSpeed * dt * 2.5;
-            b.target.pos.z += hz * hitSpeed * dt * 2.5;
+            b.target.pos.x += hx * hitSpeed * dt * 4.0;
+            b.target.pos.z += hz * hitSpeed * dt * 4.0;
+            b.mesh.position.copy(b.target.pos); // Zero-frame instant visual position snap!
 
-            // Instant local impact feedback: SFX & cue deflection recoil (burst particle animation removed to eliminate reaction lag!)
-            playKickSfx(b.target.pos.x, b.target.pos.y, b.target.pos.z, 35);
+            // Instant local impact feedback
+            playKickSfx(b.target.pos.x, b.target.pos.y, b.target.pos.z, 40);
 
-            currentVel.set(-hx * 4.0, 0, -hz * 4.0);
+            currentVel.set(-hx * 4.5, 0, -hz * 4.5);
             wsSend({ t: 'cueHitBall', ballNum: b.num, hx, hz, speed: hitSpeed });
             break;
           }
@@ -2702,7 +2703,8 @@ function animate() {
       const prevX = b.mesh.position.x;
       const prevZ = b.mesh.position.z;
 
-      b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 16));
+      // Ultra-fast responsive lerp (36x) for 0-lag visual tracking
+      b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 36));
       b.target.vel.multiplyScalar(Math.exp(-4.0 * dt));
 
       if (b.target.pos.y > 0) {
