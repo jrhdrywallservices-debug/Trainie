@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.107";
+    content: "v1.0.110";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -218,6 +218,7 @@
 <div id="toast"></div>
 <button id="startContestBtn" class="touch-ui" style="display:none; position:fixed; top:20px; right:20px; z-index:6; background:#39ff14; color:#050208; font-weight:bold; padding:10px 18px; border-radius:8px; border:none; cursor:pointer; box-shadow:0 0 14px #39ff14;">START CONTEST</button>
 <button id="resetFieldBtn" class="touch-ui" style="display:none; position:fixed; top:20px; right:175px; z-index:6; background:#00f0ff; color:#050208; font-weight:bold; padding:10px 18px; border-radius:8px; border:none; cursor:pointer; box-shadow:0 0 14px #00f0ff;">RESET FIELD</button>
+<button id="resetRackBtn" class="touch-ui" style="display:none; position:fixed; top:20px; right:20px; z-index:6; background:#ffe900; color:#050208; font-weight:bold; padding:10px 18px; border-radius:8px; border:none; cursor:pointer; box-shadow:0 0 14px #ffe900;">RE-RACK 9-BALL</button>
 <div id="turnBanner" style="display:none; position:fixed; top:70px; left:50%; transform:translateX(-50%); z-index:6; background:rgba(10,5,20,0.9); border:2px solid #39ff14; color:#39ff14; font-size:18px; font-weight:bold; padding:8px 20px; border-radius:20px; box-shadow:0 0 20px #39ff1466; pointer-events:none; text-transform:uppercase; letter-spacing:2px;"></div>
 <div id="shroomDownAlert" style="display:none; position:fixed; top:120px; left:50%; transform:translateX(-50%); z-index:8; background:rgba(255,45,149,0.95); border:3px solid #ffe900; color:#fff; font-size:20px; font-weight:bold; padding:10px 24px; border-radius:30px; box-shadow:0 0 25px #ff2d95; text-transform:uppercase; letter-spacing:2px; pointer-events:none;">🍄 SHROOM DOWN! HELP!</div>
 <div id="gameOverOverlay" style="display:none; position:fixed; inset:0; z-index:15; background:rgba(5,2,8,0.85); flex-direction:column; align-items:center; justify-content:center; gap:20px;">
@@ -366,16 +367,90 @@ const boardFrame = new THREE.Mesh(
 boardFrame.position.set(0, BOARD.y, BOARD.z - 0.02);
 scene.add(boardFrame);
 
-// ---------- Balls ----------
-const BALL_COLORS = [0xffe900, 0x00f0ff, 0xff2d95, 0x39ff14, 0xb026ff];
-const balls = BALL_COLORS.map((color, i) => {
+// ---------- 9-Ball Billiards 3D Models & Pockets ----------
+const NINE_BALL_DEFS = [
+  { num: 1, colorHex: '#ffe900', lightColor: 0xffe900 },
+  { num: 2, colorHex: '#0066ff', lightColor: 0x0066ff },
+  { num: 3, colorHex: '#ff3131', lightColor: 0xff3131 },
+  { num: 4, colorHex: '#9933ff', lightColor: 0x9933ff },
+  { num: 5, colorHex: '#ff6600', lightColor: 0xff6600 },
+  { num: 6, colorHex: '#00cc44', lightColor: 0x00cc44 },
+  { num: 7, colorHex: '#880000', lightColor: 0x880000 },
+  { num: 8, colorHex: '#171717', lightColor: 0xffffff },
+  { num: 9, colorHex: '#ffe900', lightColor: 0xffe900, stripe: true }
+];
+
+function create9BallTexture(num, colorHex, isStripe = false) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = isStripe ? '#ffffff' : colorHex;
+  ctx.fillRect(0, 0, 256, 256);
+
+  if (isStripe) {
+    ctx.fillStyle = colorHex;
+    ctx.fillRect(0, 64, 256, 128);
+  }
+
+  [64, 192].forEach(y => {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(128, y, 36, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#050208';
+    ctx.font = 'bold 44px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(num), 128, y + 2);
+
+    if (num === 6 || num === 9) {
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#050208';
+      ctx.beginPath();
+      ctx.moveTo(112, y + 24);
+      ctx.lineTo(144, y + 24);
+      ctx.stroke();
+    }
+  });
+
+  return new THREE.CanvasTexture(canvas);
+}
+
+const pocketsGroup = new THREE.Group();
+const POCKET_POSITIONS = [
+  { x: -ROOM.halfW + 0.6, z: -ROOM.halfD + 0.6 },
+  { x: ROOM.halfW - 0.6, z: -ROOM.halfD + 0.6 },
+  { x: -ROOM.halfW + 0.6, z: ROOM.halfD - 0.6 },
+  { x: ROOM.halfW - 0.6, z: ROOM.halfD - 0.6 },
+  { x: -ROOM.halfW + 0.6, z: 0 },
+  { x: ROOM.halfW - 0.6, z: 0 }
+];
+
+POCKET_POSITIONS.forEach(p => {
+  const holeMat = new THREE.MeshBasicMaterial({ color: 0x050208 });
+  const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.1, 24), holeMat);
+  hole.position.set(p.x, 0.01, p.z);
+
+  const rimGeo = new THREE.TorusGeometry(0.82, 0.04, 12, 32);
+  const rimMat = new THREE.MeshBasicMaterial({ color: 0x39ff14 });
+  const rim = new THREE.Mesh(rimGeo, rimMat);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.set(p.x, 0.03, p.z);
+
+  pocketsGroup.add(hole, rim);
+});
+scene.add(pocketsGroup);
+
+const balls = NINE_BALL_DEFS.map((def, i) => {
+  const tex = create9BallTexture(def.num, def.colorHex, def.stripe);
   const mesh = new THREE.Mesh(
     new THREE.SphereGeometry(BALL_RADIUS, 32, 24),
-    new THREE.MeshStandardMaterial({ color: 0x111111, emissive: color, emissiveIntensity: 1.6, roughness: 0.3 })
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.3, metalness: 0.1 })
   );
-  const light = new THREE.PointLight(color, 6, 6);
+  const light = new THREE.PointLight(def.lightColor, 3, 4);
   mesh.add(light);
-  mesh.position.set((i - 2) * 1.8, BALL_RADIUS, i % 2 ? 2.2 : -2.2);
   scene.add(mesh);
   return { mesh, target: { pos: mesh.position.clone(), vel: new THREE.Vector3() }, heldBy: null };
 });
@@ -2078,17 +2153,21 @@ function connect(name) {
             floor.material.color.setHex(0x16854b);
             boardMesh.visible = false;
             boardFrame.visible = false;
+            pocketsGroup.visible = false;
             scene.add(kuubGroup);
             if (msg.kuubBlocks) updateKuubBlocks(msg.kuubBlocks);
             document.getElementById('startContestBtn').style.display = 'block';
             document.getElementById('resetFieldBtn').style.display = 'block';
+            document.getElementById('resetRackBtn').style.display = 'none';
           } else {
             floor.material.color.setHex(0x0a0616);
             boardMesh.visible = true;
             boardFrame.visible = true;
+            pocketsGroup.visible = true;
             scene.remove(kuubGroup);
             document.getElementById('startContestBtn').style.display = 'none';
             document.getElementById('resetFieldBtn').style.display = 'none';
+            document.getElementById('resetRackBtn').style.display = 'block';
             document.getElementById('turnBanner').style.display = 'none';
           }
           try { localStorage.setItem('myColor', myColor); } catch {}
@@ -2347,6 +2426,11 @@ function initApp() {
     wsSend({ t: 'resetField' });
     toast('🔄 Field reset!');
   };
+  const resetRackBtn = document.getElementById('resetRackBtn');
+  if (resetRackBtn) resetRackBtn.onclick = () => {
+    wsSend({ t: 'resetRack' });
+    toast('🎱 9-Ball Rack Reset!');
+  };
 }
 
 if (document.readyState === 'loading') {
@@ -2564,6 +2648,7 @@ function animate() {
         lastPortalSwitchTime = now;
         document.getElementById('startContestBtn').style.display = 'block';
         document.getElementById('resetFieldBtn').style.display = 'block';
+        document.getElementById('resetRackBtn').style.display = 'none';
         toast('🏟️ Entering Kuub Arena...');
       } else if (currentRoom === 'kuub' && camera.position.distanceTo(ballPortalMesh.position) < 2.0) {
         wsSend({ t: 'switchRoom', room: 'ball' });
@@ -2571,8 +2656,9 @@ function animate() {
         lastPortalSwitchTime = now;
         document.getElementById('startContestBtn').style.display = 'none';
         document.getElementById('resetFieldBtn').style.display = 'none';
+        document.getElementById('resetRackBtn').style.display = 'block';
         document.getElementById('turnBanner').style.display = 'none';
-        toast('⚽ Returning to Ball-Room...');
+        toast('🎱 Entering 9-Ball Room...');
       }
     }
 

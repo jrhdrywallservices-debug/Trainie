@@ -37,26 +37,53 @@ const paintFd = fs.openSync(paintFile, 'a');
 
 
 
-const BALL_COLORS = ['#ffe900', '#00f0ff', '#ff2d95', '#39ff14', '#ff8c00', '#16854b', '#ff3131', '#171717', '#ffffff'];
-const D = BALL_RADIUS * 2.05;
-const R = BALL_RADIUS * 1.05;
-const Z0 = -2.0;
-
-const cluster = [
-  {x: 0, z: Z0},
-  {x: -R, z: Z0 + D}, {x: R, z: Z0 + D},
-  {x: -R*2, z: Z0 + D*2}, {x: 0, z: Z0 + D*2}, {x: R*2, z: Z0 + D*2},
-  {x: -R, z: Z0 + D*3}, {x: R, z: Z0 + D*3},
-  {x: 0, z: Z0 + D*4}
+const NINE_BALL_CONFIG = [
+  { num: 1, color: '#ffe900' },
+  { num: 2, color: '#0066ff' },
+  { num: 3, color: '#ff3131' },
+  { num: 4, color: '#9933ff' },
+  { num: 5, color: '#ff6600' },
+  { num: 6, color: '#00cc44' },
+  { num: 7, color: '#880000' },
+  { num: 8, color: '#171717' },
+  { num: 9, color: '#ffe900', stripe: true },
 ];
 
-const balls = BALL_COLORS.map((color, i) => ({
-  i, color,
-  pos: { x: cluster[i].x, y: BALL_RADIUS, z: cluster[i].z },
-  vel: { x: 0, y: 0, z: 0 },
-  awake: false,
-  heldBy: null
-}));
+let balls = [];
+
+function reset9BallRack() {
+  const D = BALL_RADIUS * 2.05;
+  const R = BALL_RADIUS * 1.05;
+  const Z0 = -2.0;
+
+  const cluster = [
+    { x: 0, z: Z0 },                 // Row 1 (1-ball)
+    { x: -R, z: Z0 + D },            // Row 2
+    { x: R, z: Z0 + D },             // Row 2
+    { x: -R * 2, z: Z0 + D * 2 },    // Row 3
+    { x: 0, z: Z0 + D * 2 },         // Row 3 Center (9-ball!)
+    { x: R * 2, z: Z0 + D * 2 },     // Row 3
+    { x: -R, z: Z0 + D * 3 },        // Row 4
+    { x: R, z: Z0 + D * 3 },         // Row 4
+    { x: 0, z: Z0 + D * 4 }          // Row 5
+  ];
+
+  const nums = [1, 2, 3, 4, 9, 5, 6, 7, 8];
+  balls = nums.map((num, i) => {
+    const cfg = NINE_BALL_CONFIG.find(c => c.num === num);
+    return {
+      i,
+      num: cfg.num,
+      color: cfg.color,
+      stripe: !!cfg.stripe,
+      pos: { x: cluster[i].x, y: BALL_RADIUS, z: cluster[i].z },
+      vel: { x: 0, y: 0, z: 0 },
+      awake: false,
+      removed: false
+    };
+  });
+}
+reset9BallRack();
 
 const ANNEX = { minX: -ROOM.halfW - 3.4, minZ: ROOM.halfD - 3.4, maxZ: ROOM.halfD };
 
@@ -250,11 +277,22 @@ function stepBall(b, events) {
     }
   }
 
-  if (inPocket) {
+  if (inPocket && !b.removed) {
+    b.removed = true;
     b.awake = false;
     b.vel.x = b.vel.y = b.vel.z = 0;
     b.pos.y = -10; // sink it
-    events.push({ i: b.i, x: b.pos.x, y: 0.1, z: b.pos.z, s: 5, pocket: true });
+    events.push({ i: b.i, x: b.pos.x, y: 0.1, z: b.pos.z, s: 5, pocket: true, num: b.num });
+
+    if (b.num === 9) {
+      broadcast({ t: 'toast', message: '🎉 THE 9-BALL WAS SUNK! RACK COMPLETE!' }, null, 'ball');
+      setTimeout(() => {
+        reset9BallRack();
+        broadcast({ t: 'balls', b: balls.map(b => ({ i: b.i, pos: b.pos, vel: b.vel, removed: b.removed })) }, null, 'ball');
+      }, 4000);
+    } else {
+      broadcast({ t: 'toast', message: `🎱 ${b.num}-ball pocketed!` }, null, 'ball');
+    }
     return;
   }
 
@@ -770,6 +808,13 @@ wss.on('connection', (ws) => {
         broadcastKuubSticks();
         broadcastContestStatus();
         broadcast({ t: 'resetContestClient' }, null, 'kuub');
+        break;
+      }
+      case 'resetRack': {
+        if (p.room !== 'ball') break;
+        reset9BallRack();
+        broadcast({ t: 'balls', b: balls.map(b => ({ i: b.i, pos: b.pos, vel: b.vel, removed: b.removed })) }, null, 'ball');
+        broadcast({ t: 'toast', message: '🎱 9-Ball Rack Reset!' }, null, 'ball');
         break;
       }
       case 'toss': {
