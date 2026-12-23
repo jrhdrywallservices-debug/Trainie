@@ -717,20 +717,11 @@ wss.on('connection', (ws) => {
           const z = Math.max(-ROOM.halfD, Math.min(ROOM.halfD, msg.pos.z));
           const minX = z >= ANNEX.minZ && z <= ANNEX.maxZ ? ANNEX.minX : -ROOM.halfW;
 
-          if (Date.now() - (p.lastDash || 0) < (p.dashDuration || 500)) {
-            // Apply cue ball dash velocity
-            p.pos.x += p.velX * DT;
-            p.pos.z += p.velZ * DT;
-            p.pos.x = Math.max(minX, Math.min(ROOM.halfW, p.pos.x));
-            p.pos.z = Math.max(-ROOM.halfD, Math.min(ROOM.halfD, p.pos.z));
-          } else {
-            p.velX = 0; p.velZ = 0;
-            p.pos = {
-              x: Math.max(minX, Math.min(ROOM.halfW, msg.pos.x)),
-              y: Math.max(0, Math.min(ROOM.height, msg.pos.y)),
-              z,
-            };
-          }
+          p.pos = {
+            x: Math.max(minX, Math.min(ROOM.halfW, msg.pos.x)),
+            y: Math.max(0, Math.min(ROOM.height, msg.pos.y)),
+            z,
+          };
           p.ry = Number(msg.ry) || 0;
           broadcast({ t: 'playerMoved', id, pos: p.pos, ry: p.ry }, id, p.room);
         }
