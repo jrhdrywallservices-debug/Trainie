@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.139";
+    content: "v1.0.140";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -518,6 +518,12 @@ const targetCircleMesh = new THREE.Mesh(targetCircleGeo, targetCircleMat);
 targetCircleMesh.rotation.x = -Math.PI / 2;
 targetCircleMesh.position.y = 0.02;
 targetCircleMesh.visible = false;
+
+const cueTargetGeo = new THREE.RingGeometry(0.08, 0.16, 32);
+const cueTargetMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, side: THREE.DoubleSide, transparent: true, opacity: 0.95 });
+const cueTargetMesh = new THREE.Mesh(cueTargetGeo, cueTargetMat);
+cueTargetMesh.visible = false;
+scene.add(cueTargetMesh);
 
 const centerDot = new THREE.Mesh(
   new THREE.CircleGeometry(0.12, 16),
