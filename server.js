@@ -75,8 +75,6 @@ let activeThrowerId = null;
 let activeThrowerTeam = 0;
 let contestState = 'selecting'; // 'selecting', 'active', 'over'
 let contestWinner = null;
-let kingWeakTeam1 = false;
-let kingWeakTeam2 = false;
 
 function resetKuubs() {
   kuubBlocks = [];
@@ -85,8 +83,6 @@ function resetKuubs() {
   contestWinner = null;
   activeThrowerId = null;
   activeThrowerTeam = 0;
-  kingWeakTeam1 = false;
-  kingWeakTeam2 = false;
 
   // 3 Large Red Player Select mushrooms for Team 1 (z = -5.9)
   for (let i = 0; i < 3; i++) {
@@ -460,17 +456,6 @@ setInterval(() => {
                 thrower.level = (thrower.level || 0) + 1;
                 send(thrower.ws, { t: 'levelUp', level: thrower.level });
               }
-
-              const t1Cleared = kuubBlocks.slice(5, 10).every(b => b.removed);
-              if (t1Cleared && !kingWeakTeam1) {
-                kingWeakTeam1 = true;
-                broadcast({ t: 'kingWeak', team: 1, message: '👑 TEAM 1 ELIMINATED ALL 5 SOLDIERS! THE KING IS WEAK!' }, null, 'kuub');
-              }
-              const t2Cleared = kuubBlocks.slice(0, 5).every(b => b.removed);
-              if (t2Cleared && !kingWeakTeam2) {
-                kingWeakTeam2 = true;
-                broadcast({ t: 'kingWeak', team: 2, message: '👑 TEAM 2 ELIMINATED ALL 5 SOLDIERS! THE KING IS WEAK!' }, null, 'kuub');
-              }
             }
           }
           s.active = false;
@@ -592,6 +577,24 @@ wss.on('connection', (ws) => {
     if (msg.t === 'join' && !joined) {
       joined = true;
       const name = String(msg.name || 'Guest').slice(0, 20) || 'Guest';
+
+      if (name !== 'Guest') {
+        for (const [existingId, p] of players.entries()) {
+          if (p.name === name) {
+            try { p.ws.close(); } catch {}
+            players.delete(existingId);
+            broadcast({ t: 'playerLeft', id: existingId });
+
+            // Clean up selections if they held any
+            for (let i = 0; i < 6; i++) {
+              if (slotOwners[i] === existingId) {
+                slotOwners[i] = null;
+              }
+            }
+          }
+        }
+      }
+
       const color = NEON_COLORS[id % NEON_COLORS.length];
       const angle = Math.random() * Math.PI * 2;
       const roomName = msg.room === 'kuub' ? 'kuub' : 'ball';

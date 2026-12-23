@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.105";
+    content: "v1.0.107";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -458,7 +458,6 @@ ballPortalMesh.rotation.y = -Math.PI / 2;
 kuubGroup.add(ballPortalMesh);
 
 let activeThrowerPos = null;
-let isKingWeak = false;
 
 // ---------- Kuub Game Arena ----------
 function buildMushroomKuub(team = 1, isLarge = false) {
@@ -1249,22 +1248,7 @@ function playBoingSfx(x, z, mega) {
   });
 }
 
-function playKingWeakSfx() {
-  sfx(ctx => {
-    const t = ctx.currentTime;
-    [392.00, 523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, t + idx * 0.1);
-      gain.gain.setValueAtTime(0.35, t + idx * 0.1);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.1 + 0.4);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(t + idx * 0.1);
-      osc.stop(t + idx * 0.1 + 0.45);
-    });
-  });
-}
+
 
 // ---------- Particle bursts ----------
 const bursts = [];
@@ -2236,7 +2220,6 @@ function connect(name) {
       }
       case 'resetContestClient': {
         playerLevel = 0;
-        isKingWeak = false;
         for (const mesh of kuubStickMeshes.values()) scene.remove(mesh);
         kuubStickMeshes.clear();
         const overlay = document.getElementById('gameOverOverlay');
@@ -2244,20 +2227,7 @@ function connect(name) {
         toast('⚔️ New Contest Started! All blocks & skill levels reset!');
         break;
       }
-      case 'kingWeak': {
-        toast(msg.message);
-        playKingWeakSfx();
-        isKingWeak = true;
-        const banner = document.getElementById('turnBanner');
-        if (banner) {
-          banner.style.display = 'block';
-          banner.textContent = msg.message;
-          banner.style.borderColor = '#ffe900';
-          banner.style.color = '#ffe900';
-          banner.style.boxShadow = '0 0 25px #ffe900';
-        }
-        break;
-      }
+
       case 'playerCount': {
         if (kuubPortalMesh) {
           kuubPortalMesh.visible = msg.count >= 2;
@@ -2630,15 +2600,7 @@ function animate() {
       }
     }
 
-    // Make King pulsate gold when weak
-    if (isKingWeak && kuubMeshes.has(10)) {
-      const kingMesh = kuubMeshes.get(10);
-      if (kingMesh && kingMesh.children[1]) {
-        const pulse = 0.5 + Math.sin(now * 0.008) * 0.5;
-        kingMesh.children[1].material.emissive.setHex(0xffe900);
-        kingMesh.children[1].material.emissiveIntensity = 0.5 + pulse * 1.5;
-      }
-    }
+
 
     // Remote player interpolation + googly eye jiggle
     const tSec = now / 1000;
