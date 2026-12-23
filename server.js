@@ -233,7 +233,7 @@ function broadcastContestStatus() {
 const GRAVITY = -22;
 const BOUNCE = 0.90;
 const AIR_FRICTION = 0.998;
-const GROUND_FRICTION = 0.988;
+const GROUND_FRICTION = 0.995;
 const DT = 1 / 30;
 
 function stepBall(b, events) {
@@ -1034,19 +1034,19 @@ wss.on('connection', (ws) => {
 
       case 'kickCue': {
         if (p.room !== 'ball') break;
-        const targetX = Number(msg.target?.x) || p.pos.x;
-        const targetZ = Number(msg.target?.z) || (p.pos.z - 5);
-        const dx = targetX - p.pos.x;
-        const dz = targetZ - p.pos.z;
-        const dist = Math.hypot(dx, dz);
-        const len = dist || 1;
-        const speed = msg.speed ? Number(msg.speed) : (24.0 + Math.random() * 14.0);
+        const ballNum = Number(msg.targetBallNum);
+        const targetBall = balls.find(b => b.num === ballNum && !b.removed);
+        if (targetBall) {
+          const nx = Number(msg.nx) || 0;
+          const nz = Number(msg.nz) || -1;
+          const speed = Math.max(16, Math.min(50, Number(msg.speed) || 36.0));
 
-        p.velX = (dx / len) * speed;
-        p.velZ = (dz / len) * speed;
-        p.cuePower = speed;
-        p.dashDuration = Math.min(650, Number(msg.duration) || 400);
-        p.lastDash = Date.now();
+          targetBall.vel.x = nx * speed;
+          targetBall.vel.z = nz * speed;
+          targetBall.awake = true;
+
+          broadcast({ t: 'balls', b: [{ i: targetBall.i, pos: targetBall.pos, vel: targetBall.vel }] }, null, 'ball');
+        }
         break;
       }
 
