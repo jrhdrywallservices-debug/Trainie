@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.143";
+    content: "v1.0.144";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -456,20 +456,22 @@ scene.add(pocketsGroup);
 
 const balls = NINE_BALL_DEFS.map((def, i) => {
   const tex = create9BallTexture(def.num, def.colorHex, def.stripe);
+  const isEight = def.num === 8;
+  const isCue = def.num === 0;
   const mesh = new THREE.Mesh(
     new THREE.SphereGeometry(BALL_RADIUS, 32, 24),
     new THREE.MeshStandardMaterial({
       map: tex,
       roughness: 0.25,
       metalness: 0.1,
-      emissive: def.lightColor,
-      emissiveIntensity: 0.45
+      emissive: isEight ? 0x111111 : (isCue ? 0xffffff : def.lightColor),
+      emissiveIntensity: isEight ? 0.05 : (isCue ? 0.25 : 0.45)
     })
   );
-  const light = new THREE.PointLight(def.lightColor, 3.2, 5.0);
+  const light = new THREE.PointLight(def.lightColor, isEight ? 0.8 : (isCue ? 1.5 : 3.2), 5.0);
   mesh.add(light);
   scene.add(mesh);
-  return { mesh, target: { pos: mesh.position.clone(), vel: new THREE.Vector3() }, heldBy: null };
+  return { i, num: def.num, mesh, target: { pos: mesh.position.clone(), vel: new THREE.Vector3() }, heldBy: null };
 });
 
 // ---------- Frog Hat ----------
