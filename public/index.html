@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.168";
+    content: "v1.0.169";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -357,6 +357,7 @@ const ANNEX = { minX: -ROOM.halfW - 3.4, maxX: -ROOM.halfW, minZ: ROOM.halfD - 3
 const DOOR = { z0: ROOM.halfD - 2.8, z1: ROOM.halfD - 1.0, height: 2.3 };
 const EYE = 1.6;
 const HOVER_EYE = 5.52; // 20% higher jump deck elevation (5.52m)
+const TOP_VIEW_EYE = 22.0; // Full Field Overhead Top View (22m)
 const WALK_SPEED = 5.2;
 const SPRINT_SPEED = 8.5;
 const JUMP_FORCE = 16.5;
@@ -365,7 +366,39 @@ const ACCEL = 38.0;
 const FRICTION = 16.0;
 const MOUSE_SENS = 0.0020;
 let isGrounded = true;
-let isHovering = false; // Tracks if player is holding the jump button to hover
+let isHovering = false;
+let viewMode = 0; // 0 = Ground, 1 = Float Deck, 2 = Overhead Top View, 3 = Return Float Deck
+let savedYaw = 0, savedPitch = 0, savedPosX = 0, savedPosZ = 0;
+
+function cycleViewMode() {
+  viewMode = (viewMode + 1) % 4;
+
+  if (viewMode === 1) {
+    isGrounded = false;
+    isHovering = true;
+    toast('🚁 Float Deck View (5.52m)');
+  } else if (viewMode === 2) {
+    savedYaw = yaw;
+    savedPitch = pitch;
+    savedPosX = pos.x;
+    savedPosZ = pos.z;
+    isGrounded = false;
+    isHovering = true;
+    toast('🛰️ Full Field Overhead Top View (22m)');
+  } else if (viewMode === 3) {
+    yaw = savedYaw;
+    pitch = savedPitch;
+    pos.x = savedPosX;
+    pos.z = savedPosZ;
+    isGrounded = false;
+    isHovering = true;
+    toast('🚁 Returned to Float Deck View (5.52m)');
+  } else {
+    isHovering = false;
+    isGrounded = false;
+    toast('🚶 Ground Level');
+  }
+}
 let playerVy = 0;
 const currentVel = new THREE.Vector3();
 const cueDashVel = new THREE.Vector3();
@@ -688,29 +721,100 @@ function buildMushroomKuub(team = 1, isLarge = false) {
 
 function buildBroccoliKing() {
   const g = new THREE.Group();
+
+  // 1. Taller & Thicker Metallic Gold Stem
+  const stemMat = new THREE.MeshStandardMaterial({
+    color: 0xffd700,
+    roughness: 0.2,
+    metalness: 0.7,
+    emissive: 0xffaa00,
+    emissiveIntensity: 0.6
+  });
   const stem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.14, 0.16, 0.4, 12),
-    new THREE.MeshStandardMaterial({ color: 0x39ff14, roughness: 0.6 })
+    new THREE.CylinderGeometry(0.22, 0.26, 0.70, 16),
+    stemMat
   );
-  stem.position.y = 0.2;
-  const crown = new THREE.Mesh(
-    new THREE.DodecahedronGeometry(0.28, 1),
-    new THREE.MeshStandardMaterial({ color: 0x16854b, roughness: 0.5, emissive: 0x16854b, emissiveIntensity: 0.4 })
+  stem.position.y = 0.35;
+
+  // 2. Large Royal Emerald King Head Cap
+  const capMat = new THREE.MeshStandardMaterial({
+    color: 0x00f0ff,
+    roughness: 0.25,
+    emissive: 0x00f0ff,
+    emissiveIntensity: 0.8
+  });
+  const cap = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(0.48, 1),
+    capMat
   );
-  crown.position.y = 0.45;
+  cap.position.y = 0.85;
+
+  // 3. 3D GOLDEN CROWN (5 Spiked Crown with Jewels sitting on top of King cap!)
+  const crownGroup = new THREE.Group();
+  const crownBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.36, 0.34, 0.12, 16, 1, true),
+    new THREE.MeshStandardMaterial({
+      color: 0xffd700,
+      metalness: 0.9,
+      roughness: 0.1,
+      emissive: 0xffd700,
+      emissiveIntensity: 1.2,
+      side: THREE.DoubleSide
+    })
+  );
+  crownBase.position.y = 1.25;
+  crownGroup.add(crownBase);
+
+  const numSpikes = 5;
+  for (let i = 0; i < numSpikes; i++) {
+    const ang = (i / numSpikes) * Math.PI * 2;
+    const spikeX = Math.sin(ang) * 0.34;
+    const spikeZ = Math.cos(ang) * 0.34;
+
+    const spike = new THREE.Mesh(
+      new THREE.ConeGeometry(0.07, 0.22, 4),
+      new THREE.MeshStandardMaterial({
+        color: 0xffd700,
+        metalness: 0.9,
+        roughness: 0.1,
+        emissive: 0xffd700,
+        emissiveIntensity: 1.5
+      })
+    );
+    spike.position.set(spikeX, 1.38, spikeZ);
+    spike.rotation.y = ang;
+
+    const jewel = new THREE.Mesh(
+      new THREE.SphereGeometry(0.045, 12, 12),
+      new THREE.MeshStandardMaterial({
+        color: 0xff3131,
+        emissive: 0xff3131,
+        emissiveIntensity: 2.5
+      })
+    );
+    jewel.position.set(spikeX, 1.50, spikeZ);
+    crownGroup.add(spike, jewel);
+  }
+
+  const crownLight = new THREE.PointLight(0xffd700, 6.0, 8.0);
+  crownLight.position.y = 1.45;
+  crownGroup.add(crownLight);
+
+  // 4. Expression Googly Eyes
   const eyes = [];
-  [-0.08, 0.08].forEach(x => {
-    const eye = new THREE.Mesh(new THREE.CircleGeometry(0.04, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    eye.position.set(x, 0.50, -0.26);
+  [-0.14, 0.14].forEach(x => {
+    const eye = new THREE.Mesh(new THREE.CircleGeometry(0.07, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    eye.position.set(x, 0.90, -0.44);
     eye.rotation.y = Math.PI;
-    const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.02, 8), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.035, 12), new THREE.MeshBasicMaterial({ color: 0x000000 }));
     pupil.position.set(0, 0, 0.002);
     eye.add(pupil);
     g.add(eye);
     eyes.push(eye);
   });
-  g.add(stem, crown);
-  g.userData = { eyes };
+
+  g.add(stem, cap, crownGroup);
+  g.userData = { eyes, capMat };
   return g;
 }
 
@@ -896,7 +1000,89 @@ function clampPlayer(p, r = 0.4) {
   }
 }
 
-// ---------- Mirror (inside the dressing room) ----------
+// ---------- Mirror & Silly Costume Pedestals (the dressing room) ----------
+function buildSillyHatMesh(type) {
+  if (!type) return null;
+  const g = new THREE.Group();
+
+  if (type === 'tophat') {
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 16), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.3 }));
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.19, 0.35, 16), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.3 }));
+    crown.position.y = 0.18;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.202, 0.201, 0.06, 16), new THREE.MeshStandardMaterial({ color: 0xff2d95, emissive: 0xff2d95, emissiveIntensity: 1.2 }));
+    band.position.y = 0.06;
+    g.add(brim, crown, band);
+  } else if (type === 'cowboy') {
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.36, 0.04, 16), new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 0.7 }));
+    brim.scale.set(1.1, 1, 1.4);
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.24, 16), new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 0.7 }));
+    crown.position.y = 0.13;
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.04), new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.9, emissive: 0xffd700 }));
+    star.position.set(0, 0.14, -0.21);
+    g.add(brim, crown, star);
+  } else if (type === 'crown') {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.18, 0.08, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.9, emissive: 0xffd700, emissiveIntensity: 1.2, side: THREE.DoubleSide }));
+    g.add(base);
+    for (let i = 0; i < 4; i++) {
+      const ang = (i / 4) * Math.PI * 2;
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 4), new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.9, emissive: 0xffd700, emissiveIntensity: 1.5 }));
+      spike.position.set(Math.sin(ang) * 0.18, 0.11, Math.cos(ang) * 0.18);
+      g.add(spike);
+    }
+  } else if (type === 'wizard') {
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.03, 16), new THREE.MeshStandardMaterial({ color: 0x6945a3, roughness: 0.5 }));
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 16), new THREE.MeshStandardMaterial({ color: 0x6945a3, roughness: 0.5 }));
+    cone.position.y = 0.28;
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x00f0ff, emissiveIntensity: 2.0 }));
+    star.position.set(0, 0.28, -0.16);
+    g.add(brim, cone, star);
+  } else if (type === 'mustache') {
+    const stacheMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 });
+    const leftSide = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.035, 8, 16, Math.PI), stacheMat);
+    leftSide.position.set(-0.08, 0, 0);
+    leftSide.rotation.z = -0.3;
+    const rightSide = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.035, 8, 16, Math.PI), stacheMat);
+    rightSide.position.set(0.08, 0, 0);
+    rightSide.rotation.z = Math.PI + 0.3;
+    g.add(leftSide, rightSide);
+  } else if (type === 'eyelashes') {
+    const lashMat = new THREE.MeshBasicMaterial({ color: 0xff2d95 });
+    [-0.10, 0.10].forEach(x => {
+      for (let l = -2; l <= 2; l++) {
+        const lash = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.05, 0.012), lashMat);
+        lash.position.set(x + l * 0.02, 0.04, 0);
+        lash.rotation.z = l * 0.2;
+        lash.rotation.x = -0.4;
+        g.add(lash);
+      }
+    });
+  }
+  return g;
+}
+
+const COSTUME_PEDESTALS = [
+  { type: 'tophat', name: 'Neon Top Hat', icon: '🎩', x: -12.8, z: 13.2 },
+  { type: 'cowboy', name: 'Cowboy Hat', icon: '🤠', x: -11.2, z: 13.2 },
+  { type: 'crown', name: 'Royal Crown', icon: '👑', x: -12.8, z: 14.5 },
+  { type: 'wizard', name: 'Wizard Hat', icon: '🧙‍♂️', x: -11.2, z: 14.5 },
+  { type: 'mustache', name: 'Handlebar Mustache', icon: '🥸', x: -12.8, z: 15.8 },
+  { type: 'eyelashes', name: 'Glam Eyelashes', icon: '👁️', x: -11.2, z: 15.8 }
+];
+
+let myHat = null;
+const pedestalMat = new THREE.MeshStandardMaterial({ color: 0x2c1850, roughness: 0.4, metalness: 0.6 });
+COSTUME_PEDESTALS.forEach(p => {
+  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.40, 0.70, 16), pedestalMat);
+  pedestal.position.set(p.x, 0.35, p.z);
+  scene.add(pedestal);
+
+  const displayGroup = buildSillyHatMesh(p.type);
+  if (displayGroup) {
+    displayGroup.position.set(p.x, p.type === 'mustache' || p.type === 'eyelashes' ? 0.95 : 0.72, p.z);
+    displayGroup.rotation.y = Math.PI;
+    scene.add(displayGroup);
+  }
+});
 const mirrorGroup = new THREE.Group();
 const MIRROR = { w: 1.1, h: 1.7 };
 const mirror = new Reflector(new THREE.PlaneGeometry(MIRROR.w, MIRROR.h), {
@@ -1772,14 +1958,8 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && !paintPanel.hidden) { setPaintPanel(false); return; }
   if (e.target.closest('input, button') || !paintPanel.hidden) return;
   keys[e.code] = true;
-  if (e.code === 'Space' && (isGrounded || pos.y === HOVER_EYE)) {
-    if (isGrounded) {
-      playerVy = JUMP_FORCE;
-      isGrounded = false;
-      isHovering = true; // Toggle ON
-    } else if (isHovering && pos.y === HOVER_EYE) {
-      isHovering = false; // Toggle OFF
-    }
+  if (e.code === 'Space') {
+    cycleViewMode();
     e.preventDefault();
   }
   if (e.code === 'KeyB') { setPaintPanel(true); return; }
@@ -2237,16 +2417,11 @@ function setupTouch() {
     tryKick();
   }, { passive: false });
 
-  document.getElementById('jumpBtn')?.addEventListener('touchstart', e => {
-    e.preventDefault();
-    if (isGrounded) {
-      playerVy = JUMP_FORCE;
-      isGrounded = false;
-      isHovering = true; // Toggle ON
-    } else if (isHovering && pos.y === HOVER_EYE) {
-      isHovering = false; // Toggle OFF
-    }
-  }, { passive: false });
+  const jumpBtn = document.getElementById('jumpBtn');
+  if (jumpBtn) {
+    jumpBtn.addEventListener('touchstart', e => { e.preventDefault(); cycleViewMode(); }, { passive: false });
+    jumpBtn.addEventListener('click', e => { e.preventDefault(); cycleViewMode(); });
+  }
 
   document.getElementById('grabBtn')?.addEventListener('touchstart', e => {
     e.preventDefault();
@@ -2633,6 +2808,19 @@ function connect(name) {
         if (r) applyBodyPaintImage(r, msg.img);
         break;
       }
+      case 'hatEquipped': {
+        const r = remotes.get(msg.id);
+        if (r) {
+          if (r.hatMesh) r.group.remove(r.hatMesh);
+          const hatMesh = buildSillyHatMesh(msg.hat);
+          if (hatMesh) {
+            if (msg.hat === 'tophat' || msg.hat === 'cowboy' || msg.hat === 'crown' || msg.hat === 'wizard') hatMesh.position.y = 2.15;
+            r.group.add(hatMesh);
+            r.hatMesh = hatMesh;
+          }
+        }
+        break;
+      }
       case 'signal': handleSignalMessage(msg.from, msg.signal); break;
       case 'speaking': {
         const r = remotes.get(msg.id);
@@ -3017,12 +3205,20 @@ function animate() {
       clampPlayer(pos);
     }
 
-    // Gravity & Vertical Jumping & Hovering
-    if (isHovering) {
-      // Smoothly ascend and clamp to HOVER_EYE height
+    // Gravity & Vertical Jumping & Hovering / Overhead Top View
+    if (viewMode === 2) {
+      // 2. Full Field Overhead Top View (22.0m height, looking straight down)
       playerVy = 0;
-      pos.y = Math.min(HOVER_EYE, pos.y + 12.0 * dt);
+      pos.x = THREE.MathUtils.lerp(pos.x, 0, dt * 8);
+      pos.z = THREE.MathUtils.lerp(pos.z, 0, dt * 8);
+      pos.y = THREE.MathUtils.lerp(pos.y, TOP_VIEW_EYE, dt * 8);
+      pitch = THREE.MathUtils.lerp(pitch, -Math.PI / 2 + 0.01, dt * 8);
+    } else if (viewMode === 1 || viewMode === 3) {
+      // 1 & 3. Float Deck View (5.52m height)
+      playerVy = 0;
+      pos.y = THREE.MathUtils.lerp(pos.y, HOVER_EYE, dt * 10);
     } else if (!isGrounded || pos.y > EYE) {
+      // 0. Ground Level & Gravity Descent
       playerVy += PLAYER_GRAVITY * dt;
       pos.y += playerVy * dt;
       if (pos.y <= EYE) {
@@ -3045,12 +3241,26 @@ function animate() {
     camera.rotateY(yaw);
     camera.rotateX(pitch);
 
-    // Mirror prompt when close enough to use it
+    // Mirror prompt & Silly Costume Pedestals when close enough
     const nm = nearMirror();
     if (nm !== wasNearMirror) {
       wasNearMirror = nm;
       if (IS_TOUCH) document.getElementById('mirrorBtn').hidden = !nm;
       else document.getElementById('mirrorHint').style.display = nm ? 'block' : 'none';
+    }
+
+    if (nm) {
+      for (const p of COSTUME_PEDESTALS) {
+        const dx = pos.x - p.x;
+        const dz = pos.z - p.z;
+        if (dx * dx + dz * dz < 1.1 * 1.1) {
+          if (myHat !== p.type) {
+            myHat = p.type;
+            wsSend({ t: 'equipHat', hat: myHat });
+            toast(`${p.icon} Equipped ${p.name}!`);
+          }
+        }
+      }
     }
 
     // Send movement at ~15 Hz when changed
