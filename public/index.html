@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.163";
+    content: "v1.0.164";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -3012,9 +3012,11 @@ function animate() {
       }
     }
 
-    // Bump knockback
+    // Bump knockback (floor level only, ignore while hovering!)
     if (bumpVel.lengthSq() > 0.0004) {
-      pos.addScaledVector(bumpVel, dt);
+      if (!isHovering && pos.y <= EYE + 0.5) {
+        pos.addScaledVector(bumpVel, dt);
+      }
       bumpVel.multiplyScalar(Math.exp(-5 * dt));
       clampPlayer(pos);
     }

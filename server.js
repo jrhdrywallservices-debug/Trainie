@@ -453,8 +453,8 @@ setInterval(() => {
       }
     }
 
-    // player grabs the frog hat by walking over it
-    if (!frog.wearer && frog.y < 1.6) {
+    // player grabs the frog hat by walking over it (ground level only!)
+    if (!frog.wearer && frog.y < 1.6 && (!p.pos.y || p.pos.y <= 0.8)) {
       const fdx = p.pos.x - frog.x;
       const fdz = p.pos.z - frog.z;
       if (fdx * fdx + fdz * fdz < 1.8 * 1.8) {
@@ -653,12 +653,14 @@ setInterval(() => {
     }
   }
 
-  // player bumps
+  // player bumps (ground level only, skip hovering players!)
   const ps = [...players.values()];
   const now = Date.now();
   for (let i = 0; i < ps.length; i++) {
     for (let j = i + 1; j < ps.length; j++) {
       const a = ps[i], c = ps[j];
+      if ((a.pos.y && a.pos.y > 0.8) || (c.pos.y && c.pos.y > 0.8)) continue; // No floor collisions while hovering!
+
       const dx = a.pos.x - c.pos.x;
       const dz = a.pos.z - c.pos.z;
       if (dx * dx + dz * dz > 0.9 * 0.9) continue;
