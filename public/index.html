@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.158";
+    content: "v1.0.160";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -68,14 +68,15 @@
     box-shadow: 0 0 6px #fff; display: none; pointer-events: none;
   }
   #toast {
-    position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 6;
-    background: #0a0514dd; border: 1px solid #2c1850; border-radius: 8px;
-    padding: 8px 16px; font-size: 14px; color: #e8e8ff; display: none;
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 160;
+    background: rgba(10, 5, 20, 0.92); border: 1px solid #ff2d95; border-radius: 8px;
+    padding: 8px 18px; font-size: 14px; color: #fff; display: none; text-align: center;
+    box-shadow: 0 0 16px rgba(255, 45, 149, 0.4); max-width: 90vw; pointer-events: none;
   }
   canvas { touch-action: none; }
   .touch-ui { display: none; }
   body.touch #hud { display: none !important; }
-  body.touch #toast { top: 60px; }
+  body.touch #toast { top: 14px; }
   body.joined .touch-ui { display: block; }
   #joy {
     position: fixed; left: 22px; bottom: 26px; width: 124px; height: 124px;
@@ -135,16 +136,17 @@
   #chatInputOverlay button.cancel { background: #333; border: 1px solid #555; }
 
   #chatDisplay {
-    position: fixed; left: 16px; top: 70px; z-index: 4; display: flex; flex-direction: column;
-    gap: 4px; pointer-events: none; width: 320px; max-width: calc(100vw - 32px);
+    position: fixed; left: 16px; top: 16px; z-index: 120; display: flex; flex-direction: column;
+    gap: 6px; pointer-events: none; width: 280px; max-width: calc(45vw);
   }
-  body.touch #chatDisplay { top: 95px; }
-  body.swap-touch #chatDisplay { left: auto; right: 16px; }
+  body.touch #chatDisplay { top: 58px; left: 14px; width: 240px; }
+  body.swap-touch #chatDisplay { left: auto; right: 14px; }
 
   .chat-msg {
-    font-size: 13px; color: #fff; background: rgba(0,0,0,0.5); padding: 4px 8px;
-    border-radius: 4px; border-left: 3px solid #ff2d95; text-shadow: 1px 1px 2px #000;
-    word-wrap: break-word; animation: fadein 0.2s ease-out; transition: opacity 1s ease-out;
+    font-size: 12px; line-height: 1.4; color: #fff; background: rgba(10, 5, 24, 0.82);
+    padding: 6px 10px; border-radius: 6px; border-left: 3px solid #ff2d95;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.6); backdrop-filter: blur(4px);
+    word-wrap: break-word; animation: fadein 0.2s ease-out; transition: opacity 0.8s ease-out;
   }
   @keyframes fadein { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
 
