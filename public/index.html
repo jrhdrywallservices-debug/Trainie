@@ -331,10 +331,10 @@ const ROOM = { halfW: 10, halfD: 16, height: 6 };
 const ANNEX = { minX: -ROOM.halfW - 3.4, maxX: -ROOM.halfW, minZ: ROOM.halfD - 3.4, maxZ: ROOM.halfD, height: 3.2 };
 const DOOR = { z0: ROOM.halfD - 2.8, z1: ROOM.halfD - 1.0, height: 2.3 };
 const EYE = 1.6;
-const HOVER_EYE = 3.68; // 130% higher camera elevation (1.6 * 2.3 = 3.68)
+const HOVER_EYE = 4.60; // 25% higher hover camera elevation (4.60m)
 const WALK_SPEED = 5.2;
 const SPRINT_SPEED = 8.5;
-const JUMP_FORCE = 12.0;
+const JUMP_FORCE = 14.5;
 const PLAYER_GRAVITY = -34.0;
 const ACCEL = 38.0;
 const FRICTION = 16.0;
@@ -1844,7 +1844,36 @@ if (chatBtn) {
   chatBtn.addEventListener('click', e => { e.preventDefault(); openChatInput(); });
 }
 
+function playChatChimeSfx(isPrivate) {
+  sfx(ctx => {
+    const t = ctx.currentTime;
+
+    // Note 1 (E6 / G6)
+    const o1 = ctx.createOscillator();
+    const g1 = ctx.createGain();
+    o1.type = 'sine';
+    o1.frequency.setValueAtTime(isPrivate ? 1567.98 : 1318.51, t);
+    g1.gain.setValueAtTime(0.22, t);
+    g1.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    o1.connect(g1).connect(ctx.destination);
+    o1.start(t);
+    o1.stop(t + 0.2);
+
+    // Note 2 (B6 / C7) - 60ms delay
+    const o2 = ctx.createOscillator();
+    const g2 = ctx.createGain();
+    o2.type = 'sine';
+    o2.frequency.setValueAtTime(isPrivate ? 2093.00 : 1975.53, t + 0.06);
+    g2.gain.setValueAtTime(0.28, t + 0.06);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+    o2.connect(g2).connect(ctx.destination);
+    o2.start(t + 0.06);
+    o2.stop(t + 0.3);
+  });
+}
+
 function displayChatMessage(name, text, isPrivate) {
+  playChatChimeSfx(isPrivate);
   const msgEl = document.createElement('div');
   msgEl.className = 'chat-msg';
   msgEl.innerHTML = `<b style="color:${isPrivate?'#ffe900':'#00f0ff'}">${isPrivate?'[Private] ':''}${name}:</b> ${text}`;
