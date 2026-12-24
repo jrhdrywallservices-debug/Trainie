@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.160";
+    content: "v1.0.161";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1092,21 +1092,44 @@ function stopDubstepMusic() {
 }
 
 function startMusic(music) {
-  startDubstepMusic();
+  if (music && music.url) {
+    if (musicAudio) {
+      try { musicAudio.pause(); } catch (e) {}
+      musicAudio = null;
+    }
+    musicAudio = new Audio(music.url);
+    musicAudio.loop = true;
+    musicAudio.volume = musicMuted ? 0 : 0.15; // Low background volume!
+    if (typeof music.elapsed === 'number' && music.elapsed > 0) {
+      musicAudio.currentTime = music.elapsed % 240;
+    }
+    musicAudio.play().catch(err => console.warn('Music playback warning:', err));
+  } else {
+    startDubstepMusic();
+  }
 }
 
 function stopMusic() {
+  if (musicAudio) {
+    try { musicAudio.pause(); } catch (e) {}
+    musicAudio = null;
+  }
   stopDubstepMusic();
 }
 
 function toggleMusic() {
   musicMuted = !musicMuted;
+  if (musicAudio) {
+    musicAudio.volume = musicMuted ? 0 : 0.15;
+  }
   if (dubstepGain) {
     const AC = window.AudioContext || window.webkitAudioContext;
     const ctx = AC ? new AC() : null;
-    if (ctx) dubstepGain.gain.setValueAtTime(musicMuted ? 0 : 0.4, ctx.currentTime);
+    if (ctx) dubstepGain.gain.setValueAtTime(musicMuted ? 0 : 0.15, ctx.currentTime);
   }
-  document.getElementById('musicBtn').textContent = musicMuted ? '🔇' : '🔊';
+  const btn = document.getElementById('musicBtn');
+  if (btn) btn.textContent = musicMuted ? '🔇' : '🔊';
+  toast(musicMuted ? 'Background music muted' : 'Background music playing (low volume)');
 }
 document.getElementById('musicBtn').addEventListener('click', e => {
   e.stopPropagation();
