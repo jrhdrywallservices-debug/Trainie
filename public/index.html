@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.156";
+    content: "v1.0.157";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -104,6 +104,48 @@
     z-index: 5; text-shadow: 0 0 8px #00f0ff; touch-action: none;
   }
   body.swap-touch #jumpBtn { right: auto; left: 116px; }
+
+  #chatBtn {
+    position: fixed; right: 204px; bottom: 46px; width: 72px; height: 72px;
+    border-radius: 50%; border: 2px solid #ff2d95; background: #ff2d951e;
+    color: #ff2d95; font-size: 24px; font-weight: bold;
+    z-index: 5; text-shadow: 0 0 8px #ff2d95; touch-action: none;
+  }
+  body.swap-touch #chatBtn { right: auto; left: 204px; }
+
+  #chatInputOverlay {
+    position: fixed; inset: 0; background: rgba(10,5,20,0.85); z-index: 150;
+    display: none; align-items: center; justify-content: center; flex-direction: column; gap: 12px;
+  }
+  #chatInputOverlay select {
+    width: 80%; max-width: 400px; padding: 10px 14px; font-size: 15px; border-radius: 8px;
+    border: 1px solid #00f0ff; background: #10041c; color: #00f0ff; outline: none;
+    box-shadow: 0 0 10px #00f0ff44; cursor: pointer;
+  }
+  #chatInputOverlay input {
+    width: 80%; max-width: 400px; padding: 12px; font-size: 16px; border-radius: 8px;
+    border: 1px solid #ff2d95; background: #10041c; color: #fff; outline: none;
+    box-shadow: 0 0 10px #ff2d9544;
+  }
+  #chatInputOverlay div { display: flex; gap: 10px; }
+  #chatInputOverlay button {
+    padding: 10px 20px; font-size: 16px; border-radius: 8px; border: none;
+    cursor: pointer; background: #ff2d95; color: #fff;
+  }
+  #chatInputOverlay button.cancel { background: #333; border: 1px solid #555; }
+
+  #chatDisplay {
+    position: fixed; left: 16px; bottom: 80px; z-index: 4; display: flex; flex-direction: column;
+    gap: 4px; pointer-events: none; width: 300px;
+  }
+  body.swap-touch #chatDisplay { left: auto; right: 16px; }
+
+  .chat-msg {
+    font-size: 13px; color: #fff; background: rgba(0,0,0,0.5); padding: 4px 8px;
+    border-radius: 4px; border-left: 3px solid #ff2d95; text-shadow: 1px 1px 2px #000;
+    word-wrap: break-word; animation: fadein 0.2s ease-out; transition: opacity 1s ease-out;
+  }
+  @keyframes fadein { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
 
   #grabBtn {
     position: fixed; right: 68px; bottom: 126px; width: 76px; height: 76px;
@@ -246,8 +288,21 @@
 <div id="joy" class="touch-ui"><div id="joyKnob"></div></div>
 <button id="kickBtn" class="touch-ui">KICK</button>
 <button id="jumpBtn" class="touch-ui">JUMP</button>
+<button id="chatBtn" class="touch-ui" title="Chat">💬</button>
 <button id="grabBtn" class="touch-ui" hidden>TOSS</button>
 <button id="swapControlsBtn" class="touch-ui" title="Swap Controls">↔</button>
+
+<div id="chatInputOverlay">
+  <select id="chatTargetSelect" aria-label="Recipient select"></select>
+  <input type="text" id="chatInput" maxlength="100" placeholder="Type a message..." autocomplete="off" />
+  <div>
+    <button id="chatSendBtn">Send</button>
+    <button class="cancel" id="chatCancelBtn">Cancel</button>
+  </div>
+</div>
+
+<div id="chatDisplay"></div>
+
 <section id="avatarPanel" aria-label="Avatar body paint" hidden>
   <div class="paint-heading"><h2>Body Paint</h2><button id="avatarDone" class="ed-btn">Done</button></div>
   <div id="avatarColors" aria-label="Body paint colors"></div>
@@ -1706,9 +1761,103 @@ addEventListener('keydown', e => {
 
   if (e.code === 'KeyM') toggleMusic();
   if (e.code === 'KeyV') { toggleMic(); return; }
+
+  if (e.code === 'KeyT') {
+    openChatInput();
+    e.preventDefault();
+    return;
+  }
+
   const n = parseInt(e.key, 10);
   if (n >= 1 && n <= 8) { brushColor = PALETTE[n - 1]; updateBrushHud(); updateSwatches(); }
 });
+
+const chatInputOverlay = document.getElementById('chatInputOverlay');
+const chatInput = document.getElementById('chatInput');
+const chatTargetSelect = document.getElementById('chatTargetSelect');
+const chatDisplay = document.getElementById('chatDisplay');
+const chatSendBtn = document.getElementById('chatSendBtn');
+const chatCancelBtn = document.getElementById('chatCancelBtn');
+
+function openChatInput() {
+  chatInputOverlay.style.display = 'flex';
+  document.exitPointerLock?.();
+
+  if (chatTargetSelect) {
+    chatTargetSelect.innerHTML = '<option value="">Everyone (Public Chat)</option>';
+    for (const [id, p] of remotes) {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = `🔒 ${p.name} (Private PM)`;
+      chatTargetSelect.appendChild(opt);
+    }
+  }
+
+  chatInput.value = '';
+  chatInput.focus();
+}
+
+function closeChatInput() {
+  chatInputOverlay.style.display = 'none';
+  renderer.domElement.focus();
+}
+
+function sendChatMessage() {
+  const text = chatInput.value.trim();
+  if (text && ws && ws.readyState === WebSocket.OPEN) {
+    let targetId = chatTargetSelect?.value ? Number(chatTargetSelect.value) : null;
+    let message = text;
+
+    // Fallback typing shortcut: @name message
+    if (!targetId && text.startsWith('@')) {
+      const spaceIdx = text.indexOf(' ');
+      if (spaceIdx > 1) {
+        const targetName = text.substring(1, spaceIdx).toLowerCase();
+        message = text.substring(spaceIdx + 1).trim();
+        for (const [id, p] of remotes) {
+          if (p.name.toLowerCase() === targetName) {
+            targetId = id;
+            break;
+          }
+        }
+      }
+    }
+
+    wsSend({ t: 'chat', message, targetId });
+  }
+  closeChatInput();
+}
+
+chatSendBtn.addEventListener('click', sendChatMessage);
+chatCancelBtn.addEventListener('click', closeChatInput);
+chatInput.addEventListener('keydown', e => {
+  e.stopPropagation(); // stop player movement while typing
+  if (e.key === 'Enter') sendChatMessage();
+  if (e.key === 'Escape') closeChatInput();
+});
+
+// Bind chat button for both touch AND mouse click
+const chatBtn = document.getElementById('chatBtn');
+if (chatBtn) {
+  chatBtn.addEventListener('touchstart', e => { e.preventDefault(); openChatInput(); }, { passive: false });
+  chatBtn.addEventListener('click', e => { e.preventDefault(); openChatInput(); });
+}
+
+function displayChatMessage(name, text, isPrivate) {
+  const msgEl = document.createElement('div');
+  msgEl.className = 'chat-msg';
+  msgEl.innerHTML = `<b style="color:${isPrivate?'#ffe900':'#00f0ff'}">${isPrivate?'[Private] ':''}${name}:</b> ${text}`;
+  chatDisplay.appendChild(msgEl);
+  if (chatDisplay.childElementCount > 10) chatDisplay.removeChild(chatDisplay.firstChild);
+
+  setTimeout(() => {
+    msgEl.style.opacity = '0';
+    setTimeout(() => {
+      if (msgEl.parentElement) msgEl.parentElement.removeChild(msgEl);
+    }, 1000);
+  }, 15000); // fade after 15 seconds
+}
+
 addEventListener('keyup', e => {
   keys[e.code] = false;
 });
@@ -2520,6 +2669,9 @@ function connect(name) {
         break;
       case 'toast':
         if (msg.message) toast(msg.message);
+        break;
+      case 'chat':
+        displayChatMessage(msg.name, msg.message, msg.private);
         break;
       case 'bounce':
         msg.e.forEach(e => {

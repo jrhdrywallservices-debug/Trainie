@@ -1047,6 +1047,26 @@ wss.on('connection', (ws) => {
         broadcast({ t: 'speaking', id, speaking: !!msg.speaking }, id);
         break;
       }
+      case 'chat': {
+        // Broadcast incoming chat message to everyone in the room (or privately)
+        const chatMsg = String(msg.message || '').slice(0, 100);
+        if (chatMsg) {
+          const payload = { t: 'chat', id, name: p.name, message: chatMsg };
+          if (msg.targetId) {
+            // Private message
+            const targetPlayer = players.get(msg.targetId);
+            if (targetPlayer && targetPlayer.ws) {
+              payload.private = true;
+              send(targetPlayer.ws, payload);
+              send(ws, payload); // send back to self to see it
+            }
+          } else {
+            // Public message to the whole room
+            broadcast(payload, null, p.room);
+          }
+        }
+        break;
+      }
     }
   });
 
