@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.173";
+    content: "v1.0.174";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2436,6 +2436,11 @@ function setupTouch() {
     if (!joined || !paintPanel.hidden) return;
     e.preventDefault();
     for (const t of e.changedTouches) {
+      if (viewMode === 2) {
+        roles.set(t.identifier, { role: 'targetDrag' });
+        updateTopViewTargetFromScreen(t.clientX, t.clientY);
+        continue;
+      }
       const uv = paintEnabled ? screenSurfaceHit(t.clientX, t.clientY) : null;
       if (uv) { roles.set(t.identifier, { role: 'draw', lastUV: uv }); queuePaint(uv, uv); }
       else roles.set(t.identifier, { role: 'look', x: t.clientX, y: t.clientY });
@@ -2451,7 +2456,10 @@ function setupTouch() {
       handled = true;
       if (s.role === 'joy') {
         updateJoy(t);
+      } else if (s.role === 'targetDrag') {
+        updateTopViewTargetFromScreen(t.clientX, t.clientY);
       } else if (s.role === 'look') {
+        if (viewMode === 2) continue; // Completely lock camera panning in Top View!
         yaw -= (t.clientX - s.x) * 0.004;
         pitch -= (t.clientY - s.y) * 0.004;
         pitch = Math.max(-1.48, Math.min(1.48, pitch));
@@ -3329,12 +3337,11 @@ function animate() {
 
     // Gravity & Vertical Jumping & Hovering / Overhead Top View
     if (viewMode === 2) {
-      // 2. Full Field Overhead Top View (22.0m height, looking straight down)
+      // 2. Full Field Overhead Top View (22.0m height, looking straight down, COMPLETELY RIGID & LOCKED!)
       playerVy = 0;
-      pos.x = THREE.MathUtils.lerp(pos.x, 0, dt * 8);
-      pos.z = THREE.MathUtils.lerp(pos.z, 0, dt * 8);
-      pos.y = THREE.MathUtils.lerp(pos.y, TOP_VIEW_EYE, dt * 8);
-      pitch = THREE.MathUtils.lerp(pitch, -Math.PI / 2 + 0.01, dt * 8);
+      pos.set(0, TOP_VIEW_EYE, 0);
+      pitch = -Math.PI / 2 + 0.001;
+      yaw = 0;
     } else if (viewMode === 1 || viewMode === 3) {
       // 1 & 3. Float Deck View (5.52m height)
       playerVy = 0;
