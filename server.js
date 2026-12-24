@@ -432,7 +432,8 @@ setInterval(() => {
   }
 
   for (const p of players.values()) {
-    if (p.room === 'ball') {
+    // Only nudge balls when player is walking on the ground (pos.y <= 0.8)!
+    if (p.room === 'ball' && (!p.pos.y || p.pos.y <= 0.8)) {
       for (const b of balls) {
         if (b.removed) continue;
         const dx = b.pos.x - p.pos.x;
@@ -443,7 +444,7 @@ setInterval(() => {
           const d = Math.sqrt(d2);
           const nx = dx / d, nz = dz / d;
 
-          // Gently nudge ball when player walks into it
+          // Gently nudge ball when player walks into it (ground level only)
           const push = 2.5;
           b.vel.x = nx * push;
           b.vel.z = nz * push;
