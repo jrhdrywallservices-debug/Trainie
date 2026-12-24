@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.155";
+    content: "v1.0.156";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -275,10 +275,10 @@ const ROOM = { halfW: 10, halfD: 16, height: 6 };
 const ANNEX = { minX: -ROOM.halfW - 3.4, maxX: -ROOM.halfW, minZ: ROOM.halfD - 3.4, maxZ: ROOM.halfD, height: 3.2 };
 const DOOR = { z0: ROOM.halfD - 2.8, z1: ROOM.halfD - 1.0, height: 2.3 };
 const EYE = 1.6;
-const HOVER_EYE = 3.52; // 120% higher camera elevation
+const HOVER_EYE = 3.68; // 130% higher camera elevation (1.6 * 2.3 = 3.68)
 const WALK_SPEED = 5.2;
 const SPRINT_SPEED = 8.5;
-const JUMP_FORCE = 12.0; // Boosted jump force to reach the new hover elevation
+const JUMP_FORCE = 12.0;
 const PLAYER_GRAVITY = -34.0;
 const ACCEL = 38.0;
 const FRICTION = 16.0;
@@ -1690,10 +1690,14 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && !paintPanel.hidden) { setPaintPanel(false); return; }
   if (e.target.closest('input, button') || !paintPanel.hidden) return;
   keys[e.code] = true;
-  if (e.code === 'Space' && (isGrounded || isHovering)) {
-    if (isGrounded) playerVy = JUMP_FORCE;
-    isGrounded = false;
-    isHovering = true;
+  if (e.code === 'Space' && (isGrounded || pos.y === HOVER_EYE)) {
+    if (isGrounded) {
+      playerVy = JUMP_FORCE;
+      isGrounded = false;
+      isHovering = true; // Toggle ON
+    } else if (isHovering && pos.y === HOVER_EYE) {
+      isHovering = false; // Toggle OFF
+    }
     e.preventDefault();
   }
   if (e.code === 'KeyB') { setPaintPanel(true); return; }
@@ -1707,7 +1711,6 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => {
   keys[e.code] = false;
-  if (e.code === 'Space') isHovering = false;
 });
 
 renderer.domElement.addEventListener('click', () => {
@@ -2031,12 +2034,10 @@ function setupTouch() {
     if (isGrounded) {
       playerVy = JUMP_FORCE;
       isGrounded = false;
+      isHovering = true; // Toggle ON
+    } else if (isHovering && pos.y === HOVER_EYE) {
+      isHovering = false; // Toggle OFF
     }
-    isHovering = true;
-  }, { passive: false });
-  document.getElementById('jumpBtn')?.addEventListener('touchend', e => {
-    e.preventDefault();
-    isHovering = false;
   }, { passive: false });
 
   document.getElementById('grabBtn')?.addEventListener('touchstart', e => {
