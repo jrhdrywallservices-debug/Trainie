@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.166";
+    content: "v1.0.167";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -121,21 +121,17 @@
   body.swap-touch #chatBtn { right: auto; left: 204px; }
 
   #cuePowerContainer {
-    position: fixed; right: 24px; bottom: 138px; z-index: 5;
-    background: rgba(10, 5, 20, 0.88); border: 1px solid #00f0ff; border-radius: 8px;
-    padding: 6px 10px; display: none; flex-direction: column; align-items: center; gap: 3px;
-    box-shadow: 0 0 10px rgba(0, 240, 255, 0.3); touch-action: none;
-  }
-  #cuePowerContainer label {
-    font-size: 11px; font-weight: bold; color: #00f0ff; letter-spacing: 0.5px; text-transform: uppercase;
+    position: fixed; left: 6px; bottom: 26px; height: 124px; z-index: 5;
+    background: rgba(10, 5, 20, 0.75); border: 1px solid #00f0ff88; border-radius: 10px;
+    padding: 6px 3px; display: none; align-items: center; justify-content: center;
+    box-shadow: 0 0 10px rgba(0, 240, 255, 0.25); touch-action: none;
   }
   #cuePowerSlider {
-    width: 105px; accent-color: #00f0ff; cursor: pointer;
+    -webkit-appearance: slider-vertical;
+    writing-mode: bt-lr;
+    width: 12px; height: 112px; accent-color: #00f0ff; cursor: pointer;
   }
-  #cuePowerValue {
-    font-size: 11px; color: #ffe900; font-weight: bold;
-  }
-  body.swap-touch #cuePowerContainer { right: auto; left: 24px; }
+  body.swap-touch #cuePowerContainer { left: auto; right: 6px; }
 
   #chatInputOverlay {
     position: fixed; inset: 0; background: rgba(10,5,20,0.85); z-index: 150;
@@ -316,9 +312,8 @@
 <button id="jumpBtn" class="touch-ui">JUMP</button>
 <button id="chatBtn" class="touch-ui" title="Chat">💬</button>
 
-<div id="cuePowerContainer">
-  <label for="cuePowerSlider">Cue Power <span id="cuePowerValue">35</span>m/s</label>
-  <input type="range" id="cuePowerSlider" min="10" max="50" value="35" step="1" />
+<div id="cuePowerContainer" title="Cue Power">
+  <input type="range" id="cuePowerSlider" min="10" max="50" value="35" step="1" orient="vertical" />
 </div>
 <button id="grabBtn" class="touch-ui" hidden>TOSS</button>
 <button id="swapControlsBtn" class="touch-ui" title="Swap Controls">↔</button>
