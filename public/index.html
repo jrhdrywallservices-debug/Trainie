@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.172";
+    content: "v1.0.173";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -388,6 +388,8 @@ let isGrounded = true;
 let isHovering = false;
 let viewMode = 0; // 0 = Ground, 1 = Float Deck, 2 = Overhead Top View, 3 = Return Float Deck
 let savedYaw = 0, savedPitch = 0, savedPosX = 0, savedPosZ = 0;
+let topViewTargetX = 0;
+let topViewTargetZ = 0;
 
 function cycleViewMode() {
   viewMode = (viewMode + 1) % 4;
@@ -401,6 +403,8 @@ function cycleViewMode() {
     savedPitch = pitch;
     savedPosX = pos.x;
     savedPosZ = pos.z;
+    topViewTargetX = pos.x;
+    topViewTargetZ = pos.z - 3;
     isGrounded = false;
     isHovering = true;
     toast('🛰️ Full Field Overhead Top View (22m)');
@@ -910,17 +914,27 @@ function updateKuubBlocks(blocks) {
 }
 
 function tossHeldBlock(blockId) {
-  const dir = new THREE.Vector3();
-  camera.getWorldDirection(dir);
-  let dist = 10;
-  if (dir.y < -0.05) {
-    dist = (camera.position.y - 0.02) / -dir.y;
-    dist = Math.min(dist, 25);
+  let targetX, targetZ;
+
+  if (viewMode === 2) {
+    targetX = topViewTargetX;
+    targetZ = topViewTargetZ;
   } else {
-    dist = 25;
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    let dist = 10;
+    if (dir.y < -0.05) {
+      dist = (camera.position.y - 0.02) / -dir.y;
+      dist = Math.min(dist, 25);
+    } else {
+      dist = 25;
+    }
+    const targetPos = camera.position.clone().addScaledVector(dir, dist);
+    targetX = targetPos.x;
+    targetZ = targetPos.z;
   }
-  const targetPos = camera.position.clone().addScaledVector(dir, dist);
-  wsSend({ t: 'tossKuub', blockId, target: { x: targetPos.x, z: targetPos.z } });
+
+  wsSend({ t: 'tossKuub', blockId, target: { x: targetX, z: targetZ } });
   playKickSfx(pos.x, pos.y, pos.z, 15);
 }
 
@@ -2115,11 +2129,45 @@ document.addEventListener('pointerlockchange', () => {
   if (locked) renderer.domElement.focus();
   drawing = false; lastUV = null;
 });
+function updateTopViewTargetFromScreen(clientX, clientY) {
+  if (viewMode !== 2 || !joined) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  const mouse = new THREE.Vector2(
+    ((clientX - rect.left) / rect.width) * 2 - 1,
+    -((clientY - rect.top) / rect.height) * 2 + 1
+  );
+  const raycaster = new THREE.Raycaster();
+  raycaster.setFromCamera(mouse, camera);
+
+  const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const hitPoint = new THREE.Vector3();
+  if (raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
+    topViewTargetX = Math.max(-ROOM.halfW, Math.min(ROOM.halfW, hitPoint.x));
+    topViewTargetZ = Math.max(-ROOM.halfD, Math.min(ROOM.halfD, hitPoint.z));
+  }
+}
+
 addEventListener('mousemove', e => {
+  if (viewMode === 2 && joined) {
+    if (e.buttons & 1) updateTopViewTargetFromScreen(e.clientX, e.clientY);
+    return;
+  }
   if (!locked) return;
   yaw -= e.movementX * MOUSE_SENS;
   pitch -= e.movementY * MOUSE_SENS;
   pitch = Math.max(-1.48, Math.min(1.48, pitch));
+});
+
+renderer.domElement.addEventListener('touchstart', e => {
+  if (viewMode === 2 && e.touches && e.touches[0]) updateTopViewTargetFromScreen(e.touches[0].clientX, e.touches[0].clientY);
+}, { passive: true });
+
+renderer.domElement.addEventListener('touchmove', e => {
+  if (viewMode === 2 && e.touches && e.touches[0]) updateTopViewTargetFromScreen(e.touches[0].clientX, e.touches[0].clientY);
+}, { passive: true });
+
+renderer.domElement.addEventListener('mousedown', e => {
+  if (viewMode === 2 && joined) updateTopViewTargetFromScreen(e.clientX, e.clientY);
 });
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 renderer.domElement.addEventListener('mousedown', e => {
@@ -2232,18 +2280,27 @@ const kickBtn = document.getElementById('kickBtn');
 
 function releaseThrow() {
   if (currentRoom !== 'kuub') return;
-  const dir = new THREE.Vector3();
-  camera.getWorldDirection(dir);
-  let dist = 10;
-  if (dir.y < -0.05) {
-    dist = (camera.position.y - 0.02) / -dir.y;
-    dist = Math.min(dist, 25);
-  } else {
-    dist = 25;
-  }
-  const targetPos = camera.position.clone().addScaledVector(dir, dist);
+  let targetX, targetZ;
 
-  wsSend({ t: 'throwStick', target: { x: targetPos.x, z: targetPos.z } });
+  if (viewMode === 2) {
+    targetX = topViewTargetX;
+    targetZ = topViewTargetZ;
+  } else {
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    let dist = 10;
+    if (dir.y < -0.05) {
+      dist = (camera.position.y - 0.02) / -dir.y;
+      dist = Math.min(dist, 25);
+    } else {
+      dist = 25;
+    }
+    const targetPos = camera.position.clone().addScaledVector(dir, dist);
+    targetX = targetPos.x;
+    targetZ = targetPos.z;
+  }
+
+  wsSend({ t: 'throwStick', target: { x: targetX, z: targetZ } });
   playKickSfx(pos.x, pos.y, pos.z, 15);
 }
 
@@ -2555,12 +2612,13 @@ function openAvatarEditor() {
   drawing = false; lastUV = null;
   if (editorAvatar) editorScene.remove(editorAvatar.group);
   editorAvatar = buildAvatarParts(myColor);
-  if (frogState.wearer === myId) {
+  if (myHat) {
+    equipLocalHat(myHat);
+  } else if (frogState.wearer === myId) {
     const hat = frogGroup.clone();
     hat.position.set(0, 1.90, 0);
     editorAvatar.group.add(hat);
   }
-  if (myHat) equipLocalHat(myHat);
   updateCostumeButtons();
   editorAvatar.group.rotation.y = Math.PI; // face the camera, like a mirror
   editorScene.add(editorAvatar.group);
@@ -3221,27 +3279,48 @@ function animate() {
     const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
     const moveDir = new THREE.Vector3();
 
-    if (keys.KeyW) moveDir.add(fwd);
-    if (keys.KeyS) moveDir.sub(fwd);
-    if (keys.KeyD) moveDir.add(right);
-    if (keys.KeyA) moveDir.sub(right);
+    // Disable traditional player WASD/Joystick movement while in Overhead Top View
+    if (viewMode !== 2) {
+      if (keys.KeyW) moveDir.add(fwd);
+      if (keys.KeyS) moveDir.sub(fwd);
+      if (keys.KeyD) moveDir.add(right);
+      if (keys.KeyA) moveDir.sub(right);
 
-    if (IS_TOUCH && paintPanel.hidden) {
-      if (joyVec.x) yaw -= joyVec.x * dt * 2.4;
-      fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
-      if (joyVec.y) moveDir.addScaledVector(fwd, -joyVec.y);
-    }
+      if (IS_TOUCH && paintPanel.hidden) {
+        if (joyVec.x) yaw -= joyVec.x * dt * 2.4;
+        fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+        if (joyVec.y) moveDir.addScaledVector(fwd, -joyVec.y);
+      }
 
-    if (moveDir.lengthSq() > 0) {
-      moveDir.normalize().multiplyScalar(targetSpeed);
-      currentVel.lerp(moveDir, Math.min(1, ACCEL * dt));
+      if (moveDir.lengthSq() > 0) {
+        moveDir.normalize().multiplyScalar(targetSpeed);
+        currentVel.lerp(moveDir, Math.min(1, ACCEL * dt));
+      } else {
+        currentVel.lerp(new THREE.Vector3(0, 0, 0), Math.min(1, FRICTION * dt));
+      }
+
+      if (currentVel.lengthSq() > 0.0001) {
+        pos.addScaledVector(currentVel, dt);
+        clampPlayer(pos);
+      }
     } else {
-      currentVel.lerp(new THREE.Vector3(0, 0, 0), Math.min(1, FRICTION * dt));
-    }
+      // In Top View, completely halt player momentum and map inputs to target ring instead!
+      currentVel.set(0, 0, 0);
 
-    if (currentVel.lengthSq() > 0.0001) {
-      pos.addScaledVector(currentVel, dt);
-      clampPlayer(pos);
+      const targetSpeedScale = 18.0 * dt;
+      if (keys.KeyW) topViewTargetZ -= targetSpeedScale;
+      if (keys.KeyS) topViewTargetZ += targetSpeedScale;
+      if (keys.KeyD) topViewTargetX += targetSpeedScale;
+      if (keys.KeyA) topViewTargetX -= targetSpeedScale;
+
+      if (IS_TOUCH && paintPanel.hidden) {
+        topViewTargetX += joyVec.x * targetSpeedScale * 1.5;
+        topViewTargetZ += joyVec.y * targetSpeedScale * 1.5;
+      }
+
+      // Clamp target ring to room boundaries
+      topViewTargetX = Math.max(-ROOM.halfW, Math.min(ROOM.halfW, topViewTargetX));
+      topViewTargetZ = Math.max(-ROOM.halfD, Math.min(ROOM.halfD, topViewTargetZ));
     }
 
     // Hide ceiling when floating or in top view to guarantee 100% crystal-clear overhead view!
@@ -3455,17 +3534,24 @@ function animate() {
     const isBallRoom = currentRoom === 'ball';
     const baseRadius = (2.53 * Math.pow(0.98, playerLevel)) * (isBallRoom ? 0.60 : 1.0); // 40% smaller in 9-Ball room ONLY!
     targetCircleMesh.scale.setScalar(baseRadius / 2.53);
-    const dir = new THREE.Vector3();
-    camera.getWorldDirection(dir);
-    let dist = 10;
-    if (dir.y < -0.05) {
-      dist = (camera.position.y - 0.02) / -dir.y;
-      dist = Math.min(dist, 25);
+
+    if (viewMode === 2) {
+      // Top View: use explicit topViewTargetX/Z mapped from joystick/WASD!
+      targetCircleMesh.position.set(topViewTargetX, 0.02, topViewTargetZ);
     } else {
-      dist = 25;
+      // Normal/Hover View: cast ray from camera direction
+      const dir = new THREE.Vector3();
+      camera.getWorldDirection(dir);
+      let dist = 10;
+      if (dir.y < -0.05) {
+        dist = (camera.position.y - 0.02) / -dir.y;
+        dist = Math.min(dist, 25);
+      } else {
+        dist = 25;
+      }
+      targetCircleMesh.position.copy(camera.position).addScaledVector(dir, dist);
+      targetCircleMesh.position.y = 0.02;
     }
-    targetCircleMesh.position.copy(camera.position).addScaledVector(dir, dist);
-    targetCircleMesh.position.y = 0.02;
 
     const cuePowerContainer = document.getElementById('cuePowerContainer');
     if (cuePowerContainer) {
