@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.170";
+    content: "v1.0.172";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -462,8 +462,9 @@ const grid = new THREE.GridHelper(ROOM.halfW * 2, 20, 0xff2d95, 0x1c0f38);
 grid.position.y = 0.01;
 scene.add(grid);
 
-// Walls + ceiling
+// Walls + ceiling (ceiling is single-sided so it is 100% transparent/invisible from above!)
 const wallMat = new THREE.MeshStandardMaterial({ color: 0x0c0820, roughness: 0.8, metalness: 0.2, side: THREE.DoubleSide });
+const ceilMat = new THREE.MeshStandardMaterial({ color: 0x0c0820, roughness: 0.8, metalness: 0.2, side: THREE.FrontSide });
 function wall(w, h, px, py, pz, ry) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), wallMat);
   m.position.set(px, py, pz); m.rotation.y = ry;
@@ -476,7 +477,7 @@ wall(DOOR.z0 + ROOM.halfD, ROOM.height, -ROOM.halfW, ROOM.height / 2, (DOOR.z0 -
 wall(ROOM.halfD - DOOR.z1, ROOM.height, -ROOM.halfW, ROOM.height / 2, (DOOR.z1 + ROOM.halfD) / 2, Math.PI / 2);
 wall(DOOR.z1 - DOOR.z0, ROOM.height - DOOR.height, -ROOM.halfW, (DOOR.height + ROOM.height) / 2, (DOOR.z0 + DOOR.z1) / 2, Math.PI / 2);
 wall(ROOM.halfD * 2, ROOM.height, ROOM.halfW, ROOM.height / 2, 0, -Math.PI / 2);
-const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.halfW * 2, ROOM.halfD * 2), wallMat);
+const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.halfW * 2, ROOM.halfD * 2), ceilMat);
 ceil.rotation.x = Math.PI / 2; ceil.position.y = ROOM.height;
 scene.add(ceil);
 
@@ -932,7 +933,7 @@ const annexFloor = new THREE.Mesh(new THREE.PlaneGeometry(AN.w, AN.d), floor.mat
 annexFloor.rotation.x = -Math.PI / 2;
 annexFloor.position.set(AN.cx, 0, AN.cz);
 scene.add(annexFloor);
-const annexCeil = new THREE.Mesh(new THREE.PlaneGeometry(AN.w, AN.d), wallMat);
+const annexCeil = new THREE.Mesh(new THREE.PlaneGeometry(AN.w, AN.d), ceilMat);
 annexCeil.rotation.x = Math.PI / 2;
 annexCeil.position.set(AN.cx, ANNEX.height, AN.cz);
 scene.add(annexCeil);
@@ -1009,6 +1010,7 @@ function buildSillyHatMesh(type) {
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.202, 0.201, 0.06, 16), new THREE.MeshStandardMaterial({ color: 0xff2d95, emissive: 0xff2d95, emissiveIntensity: 1.2 }));
     band.position.y = 0.06;
     g.add(brim, crown, band);
+    g.position.set(0, 1.68, 0); // Snug on top of capsule head!
   } else if (type === 'cowboy') {
     const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.36, 0.04, 16), new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 0.7 }));
     brim.scale.set(1.1, 1, 1.4);
@@ -1017,6 +1019,7 @@ function buildSillyHatMesh(type) {
     const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.04), new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.9, emissive: 0xffd700 }));
     star.position.set(0, 0.14, -0.21);
     g.add(brim, crown, star);
+    g.position.set(0, 1.66, 0); // Snug on top of capsule head!
   } else if (type === 'crown') {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.18, 0.08, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.9, emissive: 0xffd700, emissiveIntensity: 1.2, side: THREE.DoubleSide }));
     g.add(base);
@@ -1026,6 +1029,7 @@ function buildSillyHatMesh(type) {
       spike.position.set(Math.sin(ang) * 0.18, 0.11, Math.cos(ang) * 0.18);
       g.add(spike);
     }
+    g.position.set(0, 1.68, 0); // Snug on top of capsule head!
   } else if (type === 'wizard') {
     const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.03, 16), new THREE.MeshStandardMaterial({ color: 0x6945a3, roughness: 0.5 }));
     const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 16), new THREE.MeshStandardMaterial({ color: 0x6945a3, roughness: 0.5 }));
@@ -1033,6 +1037,7 @@ function buildSillyHatMesh(type) {
     const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x00f0ff, emissiveIntensity: 2.0 }));
     star.position.set(0, 0.28, -0.16);
     g.add(brim, cone, star);
+    g.position.set(0, 1.68, 0); // Snug on top of capsule head!
   } else if (type === 'mustache') {
     const stacheMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 });
     const leftSide = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.035, 8, 16, Math.PI), stacheMat);
@@ -1042,17 +1047,21 @@ function buildSillyHatMesh(type) {
     rightSide.position.set(0.08, 0, 0);
     rightSide.rotation.z = Math.PI + 0.3;
     g.add(leftSide, rightSide);
+    g.position.set(0, 1.42, -0.32); // Directly under the visor/eyes!
+    g.rotation.y = Math.PI;
   } else if (type === 'eyelashes') {
     const lashMat = new THREE.MeshBasicMaterial({ color: 0xff2d95 });
     [-0.10, 0.10].forEach(x => {
       for (let l = -2; l <= 2; l++) {
-        const lash = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.05, 0.012), lashMat);
+        const lash = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.06, 0.015), lashMat);
         lash.position.set(x + l * 0.02, 0.04, 0);
         lash.rotation.z = l * 0.2;
         lash.rotation.x = -0.4;
         g.add(lash);
       }
     });
+    g.position.set(0, 1.56, -0.32); // Directly above the visor/eyes!
+    g.rotation.y = Math.PI;
   }
   return g;
 }
@@ -2528,7 +2537,6 @@ function equipLocalHat(hatType) {
     if (editorAvatar.hatMesh) editorAvatar.group.remove(editorAvatar.hatMesh);
     const mesh = buildSillyHatMesh(hatType);
     if (mesh) {
-      if (hatType === 'tophat' || hatType === 'cowboy' || hatType === 'crown' || hatType === 'wizard') mesh.position.y = 2.15;
       editorAvatar.group.add(mesh);
       editorAvatar.hatMesh = mesh;
     }
@@ -2831,7 +2839,6 @@ function connect(name) {
           if (r.hatMesh) r.group.remove(r.hatMesh);
           const hatMesh = buildSillyHatMesh(msg.hat);
           if (hatMesh) {
-            if (msg.hat === 'tophat' || msg.hat === 'cowboy' || msg.hat === 'crown' || msg.hat === 'wizard') hatMesh.position.y = 2.15;
             r.group.add(hatMesh);
             r.hatMesh = hatMesh;
           }
@@ -3236,6 +3243,10 @@ function animate() {
       pos.addScaledVector(currentVel, dt);
       clampPlayer(pos);
     }
+
+    // Hide ceiling when floating or in top view to guarantee 100% crystal-clear overhead view!
+    if (typeof ceil !== 'undefined') ceil.visible = (pos.y < ROOM.height - 0.2);
+    if (typeof annexCeil !== 'undefined') annexCeil.visible = (pos.y < ROOM.height - 0.2);
 
     // Gravity & Vertical Jumping & Hovering / Overhead Top View
     if (viewMode === 2) {
