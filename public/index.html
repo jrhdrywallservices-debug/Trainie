@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.164";
+    content: "v1.0.165";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -119,6 +119,23 @@
     z-index: 5; text-shadow: 0 0 8px #ff2d95; touch-action: none;
   }
   body.swap-touch #chatBtn { right: auto; left: 204px; }
+
+  #cuePowerContainer {
+    position: fixed; right: 24px; bottom: 138px; z-index: 5;
+    background: rgba(10, 5, 20, 0.88); border: 1px solid #00f0ff; border-radius: 8px;
+    padding: 6px 10px; display: none; flex-direction: column; align-items: center; gap: 3px;
+    box-shadow: 0 0 10px rgba(0, 240, 255, 0.3); touch-action: none;
+  }
+  #cuePowerContainer label {
+    font-size: 11px; font-weight: bold; color: #00f0ff; letter-spacing: 0.5px; text-transform: uppercase;
+  }
+  #cuePowerSlider {
+    width: 105px; accent-color: #00f0ff; cursor: pointer;
+  }
+  #cuePowerValue {
+    font-size: 11px; color: #ffe900; font-weight: bold;
+  }
+  body.swap-touch #cuePowerContainer { right: auto; left: 24px; }
 
   #chatInputOverlay {
     position: fixed; inset: 0; background: rgba(10,5,20,0.85); z-index: 150;
@@ -298,6 +315,11 @@
 <button id="kickBtn" class="touch-ui">KICK</button>
 <button id="jumpBtn" class="touch-ui">JUMP</button>
 <button id="chatBtn" class="touch-ui" title="Chat">💬</button>
+
+<div id="cuePowerContainer">
+  <label for="cuePowerSlider">Cue Power <span id="cuePowerValue">35</span>m/s</label>
+  <input type="range" id="cuePowerSlider" min="10" max="50" value="35" step="1" />
+</div>
 <button id="grabBtn" class="touch-ui" hidden>TOSS</button>
 <button id="swapControlsBtn" class="touch-ui" title="Swap Controls">↔</button>
 
@@ -2069,14 +2091,17 @@ function tryKick() {
 
     const nx = dx / dist;
     const nz = dz / dist;
-    const speed = 42.0; // Explosive 42.0 m/s Cue Ball Break Shot!
+
+    // Read Cue Power Slider (10 to 50 m/s)
+    const slider = document.getElementById('cuePowerSlider');
+    const speed = slider ? Number(slider.value) : 35.0;
 
     // Launch local Cue Ball towards target ring position
     cueBall.target.vel.set(nx * speed, 0, nz * speed);
     cueBall.target.pos.x += nx * speed * (1 / 60);
     cueBall.target.pos.z += nz * speed * (1 / 60);
 
-    playKickSfx(cueBall.mesh.position.x, cueBall.mesh.position.y, cueBall.mesh.position.z, 40);
+    playKickSfx(cueBall.mesh.position.x, cueBall.mesh.position.y, cueBall.mesh.position.z, speed);
     wsSend({ t: 'kickCue', target: { x: targetX, z: targetZ }, speed });
     return;
   }
@@ -3193,6 +3218,11 @@ function animate() {
     }
     targetCircleMesh.position.copy(camera.position).addScaledVector(dir, dist);
     targetCircleMesh.position.y = 0.02;
+
+    const cuePowerContainer = document.getElementById('cuePowerContainer');
+    if (cuePowerContainer) {
+      cuePowerContainer.style.display = isBallRoom ? 'flex' : 'none';
+    }
 
     if (currentRoom === 'ball') {
       targetCircleMat.color.setHex(0x00f0ff); // BLUE / CYAN Target Ring!
