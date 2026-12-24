@@ -91,11 +91,6 @@ reset9BallRack();
 const ANNEX = { minX: -ROOM.halfW - 3.4, minZ: ROOM.halfD - 3.4, maxZ: ROOM.halfD };
 
 let musicUrl = null;
-try {
-  const files = fs.readdirSync(path.join(__dirname, 'public', 'music'))
-    .filter(f => f.toLowerCase().endsWith('.mp3')).sort();
-  if (files.length) musicUrl = '/music/' + encodeURIComponent(files[0]);
-} catch {}
 const musicStart = Date.now();
 
 let kuubBlocks = [];
