@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.162";
+    content: "v1.0.163";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -43,6 +43,12 @@
   #hud b { color: #00f0ff; }
   #brush { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; }
   #status { position: fixed; top: 12px; right: 14px; z-index: 5; font-size: 13px; color: #8d86b8; display: none; }
+  #fpsMeter {
+    position: fixed; top: 12px; right: 140px; z-index: 5; font-size: 12px;
+    font-weight: bold; color: #39ff14; display: none; background: rgba(10,5,20,0.8);
+    padding: 3px 8px; border-radius: 4px; border: 1px solid #39ff1488;
+    text-shadow: 0 0 6px #39ff14; pointer-events: none;
+  }
   #musicBtn {
     position: fixed; top: 34px; right: 14px; z-index: 5; display: none;
     width: 40px; height: 40px; border-radius: 50%; border: 1px solid #b026ff;
@@ -2900,10 +2906,59 @@ let lastDrawSent = 0;
 let lastSentPos = new THREE.Vector3();
 let lastSentYaw = 0;
 
+// ---------- Adaptive Performance & FPS Optimization Engine ----------
+let frameCount = 0;
+let lastFpsCheck = performance.now();
+let currentFps = 60;
+let lowFpsCounter = 0;
+let graphicsQuality = 'high'; // 'high' (1.5x), 'medium' (1.0x), 'low' (0.75x)
+
+function updateFpsTracker(now) {
+  frameCount++;
+  const elapsed = now - lastFpsCheck;
+  if (elapsed >= 1000) {
+    currentFps = Math.round((frameCount * 1000) / elapsed);
+    frameCount = 0;
+    lastFpsCheck = now;
+
+    const fpsEl = document.getElementById('fpsMeter');
+    if (fpsEl) {
+      fpsEl.textContent = `${currentFps} FPS [${graphicsQuality.toUpperCase()}]`;
+      fpsEl.style.color = currentFps < 32 ? '#ff3131' : (currentFps < 50 ? '#ffe900' : '#39ff14');
+      fpsEl.style.borderColor = currentFps < 32 ? '#ff313188' : (currentFps < 50 ? '#ffe90088' : '#39ff1488');
+    }
+
+    // Auto-downgrade graphics if FPS drops below 38 for 3 consecutive seconds
+    if (currentFps < 38) {
+      lowFpsCounter++;
+      if (lowFpsCounter >= 3 && graphicsQuality !== 'low') {
+        downgradeGraphicsQuality();
+      }
+    } else {
+      lowFpsCounter = Math.max(0, lowFpsCounter - 1);
+    }
+  }
+}
+
+function downgradeGraphicsQuality() {
+  if (graphicsQuality === 'high') {
+    graphicsQuality = 'medium';
+    renderer.setPixelRatio(1.0); // Drop resolution scale to 1.0x to reduce GPU fillrate
+    toast('⚡ Auto-optimized graphics scale (1.0x) for smoother 60 FPS!');
+  } else if (graphicsQuality === 'medium') {
+    graphicsQuality = 'low';
+    renderer.setPixelRatio(0.75); // Drop resolution scale to 0.75x for mobile/low-end GPU
+    pink.intensity = 22;
+    cyan.intensity = 22;
+    toast('⚡ Low Graphics Mode engaged to eliminate lag!');
+  }
+}
+
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   const now = performance.now();
+  updateFpsTracker(now);
 
   if (editorOpen) {
     renderer.render(editorScene, editorCam);
