@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.174";
+    content: "v1.0.175";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -390,6 +390,18 @@ let viewMode = 0; // 0 = Ground, 1 = Float Deck, 2 = Overhead Top View, 3 = Retu
 let savedYaw = 0, savedPitch = 0, savedPosX = 0, savedPosZ = 0;
 let topViewTargetX = 0;
 let topViewTargetZ = 0;
+
+function getTopViewHeight() {
+  const aspect = camera.aspect || (window.innerWidth / window.innerHeight);
+  const halfD = ROOM.halfD + 1.5; // 17.5m (fits 35m total length including pockets/walls)
+  const halfW = ROOM.halfW + 1.5; // 11.5m (fits 23m total width)
+  const fovRad = ((camera.fov || 60) * Math.PI) / 360; // half FOV in radians
+
+  const hForLength = halfD / Math.tan(fovRad);
+  const hForWidth = halfW / (aspect * Math.tan(fovRad));
+
+  return Math.max(hForLength, hForWidth, 28.0); // Dynamic height auto-fit!
+}
 
 function cycleViewMode() {
   viewMode = (viewMode + 1) % 4;
@@ -3337,9 +3349,9 @@ function animate() {
 
     // Gravity & Vertical Jumping & Hovering / Overhead Top View
     if (viewMode === 2) {
-      // 2. Full Field Overhead Top View (22.0m height, looking straight down, COMPLETELY RIGID & LOCKED!)
+      // 2. Full Field Overhead Top View (Dynamically auto-fitted to aspect ratio)
       playerVy = 0;
-      pos.set(0, TOP_VIEW_EYE, 0);
+      pos.set(0, getTopViewHeight(), 0);
       pitch = -Math.PI / 2 + 0.001;
       yaw = 0;
     } else if (viewMode === 1 || viewMode === 3) {
