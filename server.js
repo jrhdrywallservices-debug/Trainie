@@ -726,6 +726,7 @@ wss.on('connection', (ws) => {
         team: 0,
         sticksLeft: 6,
         level: 0,
+        hat: msg.hat || null,
         pos: { x: Math.cos(angle) * 4, y: 0, z: Math.sin(angle) * 4 },
         ry: 0,
         velX: 0,
@@ -741,14 +742,14 @@ wss.on('connection', (ws) => {
         roomName: roomName,
         players: [...players.values()]
           .filter(p => p.id !== id && p.room === roomName)
-          .map(p => ({ id: p.id, name: p.name, color: p.color, pos: p.pos, ry: p.ry, avatar: p.avatar })),
+          .map(p => ({ id: p.id, name: p.name, color: p.color, hat: p.hat, pos: p.pos, ry: p.ry, avatar: p.avatar })),
         strokes,
         music: musicUrl ? { url: musicUrl, elapsed: (Date.now() - musicStart) / 1000 } : null,
         room: ROOM,
         frog: frog,
         kuubBlocks: roomName === 'kuub' ? kuubBlocks : undefined,
       });
-      broadcast({ t: 'playerJoined', id, name, color, pos: player.pos, ry: player.ry, avatar: player.avatar, room: roomName }, id, roomName);
+      broadcast({ t: 'playerJoined', id, name, color, hat: player.hat, pos: player.pos, ry: player.ry, avatar: player.avatar, room: roomName }, id, roomName);
       return;
     }
 

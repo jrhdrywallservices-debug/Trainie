@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.169";
+    content: "v1.0.170";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -210,6 +210,14 @@
     border: 1px solid #ff2d9588; background: #0a0514f5; box-shadow: 0 12px 32px #000c;
     display: grid; gap: 12px; font-size: 13px;
   }
+  .costume-btn {
+    padding: 6px 4px; font-size: 11px; border-radius: 6px; border: 1px solid #ff2d9566;
+    background: #10041c; color: #fff; cursor: pointer; text-align: center;
+  }
+  .costume-btn.sel {
+    border-color: #00f0ff; background: #00f0ff22; color: #00f0ff; font-weight: bold;
+    box-shadow: 0 0 8px #00f0ff88;
+  }
   @media (max-width: 720px) {
     #avatarPanel {
       top: auto; bottom: 12px; left: 12px; right: 12px;
@@ -330,10 +338,21 @@
 <div id="chatDisplay"></div>
 
 <section id="avatarPanel" aria-label="Avatar body paint" hidden>
-  <div class="paint-heading"><h2>Body Paint</h2><button id="avatarDone" class="ed-btn">Done</button></div>
+  <div class="paint-heading"><h2>Avatar & Costumes</h2><button id="avatarDone" class="ed-btn">Done</button></div>
   <div id="avatarColors" aria-label="Body paint colors"></div>
   <label class="paint-setting" for="avatarCustom">Custom color<input id="avatarCustom" type="color" value="#00f0ff" /></label>
   <label class="paint-setting" for="avatarSize"><span>Size <output id="avatarSizeValue">14</output></span><input id="avatarSize" type="range" min="4" max="48" value="14" /></label>
+
+  <div style="font-weight:bold; color:#00f0ff; border-top:1px solid #ff2d9544; padding-top:6px; margin-top:4px;">Costumes & Accessories</div>
+  <div id="costumeOptions" style="display:grid; grid-template-columns: repeat(3, 1fr); gap:6px;">
+    <button class="costume-btn sel" data-costume="">None</button>
+    <button class="costume-btn" data-costume="tophat">🎩 Top Hat</button>
+    <button class="costume-btn" data-costume="cowboy">🤠 Cowboy</button>
+    <button class="costume-btn" data-costume="crown">👑 Crown</button>
+    <button class="costume-btn" data-costume="wizard">🧙‍♂️ Wizard</button>
+    <button class="costume-btn" data-costume="mustache">🥸 Mustache</button>
+    <button class="costume-btn" data-costume="eyelashes">👁️ Eyelashes</button>
+  </div>
   <div class="paint-tools">
     <button id="avatarEraser" class="ed-btn" aria-pressed="false">Eraser</button>
     <button id="avatarClear" class="ed-btn">Clear</button>
@@ -904,29 +923,7 @@ function tossHeldBlock(blockId) {
   playKickSfx(pos.x, pos.y, pos.z, 15);
 }
 
-// ---------- Jukebox ----------
-const jukebox = new THREE.Group();
-const jbBody = new THREE.Mesh(
-  new THREE.BoxGeometry(1.1, 1.6, 0.8),
-  new THREE.MeshStandardMaterial({ color: 0x0c0820, roughness: 0.4, metalness: 0.5, emissive: 0xb026ff, emissiveIntensity: 0.25 })
-);
-jbBody.position.y = 0.8;
-const jbRing = new THREE.Mesh(
-  new THREE.TorusGeometry(0.34, 0.05, 10, 32),
-  new THREE.MeshBasicMaterial({ color: 0xb026ff })
-);
-jbRing.position.set(0, 0.85, 0.42);
-const jbCone = new THREE.Mesh(
-  new THREE.CircleGeometry(0.3, 24),
-  new THREE.MeshStandardMaterial({ color: 0x05030a, emissive: 0xb026ff, emissiveIntensity: 0.5 })
-);
-jbCone.position.set(0, 0.85, 0.41);
-const jbLight = new THREE.PointLight(0xb026ff, 6, 10);
-jbLight.position.set(0, 1.4, 0.6);
-jukebox.add(jbBody, jbRing, jbCone, jbLight);
-jukebox.position.set(ROOM.halfW - 1.6, 0, ROOM.halfD - 1.6);
-jukebox.rotation.y = -Math.PI * 0.75; // face room center
-scene.add(jukebox);
+
 
 // ---------- Dressing room (separate annex through the doorway in the left wall) ----------
 const AN = { cx: (ANNEX.minX + ANNEX.maxX) / 2, cz: (ANNEX.minZ + ANNEX.maxZ) / 2, w: ANNEX.maxX - ANNEX.minX, d: ANNEX.maxZ - ANNEX.minZ };
@@ -2520,6 +2517,24 @@ function updateEditorCam() {
   editorCam.updateProjectionMatrix();
 }
 
+function updateCostumeButtons() {
+  document.querySelectorAll('.costume-btn').forEach(btn => {
+    btn.classList.toggle('sel', btn.dataset.costume === (myHat || ''));
+  });
+}
+
+function equipLocalHat(hatType) {
+  if (editorAvatar && editorAvatar.group) {
+    if (editorAvatar.hatMesh) editorAvatar.group.remove(editorAvatar.hatMesh);
+    const mesh = buildSillyHatMesh(hatType);
+    if (mesh) {
+      if (hatType === 'tophat' || hatType === 'cowboy' || hatType === 'crown' || hatType === 'wizard') mesh.position.y = 2.15;
+      editorAvatar.group.add(mesh);
+      editorAvatar.hatMesh = mesh;
+    }
+  }
+}
+
 function openAvatarEditor() {
   if (editorOpen) return;
   setPaintPanel(false);
@@ -2537,6 +2552,8 @@ function openAvatarEditor() {
     hat.position.set(0, 1.90, 0);
     editorAvatar.group.add(hat);
   }
+  if (myHat) equipLocalHat(myHat);
+  updateCostumeButtons();
   editorAvatar.group.rotation.y = Math.PI; // face the camera, like a mirror
   editorScene.add(editorAvatar.group);
   if (myBodyPaint) applyBodyPaintImage(editorAvatar, myBodyPaint);
@@ -2691,7 +2708,7 @@ function connect(name) {
     clearTimeout(timeout);
     console.log('[NeonRoom] WebSocket onopen fired');
     if (joinBtn) joinBtn.textContent = 'Enter Room';
-    wsSend({ t: 'join', name, avatar: myBodyPaint, room: selectedRoom });
+    wsSend({ t: 'join', name, avatar: myBodyPaint, hat: myHat, room: selectedRoom });
   };
 
   ws.onerror = (e) => {
@@ -2993,7 +3010,22 @@ function initApp() {
       const nameInput = document.getElementById('nameInput');
       if (nameInput) nameInput.value = savedName;
     }
+    const savedHat = localStorage.getItem('playerHat');
+    if (savedHat) myHat = savedHat;
   } catch {}
+
+  document.querySelectorAll('.costume-btn').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      myHat = btn.dataset.costume || '';
+      try { localStorage.setItem('playerHat', myHat); } catch {}
+      updateCostumeButtons();
+      equipLocalHat(myHat);
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        wsSend({ t: 'equipHat', hat: myHat });
+      }
+    });
+  });
 
   const joinBtn = document.getElementById('joinBtn');
   if (joinBtn) {
@@ -3488,13 +3520,7 @@ function animate() {
 
   updateBursts(dt);
 
-  // Jukebox reacts to the music
-  if (musicAnalyser && !musicMuted) {
-    const level = musicAnalyser.getAverageFrequency() / 255;
-    jbRing.scale.setScalar(1 + level * 0.45);
-    jbCone.material.emissiveIntensity = 0.3 + level * 2.2;
-    jbLight.intensity = 4 + level * 22;
-  }
+
 
   // Update remote voice volumes based on 3D distance for mobile compatibility
   for (const [remoteId, pData] of peers) {
