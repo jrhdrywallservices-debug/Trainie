@@ -18,7 +18,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.196";
+    content: "v1.0.197";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1342,19 +1342,6 @@ const COSTUME_PEDESTALS = [
 ];
 
 let myHat = null;
-const pedestalMat = new THREE.MeshStandardMaterial({ color: 0x2c1850, roughness: 0.4, metalness: 0.6 });
-COSTUME_PEDESTALS.forEach(p => {
-  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.40, 0.70, 16), pedestalMat);
-  pedestal.position.set(p.x, 0.35, p.z);
-  scene.add(pedestal);
-
-  const displayGroup = buildSillyHatMesh(p.type);
-  if (displayGroup) {
-    displayGroup.position.set(p.x, p.type === 'mustache' || p.type === 'eyelashes' ? 0.95 : 0.72, p.z);
-    displayGroup.rotation.y = Math.PI;
-    scene.add(displayGroup);
-  }
-});
 const mirrorGroup = new THREE.Group();
 const MIRROR = { w: 1.1, h: 1.7 };
 const mirror = new Reflector(new THREE.PlaneGeometry(MIRROR.w, MIRROR.h), {
@@ -3943,26 +3930,12 @@ function animate() {
     camera.rotateY(yaw);
     camera.rotateX(pitch);
 
-    // Mirror prompt & Silly Costume Pedestals when close enough
+    // Mirror prompt when close enough to open Avatar Editor
     const nm = nearMirror();
     if (nm !== wasNearMirror) {
       wasNearMirror = nm;
       if (IS_TOUCH) document.getElementById('mirrorBtn').hidden = !nm;
       else document.getElementById('mirrorHint').style.display = nm ? 'block' : 'none';
-    }
-
-    if (nm) {
-      for (const p of COSTUME_PEDESTALS) {
-        const dx = pos.x - p.x;
-        const dz = pos.z - p.z;
-        if (dx * dx + dz * dz < 1.1 * 1.1) {
-          if (myHat !== p.type) {
-            myHat = p.type;
-            wsSend({ t: 'equipHat', hat: myHat });
-            toast(`${p.icon} Equipped ${p.name}!`);
-          }
-        }
-      }
     }
 
     // Send movement at ~15 Hz when changed
