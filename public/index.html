@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.211";
+    content: "v1.0.212";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -959,7 +959,7 @@ function updateKuubBlocks(blocks) {
 function tossHeldBlock(blockId) {
   let targetX, targetZ;
 
-  if (viewMode === 2) {
+  if (cameraMode === 3) {
     targetX = topViewTargetX;
     targetZ = topViewTargetZ;
   } else {
@@ -2440,7 +2440,7 @@ document.addEventListener('pointerlockchange', () => {
   drawing = false; lastUV = null;
 });
 function updateTopViewTargetFromScreen(clientX, clientY) {
-  if (viewMode !== 2 || !joined) return;
+  if (cameraMode !== 3 || !joined) return;
   const rect = renderer.domElement.getBoundingClientRect();
   const mouse = new THREE.Vector2(
     ((clientX - rect.left) / rect.width) * 2 - 1,
@@ -2458,7 +2458,7 @@ function updateTopViewTargetFromScreen(clientX, clientY) {
 }
 
 addEventListener('mousemove', e => {
-  if (viewMode === 2 && joined) {
+  if (cameraMode === 3 && joined) {
     if (e.buttons & 1) updateTopViewTargetFromScreen(e.clientX, e.clientY);
     return;
   }
@@ -2469,15 +2469,15 @@ addEventListener('mousemove', e => {
 });
 
 renderer.domElement.addEventListener('touchstart', e => {
-  if (viewMode === 2 && e.touches && e.touches[0]) updateTopViewTargetFromScreen(e.touches[0].clientX, e.touches[0].clientY);
+  if (cameraMode === 3 && e.touches && e.touches[0]) updateTopViewTargetFromScreen(e.touches[0].clientX, e.touches[0].clientY);
 }, { passive: true });
 
 renderer.domElement.addEventListener('touchmove', e => {
-  if (viewMode === 2 && e.touches && e.touches[0]) updateTopViewTargetFromScreen(e.touches[0].clientX, e.touches[0].clientY);
+  if (cameraMode === 3 && e.touches && e.touches[0]) updateTopViewTargetFromScreen(e.touches[0].clientX, e.touches[0].clientY);
 }, { passive: true });
 
 renderer.domElement.addEventListener('mousedown', e => {
-  if (viewMode === 2 && joined) updateTopViewTargetFromScreen(e.clientX, e.clientY);
+  if (cameraMode === 3 && joined) updateTopViewTargetFromScreen(e.clientX, e.clientY);
 });
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 renderer.domElement.addEventListener('mousedown', e => {
@@ -2600,7 +2600,7 @@ function releaseThrow() {
   if (currentRoom !== 'kuub') return;
   let targetX, targetZ;
 
-  if (viewMode === 2) {
+  if (cameraMode === 3) {
     targetX = topViewTargetX;
     targetZ = topViewTargetZ;
   } else {
@@ -2754,7 +2754,7 @@ function setupTouch() {
     if (!joined || !paintPanel.hidden) return;
     e.preventDefault();
     for (const t of e.changedTouches) {
-      if (viewMode === 2) {
+      if (cameraMode === 3) {
         roles.set(t.identifier, { role: 'targetDrag' });
         updateTopViewTargetFromScreen(t.clientX, t.clientY);
         continue;
@@ -2777,7 +2777,7 @@ function setupTouch() {
       } else if (s.role === 'targetDrag') {
         updateTopViewTargetFromScreen(t.clientX, t.clientY);
       } else if (s.role === 'look') {
-        if (viewMode === 2) continue; // Completely lock camera panning in Top View!
+        if (cameraMode === 3) continue; // Completely lock camera panning in Top View!
         yaw -= (t.clientX - s.x) * 0.004;
         pitch -= (t.clientY - s.y) * 0.004;
         pitch = Math.max(-1.48, Math.min(1.48, pitch));
@@ -4135,7 +4135,7 @@ function animate() {
     const moveDir = new THREE.Vector3();
 
     // Disable traditional player WASD/Joystick movement while in Overhead Top View
-    if (viewMode !== 2) {
+    if (cameraMode !== 3) {
       if (keys.KeyW) moveDir.add(fwd);
       if (keys.KeyS) moveDir.sub(fwd);
       if (keys.KeyD) moveDir.add(right);
@@ -4400,7 +4400,7 @@ function animate() {
     const baseRadius = (2.53 * Math.pow(0.98, playerLevel)) * (isBallRoom ? 0.60 : 1.0); // 40% smaller in 9-Ball room ONLY!
     targetCircleMesh.scale.setScalar(baseRadius / 2.53);
 
-    if (viewMode === 2) {
+    if (cameraMode === 3) {
       // Top View: use explicit topViewTargetX/Z mapped from joystick/WASD!
       targetCircleMesh.position.set(topViewTargetX, 0.02, topViewTargetZ);
     } else {
