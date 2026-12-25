@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.213";
+    content: "v1.0.214";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -462,8 +462,45 @@ function getTopViewHeight() {
   return Math.max(hForLength, hForWidth, 28.0); // Dynamic height auto-fit!
 }
 
+let viewMode = 0;
+let savedYaw = 0, savedPitch = 0, savedPosX = 0, savedPosZ = 0;
+
 function cycleViewMode() {
-  cycleCameraMode();
+  viewMode = (viewMode + 1) % 4;
+
+  if (viewMode === 1) {
+    isGrounded = false;
+    isHovering = true;
+    toast('🚁 Float Deck View (5.52m)');
+  } else if (viewMode === 2) {
+    savedYaw = yaw;
+    savedPitch = pitch;
+    savedPosX = pos.x;
+    savedPosZ = pos.z;
+    topViewTargetX = pos.x;
+    topViewTargetZ = pos.z - 3;
+    isGrounded = false;
+    isHovering = true;
+    toast('🛰️ Full Field Overhead Top View (22m)');
+  } else if (viewMode === 3) {
+    yaw = savedYaw;
+    pitch = savedPitch;
+    pos.x = savedPosX;
+    pos.z = savedPosZ;
+    isGrounded = false;
+    isHovering = true;
+    toast('🚁 Returned to Float Deck View (5.52m)');
+  } else {
+    yaw = savedYaw;
+    pitch = savedPitch;
+    pos.x = savedPosX;
+    pos.z = savedPosZ;
+    isGrounded = true;
+    isHovering = false;
+    toast('🚶 Ground Eye-Level View (1.6m)');
+  }
+  document.activeElement?.blur();
+  renderer.domElement?.focus();
 }
 let playerVy = 0;
 const currentVel = new THREE.Vector3();
@@ -4157,7 +4194,7 @@ function animate() {
     const moveDir = new THREE.Vector3();
 
     // Disable traditional player WASD/Joystick movement while in Overhead Top View
-    if (cameraMode !== 3) {
+    if (viewMode !== 2) {
       if (keys.KeyW) moveDir.add(fwd);
       if (keys.KeyS) moveDir.sub(fwd);
       if (keys.KeyD) moveDir.add(right);
@@ -4204,8 +4241,16 @@ function animate() {
     if (typeof ceil !== 'undefined') ceil.visible = (pos.y < ROOM.height - 0.2);
     if (typeof annexCeil !== 'undefined') annexCeil.visible = (pos.y < ROOM.height - 0.2);
 
-    // Gravity & Vertical Jumping
-    if (!isGrounded || pos.y > EYE) {
+    // Gravity & Vertical Jumping & Hovering / Overhead Top View
+    if (viewMode === 2) {
+      playerVy = 0;
+      pos.set(0, getTopViewHeight(), 0);
+      pitch = -Math.PI / 2 + 0.001;
+      yaw = 0;
+    } else if (viewMode === 1 || viewMode === 3) {
+      playerVy = 0;
+      pos.y = THREE.MathUtils.lerp(pos.y, HOVER_EYE, dt * 10);
+    } else if (!isGrounded || pos.y > EYE) {
       playerVy += PLAYER_GRAVITY * dt;
       pos.y += playerVy * dt;
       if (pos.y <= EYE) {
