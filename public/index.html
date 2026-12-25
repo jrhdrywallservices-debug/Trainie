@@ -18,7 +18,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.199";
+    content: "v1.0.200";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -3327,8 +3327,20 @@ function generateOutfitCanvas(preset) {
   const FRONT_X = 192; // Front of capsule facing camera (U = 0.75)
 
   if (preset === 'lillie') {
-    // 🖤 The Lillie: Cyber-goth bio-tribal bodysuit
+    // 🖤 The Lillie: Cyber-goth bio-tribal bodysuit with eyes
     ctx.fillStyle = '#050508'; ctx.fillRect(0, 0, 256, 256);
+
+    // Centered Cyber Eyes on Front (Front_X = 192, Y = 95)
+    const drawEye = (ex) => {
+      ctx.fillStyle = '#8ce0ff'; ctx.shadowColor = '#00f0ff'; ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.ellipse(ex, 95, 14, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#10041c'; ctx.shadowBlur = 0;
+      ctx.beginPath(); ctx.ellipse(ex, 95, 6, 6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(ex - 2, 93, 2, 0, Math.PI * 2); ctx.fill();
+    };
+    drawEye(174);
+    drawEye(210);
 
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.5; ctx.shadowColor = '#00f0ff'; ctx.shadowBlur = 6;
 
