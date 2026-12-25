@@ -53,24 +53,27 @@ const NINE_BALL_CONFIG = [
 let balls = [];
 
 function reset9BallRack() {
-  const D = BALL_RADIUS * 2.05;
-  const R = BALL_RADIUS * 1.05;
-  const Z0 = -1.12; // 20% farther away from Cue Ball at z = -12.4
+  const D = BALL_RADIUS * Math.sqrt(3) * 1.002; // Tighter, mathematically precise interlocking row spacing
+  const R = BALL_RADIUS * 1.002;                // Minimal horizontal clearance for skin-tight racking
+  const Z0 = -1.12;
 
+  // Diamond-shaped 9-Ball rack setup
   const cluster = [
-    { x: 0, z: -12.4 },               // Cue Ball (near wall on same side as 1-ball)
-    { x: 0, z: Z0 },                 // Row 1 Apex (9-ball!)
-    { x: -R, z: Z0 + D },            // Row 2
-    { x: R, z: Z0 + D },             // Row 2
-    { x: -R * 2, z: Z0 + D * 2 },    // Row 3
-    { x: 0, z: Z0 + D * 2 },         // Row 3 Center (1-ball!)
-    { x: R * 2, z: Z0 + D * 2 },     // Row 3
-    { x: -R, z: Z0 + D * 3 },        // Row 4
-    { x: R, z: Z0 + D * 3 },         // Row 4
-    { x: 0, z: Z0 + D * 4 }          // Row 5
+    { x: 0, z: -12.4 },               // [0] Cue Ball
+    { x: 0, z: Z0 },                  // [1] Row 1 Apex (1-ball)
+    { x: -R, z: Z0 + D },             // [2] Row 2 left
+    { x: R, z: Z0 + D },              // [3] Row 2 right
+    { x: -R * 2, z: Z0 + D * 2 },     // [4] Row 3 left
+    { x: 0, z: Z0 + D * 2 },          // [5] Row 3 Center (9-ball!)
+    { x: R * 2, z: Z0 + D * 2 },      // [6] Row 3 right
+    { x: -R, z: Z0 + D * 3 },         // [7] Row 4 left
+    { x: R, z: Z0 + D * 3 },          // [8] Row 4 right
+    { x: 0, z: Z0 + D * 4 }           // [9] Row 5 bottom tail
   ];
 
-  const nums = [0, 9, 2, 3, 4, 1, 5, 6, 7, 8];
+  // Number map maps array index -> physical ball number
+  // Index 5 is Row 3 Center. That must be the 9-ball.
+  const nums = [0, 1, 2, 3, 4, 9, 5, 6, 7, 8];
   balls = nums.map((num, i) => {
     const cfg = NINE_BALL_CONFIG.find(c => c.num === num);
     return {
