@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.177";
+    content: "v1.0.178";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -3212,50 +3212,59 @@ function generateOutfitCanvas(preset) {
   const ctx = cv.getContext('2d');
 
   if (preset === 'tuxedo') {
-    // 🤵 Tuxedo: Black jacket, white shirt, bowtie, silver buttons
+    // 🤵 Tuxedo: Black suit, white shirt, bowtie, gold buttons
     ctx.fillStyle = '#0b0914'; ctx.fillRect(0, 0, 256, 256);
+    // White shirt V-neck on chest (y = 120 to y = 175)
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.moveTo(70, 20); ctx.lineTo(186, 20); ctx.lineTo(128, 170); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(70, 175); ctx.lineTo(186, 175); ctx.lineTo(128, 115); ctx.closePath(); ctx.fill();
+    // Dark grey lapels
     ctx.fillStyle = '#1c172e';
-    ctx.beginPath(); ctx.moveTo(60, 20); ctx.lineTo(110, 160); ctx.lineTo(50, 190); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(196, 20); ctx.lineTo(146, 160); ctx.lineTo(206, 190); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(60, 175); ctx.lineTo(110, 120); ctx.lineTo(50, 95); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(196, 175); ctx.lineTo(146, 120); ctx.lineTo(206, 95); ctx.closePath(); ctx.fill();
+    // Bowtie at neck (y = 168)
     ctx.fillStyle = '#111111';
-    ctx.beginPath(); ctx.moveTo(100, 48); ctx.lineTo(156, 48); ctx.lineTo(100, 80); ctx.lineTo(156, 80); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ff2d95'; ctx.fillRect(123, 56, 10, 16);
+    ctx.beginPath(); ctx.moveTo(100, 162); ctx.lineTo(156, 162); ctx.lineTo(100, 178); ctx.lineTo(156, 178); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ff2d95'; ctx.fillRect(123, 164, 10, 12);
+    // Gold Jacket Buttons (y = 140, 120, 100)
     ctx.fillStyle = '#ffe900';
-    [100, 125, 150].forEach(y => { ctx.beginPath(); ctx.arc(128, y, 4, 0, Math.PI * 2); ctx.fill(); });
+    [140, 120, 100].forEach(y => { ctx.beginPath(); ctx.arc(128, y, 4, 0, Math.PI * 2); ctx.fill(); });
   } else if (preset === 'wedding') {
-    // 👰 Wedding Dress: White lace bridal gown pattern
+    // 👰 Wedding Dress: White lace gown pattern
     ctx.fillStyle = '#fffef8'; ctx.fillRect(0, 0, 256, 256);
     ctx.fillStyle = '#ffe8f0';
-    ctx.beginPath(); ctx.arc(96, 68, 36, 0, Math.PI * 2); ctx.arc(160, 68, 36, 0, Math.PI * 2); ctx.fill();
+    // Sweetheart bust line at y = 165
+    ctx.beginPath(); ctx.arc(96, 165, 32, 0, Math.PI * 2); ctx.arc(160, 165, 32, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#ffd1dc'; ctx.lineWidth = 3;
-    for (let y = 95; y < 240; y += 28) {
+    for (let y = 150; y > 15; y -= 26) {
       ctx.beginPath(); ctx.arc(128, y, 45, 0, Math.PI); ctx.stroke();
     }
   } else if (preset === 'bikini') {
     // 👙 Neon Bikini: Magenta & Cyan 2-piece swimsuit
     ctx.fillStyle = '#16082b'; ctx.fillRect(0, 0, 256, 256);
+    // Bikini Top on chest (y = 150)
     ctx.fillStyle = '#ff2d95';
-    ctx.beginPath(); ctx.arc(90, 80, 32, 0, Math.PI * 2); ctx.arc(166, 80, 32, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(90, 150, 30, 0, Math.PI * 2); ctx.arc(166, 150, 30, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#00f0ff'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(40, 60); ctx.lineTo(216, 60); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(40, 165); ctx.lineTo(216, 165); ctx.stroke();
+    // Bikini Bottom on hips (y = 65..105)
     ctx.fillStyle = '#ff2d95';
-    ctx.beginPath(); ctx.moveTo(60, 170); ctx.lineTo(196, 170); ctx.lineTo(128, 235); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(60, 105); ctx.lineTo(196, 105); ctx.lineTo(128, 60); ctx.closePath(); ctx.fill();
   } else if (preset === 'coconut') {
     // 🥥 Coconut Bikini: Two coconut halves + green hula grass skirt
     ctx.fillStyle = '#d2a679'; ctx.fillRect(0, 0, 256, 256);
+    // Coconut Top on chest (y = 150)
     ctx.fillStyle = '#4a2e18';
-    ctx.beginPath(); ctx.arc(90, 80, 34, 0, Math.PI * 2); ctx.arc(166, 80, 34, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(90, 150, 32, 0, Math.PI * 2); ctx.arc(166, 150, 32, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(40, 80); ctx.lineTo(216, 80); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(40, 155); ctx.lineTo(216, 155); ctx.stroke();
+    // Grass Skirt on hips & legs (y = 10..115)
     ctx.fillStyle = '#39ff14';
     for (let x = 40; x < 216; x += 10) {
-      ctx.fillRect(x, 150, 6, 95);
+      ctx.fillRect(x, 15, 6, 100);
     }
     ctx.fillStyle = '#228b22';
     for (let x = 45; x < 216; x += 10) {
-      ctx.fillRect(x, 150, 5, 85);
+      ctx.fillRect(x, 15, 5, 90);
     }
   }
   return cv.toDataURL('image/png');
