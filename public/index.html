@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.220";
+    content: "v1.0.221";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -671,6 +671,57 @@ POCKET_POSITIONS.forEach(p => {
   pocketsGroup.add(hole, rim);
 });
 scene.add(pocketsGroup);
+
+// ---------- Billiard Cushion Rails (Billiard Room ONLY) ----------
+const billiardRailsGroup = new THREE.Group();
+
+const railWoodMat = new THREE.MeshStandardMaterial({ color: 0x3a1b0d, roughness: 0.35, metalness: 0.1 });
+const railFeltMat = new THREE.MeshStandardMaterial({ color: 0x0a3b22, roughness: 0.6 });
+const railBrassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.25, metalness: 0.85 });
+
+// Long Side Cushion Rails (Left & Right)
+const sideRailGeo = new THREE.BoxGeometry(0.5, 0.38, 13.5);
+const feltCushionSideGeo = new THREE.BoxGeometry(0.18, 0.24, 13.4);
+
+[-9.75, 9.75].forEach(x => {
+  const signX = Math.sign(x);
+  [-7.85, 7.85].forEach(z => {
+    const woodRail = new THREE.Mesh(sideRailGeo, railWoodMat);
+    woodRail.position.set(x, 0.19, z);
+    billiardRailsGroup.add(woodRail);
+
+    const feltCushion = new THREE.Mesh(feltCushionSideGeo, railFeltMat);
+    feltCushion.position.set(x - signX * 0.25, 0.19, z);
+    billiardRailsGroup.add(feltCushion);
+  });
+});
+
+// Short End Cushion Rails (Top & Bottom)
+const endRailGeo = new THREE.BoxGeometry(16.8, 0.38, 0.5);
+const feltCushionEndGeo = new THREE.BoxGeometry(16.7, 0.24, 0.18);
+
+[-15.75, 15.75].forEach(z => {
+  const signZ = Math.sign(z);
+  const woodRail = new THREE.Mesh(endRailGeo, railWoodMat);
+  woodRail.position.set(0, 0.19, z);
+  billiardRailsGroup.add(woodRail);
+
+  const feltCushion = new THREE.Mesh(feltCushionEndGeo, railFeltMat);
+  feltCushion.position.set(0, 0.19, z - signZ * 0.25);
+  billiardRailsGroup.add(feltCushion);
+});
+
+// Brass Caps at 6 Pocket Cutouts
+POCKET_POSITIONS.forEach(p => {
+  const brassCap = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.86, 0.86, 0.14, 18),
+    railBrassMat
+  );
+  brassCap.position.set(p.x, 0.32, p.z);
+  billiardRailsGroup.add(brassCap);
+});
+
+scene.add(billiardRailsGroup);
 
 const balls = NINE_BALL_DEFS.map((def, i) => {
   const tex = create9BallTexture(def.num, def.colorHex, def.stripe);
@@ -3212,6 +3263,7 @@ function connect(name) {
             boardMesh.visible = false;
             boardFrame.visible = false;
             pocketsGroup.visible = false;
+            billiardRailsGroup.visible = false;
             scene.add(kuubGroup);
             if (msg.kuubBlocks) updateKuubBlocks(msg.kuubBlocks);
             document.getElementById('startContestBtn').style.display = 'block';
@@ -3222,6 +3274,7 @@ function connect(name) {
             boardMesh.visible = true;
             boardFrame.visible = true;
             pocketsGroup.visible = true;
+            billiardRailsGroup.visible = true;
             scene.remove(kuubGroup);
             document.getElementById('startContestBtn').style.display = 'none';
             document.getElementById('resetFieldBtn').style.display = 'none';
