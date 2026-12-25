@@ -18,7 +18,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.203";
+    content: "v1.0.204";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -4223,10 +4223,44 @@ function animate() {
       bumpVel.multiplyScalar(Math.exp(-5 * dt));
       clampPlayer(pos);
     }
-    camera.position.copy(pos);
-    camera.rotation.set(0, 0, 0);
-    camera.rotateY(yaw);
-    camera.rotateX(pitch);
+    // Sync local self avatar position & orientation
+    if (selfAvatar && selfAvatar.group) {
+      selfAvatar.group.position.set(pos.x, Math.max(0, pos.y - EYE), pos.z);
+      selfAvatar.group.rotation.y = yaw;
+      selfAvatar.group.visible = (cameraMode !== 0);
+    }
+
+    if (cameraMode === 0) {
+      // 0. First Person (1P)
+      camera.position.copy(pos);
+      camera.rotation.set(0, 0, 0);
+      camera.rotateY(yaw);
+      camera.rotateX(pitch);
+    } else if (cameraMode === 1) {
+      // 1. Third Person Back
+      const camDist = 2.8;
+      const camY = pos.y + 0.5 + Math.sin(pitch) * camDist;
+      const distHoriz = camDist * Math.cos(pitch);
+      camera.position.set(
+        pos.x + Math.sin(yaw) * distHoriz,
+        camY,
+        pos.z + Math.cos(yaw) * distHoriz
+      );
+      camera.lookAt(pos.x, pos.y + 0.1, pos.z);
+    } else if (cameraMode === 2) {
+      // 2. Third Person Selfie (Front View)
+      const camDist = 2.5;
+      camera.position.set(
+        pos.x - Math.sin(yaw) * camDist,
+        pos.y + 0.2,
+        pos.z - Math.cos(yaw) * camDist
+      );
+      camera.lookAt(pos.x, pos.y + 0.1, pos.z);
+    } else if (cameraMode === 3) {
+      // 3. High Overhead View
+      camera.position.set(pos.x, pos.y + 7.5, pos.z + 0.01);
+      camera.lookAt(pos.x, Math.max(0, pos.y - EYE), pos.z);
+    }
 
     // Mirror prompt when close enough to open Avatar Editor
     const nm = nearMirror();

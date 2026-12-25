@@ -16,7 +16,7 @@ app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules/three
 app.use('/vendor/lucide', express.static(path.join(__dirname, 'node_modules/lucide/dist/umd')));
 
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, maxPayload: 64 * 1024 });
+const wss = new WebSocketServer({ server, maxPayload: 512 * 1024 });
 
 const NEON_COLORS = ['#ff2d95', '#00f0ff', '#39ff14', '#ffe900', '#ff6a00', '#b026ff', '#00ff9f', '#ff3131'];
 
@@ -731,11 +731,25 @@ setInterval(() => {
 }, DT * 1000);
 
 function sanitizeAvatarImg(img) {
-  return typeof img === 'string' && img.length <= 50000 &&
-    /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(img) ? img : null;
+  return typeof img === 'string' && img.length <= 250000 &&
+    /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(img) ? img : null;
 }
 
+const pingInterval = setInterval(() => {
+  wss.clients.forEach((ws) => {
+    if (ws.isAlive === false) return ws.terminate();
+    ws.isAlive = false;
+    ws.ping();
+  });
+}, 25000);
+
+wss.on('close', () => {
+  clearInterval(pingInterval);
+});
+
 wss.on('connection', (ws) => {
+  ws.isAlive = true;
+  ws.on('pong', () => { ws.isAlive = true; });
   const id = nextId++;
   let joined = false;
 
