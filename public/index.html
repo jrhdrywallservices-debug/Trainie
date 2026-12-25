@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.214";
+    content: "v1.0.215";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -4061,10 +4061,30 @@ function join() {
   const name = (nameInput ? nameInput.value.trim() : '') || 'Guest';
   try { localStorage.setItem('playerName', name); } catch {}
   const joinBtn = document.getElementById('joinBtn');
-  if (joinBtn) {
-    joinBtn.disabled = true;
-    joinBtn.textContent = 'Connecting...';
+  if (joinBtn) joinBtn.disabled = true;
+
+  if (splashAvatar) {
+    scene.remove(splashAvatar.group);
+    splashAvatar = null;
   }
+
+  try {
+    renderer.domElement.requestPointerLock?.().catch(() => {});
+  } catch {}
+
+  joined = true;
+  document.body.classList.add('joined');
+  const overlayEl = document.getElementById('overlay');
+  if (overlayEl) overlayEl.style.display = 'none';
+  document.activeElement?.blur();
+  renderer.domElement.focus();
+
+  for (const id of ['hud', 'status', 'crosshair', 'micBtn', 'exitBtn', 'camBtn']) {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'block';
+  }
+  const kickBtn = document.getElementById('kickBtn');
+  if (kickBtn) kickBtn.style.display = 'block';
 
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
