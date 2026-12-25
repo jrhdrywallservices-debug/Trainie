@@ -18,7 +18,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.200";
+    content: "v1.0.201";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -319,6 +319,7 @@
   <label class="paint-setting" for="customColor">Custom color<input id="customColor" type="color" value="#ff2d95" /></label>
   <label class="paint-setting" for="brushSize"><span>Size <output id="sizeValue">5</output></span><input id="brushSize" type="range" min="1" max="80" value="5" /></label>
   <label class="paint-setting" for="brushOpacity"><span>Opacity <output id="opacityValue">100%</output></span><input id="brushOpacity" type="range" min="5" max="100" value="100" /></label>
+  <button id="eraseBoardBtn" class="ed-btn" style="background:#ff3131; border-color:#ff3131; color:#fff; font-weight:bold; margin-top:8px; width:100%; cursor:pointer;">🧹 Erase Board</button>
 </section>
 <div id="joy" class="touch-ui"><div id="joyKnob"></div></div>
 <button id="kickBtn" class="touch-ui">KICK</button>
@@ -1424,6 +1425,63 @@ function paintLayer(surface) {
   return surface;
 }
 
+function updateBoardRoster() {
+  const surface = paintSurfaces.get('board');
+  if (!surface) return;
+  const { canvas, ctx, texture } = paintLayer(surface);
+
+  const roomPlayers = [];
+  if (joined && typeof myColor !== 'undefined') {
+    const myName = (document.getElementById('nameInput')?.value.trim()) || localStorage.getItem('playerName') || 'Guest';
+    roomPlayers.push({ name: myName, color: myColor, isSelf: true });
+  }
+  for (const r of remotes.values()) {
+    if (r.name) roomPlayers.push({ name: r.name, color: r.color || '#ff2d95' });
+  }
+
+  const boxX = 660;
+  const boxY = 16;
+  const boxW = 348;
+  const boxH = Math.max(90, 52 + roomPlayers.length * 28);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 0.94;
+
+  ctx.fillStyle = '#0a0518';
+  ctx.fillRect(boxX, boxY, boxW, boxH);
+  ctx.strokeStyle = '#00f0ff';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+  ctx.fillStyle = '#00f0ff';
+  ctx.font = 'bold 18px "Segoe UI", sans-serif';
+  ctx.fillText(`👥 PLAYERS IN ROOM (${roomPlayers.length})`, boxX + 16, boxY + 30);
+
+  ctx.strokeStyle = 'rgba(0, 240, 255, 0.4)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(boxX + 12, boxY + 40);
+  ctx.lineTo(boxX + boxW - 12, boxY + 40);
+  ctx.stroke();
+
+  ctx.font = 'bold 15px "Segoe UI", sans-serif';
+  roomPlayers.forEach((p, idx) => {
+    const y = boxY + 64 + idx * 28;
+    ctx.fillStyle = p.color || '#39ff14';
+    ctx.beginPath();
+    ctx.arc(boxX + 22, y - 5, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#e8e8ff';
+    const textLabel = p.isSelf ? `${p.name} (YOU)` : p.name;
+    ctx.fillText(textLabel, boxX + 36, y);
+  });
+
+  ctx.restore();
+  texture.needsUpdate = true;
+}
+
 function drawSeg(segment) {
   const surface = paintSurfaces.get(segment.surface || 'board');
   if (!surface) return;
@@ -2471,6 +2529,14 @@ function setPaintMode(enabled) {
 
 paintTray.onclick = () => setPaintPanel(paintPanel.hidden);
 document.getElementById('closePaint').onclick = () => setPaintPanel(false);
+const eraseBoardBtn = document.getElementById('eraseBoardBtn');
+if (eraseBoardBtn) {
+  eraseBoardBtn.onclick = () => {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      wsSend({ t: 'clearBoard' });
+    }
+  };
+}
 document.getElementById('paintMode').onclick = () => setPaintMode(true);
 document.getElementById('lookMode').onclick = () => setPaintMode(false);
 document.querySelectorAll('[data-tool]').forEach(button => {
@@ -3097,6 +3163,7 @@ function connect(name) {
             if (surface.ctx) { surface.ctx.clearRect(0, 0, surface.canvas.width, surface.canvas.height); surface.texture.needsUpdate = true; }
           }
           if (Array.isArray(msg.strokes)) msg.strokes.forEach(drawSeg);
+          updateBoardRoster();
           setPaintState('Saved');
           if (Array.isArray(msg.balls)) {
             msg.balls.forEach(u => {
@@ -3125,11 +3192,22 @@ function connect(name) {
         }
         break;
       }
-      case 'playerJoined': addRemote(msg); toast(`${msg.name} joined`); break;
+      case 'playerJoined': addRemote(msg); updateBoardRoster(); toast(`${msg.name} joined`); break;
       case 'playerLeft': {
         const r = remotes.get(msg.id);
         if (r) toast(`${r.name} left`);
         removeRemote(msg.id);
+        updateBoardRoster();
+        break;
+      }
+      case 'clearBoard': {
+        const surface = paintSurfaces.get('board');
+        if (surface && surface.ctx) {
+          surface.ctx.clearRect(0, 0, surface.canvas.width, surface.canvas.height);
+          surface.texture.needsUpdate = true;
+        }
+        updateBoardRoster();
+        toast('🧹 Drawing board erased!');
         break;
       }
       case 'playerMoved': {

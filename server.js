@@ -802,6 +802,16 @@ wss.on('connection', (ws) => {
         }
         break;
       }
+      case 'clearBoard': {
+        strokes.length = 0;
+        try {
+          fs.ftruncateSync(paintFd, 0);
+        } catch (error) {
+          console.error('Could not truncate paint file:', error.message);
+        }
+        broadcast({ t: 'clearBoard' }, null, p.room);
+        break;
+      }
       case 'switchRoom': {
         const targetRoom = msg.room === 'kuub' ? 'kuub' : 'ball';
         if (p.room === targetRoom) break;
