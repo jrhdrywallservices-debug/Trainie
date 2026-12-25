@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.188";
+    content: "v1.0.189";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -371,6 +371,9 @@
     <button class="outfit-btn" data-outfit="wedding">👰 Wedding Dress</button>
     <button class="outfit-btn" data-outfit="bikini">👙 Neon Bikini</button>
     <button class="outfit-btn" data-outfit="coconut">🥥 Coconut Bikini</button>
+    <button class="outfit-btn" data-outfit="jeans">👕 Jeans & White Tee</button>
+    <button class="outfit-btn" data-outfit="robe">🥋 Royal Blue Robe</button>
+    <button class="outfit-btn" data-outfit="tankboxers">🩳 Tank & Boxers</button>
   </div>
   <div class="paint-tools">
     <button id="avatarEraser" class="ed-btn" aria-pressed="false">Eraser</button>
@@ -3316,6 +3319,60 @@ function generateOutfitCanvas(preset) {
     ctx.fillStyle = '#228b22';
     for (let x = FRONT_X - 55; x <= FRONT_X + 55; x += 10) {
       ctx.fillRect(x, 140, 5, 85);
+    }
+  } else if (preset === 'jeans') {
+    // 👕 Blue Jeans & White Tee
+    // White T-Shirt Top on Chest (Y = 120..185)
+    ctx.fillStyle = '#f8f9fa'; ctx.fillRect(0, 120, 256, 136);
+    // Crew Neck Collar on Front Chest (X = 192, Y = 168)
+    ctx.strokeStyle = '#dee2e6'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(FRONT_X, 168, 18, 0, Math.PI); ctx.stroke();
+    // Blue Jeans Bottom (Y = 0..120)
+    ctx.fillStyle = '#2b5278'; ctx.fillRect(0, 0, 256, 120);
+    // Brown Leather Belt & Gold Buckle at Y = 120
+    ctx.fillStyle = '#654321'; ctx.fillRect(0, 115, 256, 10);
+    ctx.fillStyle = '#ffe900'; ctx.fillRect(FRONT_X - 10, 113, 20, 14);
+    // Yellow Denim Seam Stitching
+    ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(FRONT_X, 0); ctx.lineTo(FRONT_X, 115); ctx.stroke();
+  } else if (preset === 'robe') {
+    // 🥋 Royal Blue Bathrobe
+    ctx.fillStyle = '#1e3a8a'; ctx.fillRect(0, 0, 256, 256);
+    // Plush Silk Lapel V-Neck on Front (FRONT_X = 192, Y = 120..175)
+    ctx.fillStyle = '#3b82f6';
+    ctx.beginPath();
+    ctx.moveTo(FRONT_X - 45, 175);
+    ctx.lineTo(FRONT_X + 45, 175);
+    ctx.lineTo(FRONT_X, 120);
+    ctx.closePath(); ctx.fill();
+    // Gold/Cyan Silk Belt Tie at Waist (Y = 115)
+    ctx.fillStyle = '#ffd700'; ctx.fillRect(0, 110, 256, 12);
+    ctx.beginPath();
+    ctx.moveTo(FRONT_X - 12, 110);
+    ctx.lineTo(FRONT_X - 25, 75);
+    ctx.lineTo(FRONT_X - 5, 75);
+    ctx.closePath(); ctx.fill();
+  } else if (preset === 'tankboxers') {
+    // 🩳 Tight Tank Top & Boxer Shorts
+    ctx.fillStyle = '#e0ac69'; ctx.fillRect(0, 0, 256, 256);
+    // Tight White Ribbed Tank Top (X = 192, Y = 120..175)
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(FRONT_X - 36, 175);
+    ctx.lineTo(FRONT_X + 36, 175);
+    ctx.lineTo(FRONT_X + 28, 120);
+    ctx.lineTo(FRONT_X - 28, 120);
+    ctx.closePath(); ctx.fill();
+    // Tank Top Deep Scoop Neck (X = 192, Y = 162)
+    ctx.fillStyle = '#e0ac69';
+    ctx.beginPath(); ctx.arc(FRONT_X, 172, 18, 0, Math.PI); ctx.fill();
+    // Plaid Boxer Shorts (Y = 50..115)
+    ctx.fillStyle = '#e53e3e'; ctx.fillRect(0, 50, 256, 65);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 110, 256, 8);
+    // Plaid Checkered Stripes
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+    for (let x = 30; x < 256; x += 35) {
+      ctx.beginPath(); ctx.moveTo(x, 50); ctx.lineTo(x, 115); ctx.stroke();
     }
   }
   return cv.toDataURL('image/png');
