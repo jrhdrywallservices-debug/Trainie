@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.218";
+    content: "v1.0.219";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2486,7 +2486,7 @@ document.addEventListener('pointerlockchange', () => {
   drawing = false; lastUV = null;
 });
 function updateTopViewTargetFromScreen(clientX, clientY) {
-  if (cameraMode !== 3 || !joined) return;
+  if ((viewMode !== 2 && cameraMode !== 3) || !joined) return;
   const rect = renderer.domElement.getBoundingClientRect();
   const mouse = new THREE.Vector2(
     ((clientX - rect.left) / rect.width) * 2 - 1,
@@ -2504,7 +2504,7 @@ function updateTopViewTargetFromScreen(clientX, clientY) {
 }
 
 addEventListener('mousemove', e => {
-  if (cameraMode === 3 && joined) {
+  if ((viewMode === 2 || cameraMode === 3) && joined) {
     if (e.buttons & 1) updateTopViewTargetFromScreen(e.clientX, e.clientY);
     return;
   }
@@ -2515,15 +2515,15 @@ addEventListener('mousemove', e => {
 });
 
 renderer.domElement.addEventListener('touchstart', e => {
-  if (cameraMode === 3 && e.touches && e.touches[0]) updateTopViewTargetFromScreen(e.touches[0].clientX, e.touches[0].clientY);
+  if ((viewMode === 2 || cameraMode === 3) && e.touches && e.touches[0]) updateTopViewTargetFromScreen(e.touches[0].clientX, e.touches[0].clientY);
 }, { passive: true });
 
 renderer.domElement.addEventListener('touchmove', e => {
-  if (cameraMode === 3 && e.touches && e.touches[0]) updateTopViewTargetFromScreen(e.touches[0].clientX, e.touches[0].clientY);
+  if ((viewMode === 2 || cameraMode === 3) && e.touches && e.touches[0]) updateTopViewTargetFromScreen(e.touches[0].clientX, e.touches[0].clientY);
 }, { passive: true });
 
 renderer.domElement.addEventListener('mousedown', e => {
-  if (cameraMode === 3 && joined) updateTopViewTargetFromScreen(e.clientX, e.clientY);
+  if ((viewMode === 2 || cameraMode === 3) && joined) updateTopViewTargetFromScreen(e.clientX, e.clientY);
 });
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 renderer.domElement.addEventListener('mousedown', e => {
@@ -2646,7 +2646,7 @@ function releaseThrow() {
   if (currentRoom !== 'kuub') return;
   let targetX, targetZ;
 
-  if (cameraMode === 3) {
+  if (viewMode === 2 || cameraMode === 3) {
     targetX = topViewTargetX;
     targetZ = topViewTargetZ;
   } else {
@@ -4484,7 +4484,7 @@ function animate() {
     const baseRadius = (2.53 * Math.pow(0.98, playerLevel)) * (isBallRoom ? 0.60 : 1.0); // 40% smaller in 9-Ball room ONLY!
     targetCircleMesh.scale.setScalar(baseRadius / 2.53);
 
-    if (cameraMode === 3) {
+    if (viewMode === 2 || cameraMode === 3) {
       // Top View: use explicit topViewTargetX/Z mapped from joystick/WASD!
       targetCircleMesh.position.set(topViewTargetX, 0.02, topViewTargetZ);
     } else {
