@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.191";
+    content: "v1.0.192";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -3593,7 +3593,32 @@ function generateOutfitCanvas(preset) {
     ctx.strokeStyle = '#00f0ff'; ctx.lineWidth = 6;
     ctx.beginPath(); ctx.arc(FRONT_X, 90, 24, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke();
   }
-  return cv.toDataURL('image/png');
+  return cv;
+}
+
+function applyOutfitCanvasDirect(parts, cv) {
+  if (!parts || !parts.paint) return;
+  const { canvas, ctx, texture } = parts.paint;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(cv, 0, 0, canvas.width, canvas.height);
+  texture.needsUpdate = true;
+}
+
+function applyBodyPaintImage(parts, dataUrl) {
+  if (!parts || !parts.paint) return;
+  const { canvas, ctx, texture } = parts.paint;
+  if (!dataUrl) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    texture.needsUpdate = true;
+    return;
+  }
+  const img = new Image();
+  img.onload = () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    texture.needsUpdate = true;
+  };
+  img.src = dataUrl;
 }
 
 function initApp() {
@@ -3624,11 +3649,11 @@ function initApp() {
     btn.addEventListener('click', e => {
       e.stopPropagation();
       const preset = btn.dataset.outfit;
-      const dataUrl = generateOutfitCanvas(preset);
-      myBodyPaint = dataUrl;
+      const cv = generateOutfitCanvas(preset);
+      myBodyPaint = cv.toDataURL('image/png');
       try { localStorage.setItem('bodyPaint', myBodyPaint); } catch {}
-      if (editorAvatar) applyBodyPaintImage(editorAvatar, myBodyPaint);
-      if (selfAvatar) applyBodyPaintImage(selfAvatar, myBodyPaint);
+      if (editorAvatar) applyOutfitCanvasDirect(editorAvatar, cv);
+      if (selfAvatar) applyOutfitCanvasDirect(selfAvatar, cv);
       if (ws && ws.readyState === WebSocket.OPEN) {
         wsSend({ t: 'avatar', img: myBodyPaint });
       }
