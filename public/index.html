@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.219";
+    content: "v1.0.220";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -4291,7 +4291,11 @@ function animate() {
       selfAvatar.group.visible = (cameraMode !== 0);
     }
 
-    if (cameraMode === 0) {
+    if (viewMode === 2) {
+      // 2. Full Field Overhead Top View
+      camera.position.set(0, getTopViewHeight(), 0);
+      camera.rotation.set(-Math.PI / 2 + 0.001, 0, 0);
+    } else if (cameraMode === 0) {
       // 0. First Person (1P Eye-Level)
       camera.position.copy(pos);
       camera.rotation.set(0, 0, 0);
