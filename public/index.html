@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.190";
+    content: "v1.0.191";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -3493,6 +3493,105 @@ function generateOutfitCanvas(preset) {
     for (let x = 30; x < 256; x += 35) {
       ctx.beginPath(); ctx.moveTo(x, 50); ctx.lineTo(x, 115); ctx.stroke();
     }
+  } else if (preset === 'neonraver') {
+    // ⚡ Neon Raver: LED body paint, glow bracelets & necklaces
+    ctx.fillStyle = '#05020c'; ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = '#39ff14'; ctx.lineWidth = 4;
+    // Glowing LED collar at Y = 168
+    ctx.beginPath(); ctx.arc(FRONT_X, 168, 22, 0, Math.PI); ctx.stroke();
+    // Glowing LED Chest / Body Circuit Lines
+    ctx.strokeStyle = '#ff2d95'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(FRONT_X - 40, 140); ctx.lineTo(FRONT_X + 40, 140); ctx.stroke();
+    ctx.strokeStyle = '#ff6a00';
+    ctx.beginPath(); ctx.moveTo(FRONT_X - 30, 110); ctx.lineTo(FRONT_X + 30, 110); ctx.stroke();
+    // Glow Bracelets
+    ctx.fillStyle = '#39ff14'; ctx.fillRect(0, 60, 256, 10);
+    ctx.fillStyle = '#ff2d95'; ctx.fillRect(0, 180, 256, 10);
+  } else if (preset === 'discojumpsuit') {
+    // 🪩 Disco Fever: Metallic gold & silver glitter jumpsuit with gold chains
+    ctx.fillStyle = '#cca300'; ctx.fillRect(0, 0, 256, 256);
+    // Silver Glitter Dots
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 60; i++) {
+      const gx = Math.random() * 256; const gy = Math.random() * 256;
+      ctx.beginPath(); ctx.arc(gx, gy, Math.random() * 3 + 1, 0, Math.PI * 2); ctx.fill();
+    }
+    // Deep V-Neck Cutout (FRONT_X = 192, Y = 120..175)
+    ctx.fillStyle = '#e0ac69';
+    ctx.beginPath(); ctx.moveTo(FRONT_X - 35, 175); ctx.lineTo(FRONT_X + 35, 175); ctx.lineTo(FRONT_X, 115); ctx.closePath(); ctx.fill();
+    // Giant Gold Chain Medallion (Y = 135)
+    ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(FRONT_X, 150, 20, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#ffe900'; ctx.beginPath(); ctx.arc(FRONT_X, 130, 10, 0, Math.PI * 2); ctx.fill();
+  } else if (preset === 'psychedelicrobe') {
+    // 🍄 Mushroom Shaman: Psychedelic robe with colorful spotted body paint
+    const g = ctx.createRadialGradient(FRONT_X, 128, 10, FRONT_X, 128, 130);
+    g.addColorStop(0, '#b026ff'); g.addColorStop(0.4, '#00f0ff'); g.addColorStop(0.8, '#39ff14'); g.addColorStop(1, '#ff2d95');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
+    // Colorful Spotted Body Paint
+    const spotColors = ['#ffffff', '#ffe900', '#ff2d95', '#00f0ff', '#39ff14'];
+    for (let i = 0; i < 45; i++) {
+      ctx.fillStyle = spotColors[i % spotColors.length];
+      const sx = Math.random() * 256; const sy = Math.random() * 256;
+      ctx.beginPath(); ctx.arc(sx, sy, Math.random() * 6 + 3, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (preset === 'cybercircuitry') {
+    // 🤖 Cyberpunk: Metallic body paint + neon circuitry
+    ctx.fillStyle = '#1c2230'; ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = '#00f0ff'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(FRONT_X - 45, 150); ctx.lineTo(FRONT_X, 120); ctx.lineTo(FRONT_X + 45, 150); ctx.stroke();
+    ctx.strokeStyle = '#ff2d95'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(FRONT_X - 35, 100); ctx.lineTo(FRONT_X + 35, 100); ctx.lineTo(FRONT_X + 35, 60); ctx.stroke();
+    // Microchip nodes
+    ctx.fillStyle = '#39ff14';
+    [[FRONT_X - 45, 150], [FRONT_X, 120], [FRONT_X + 45, 150], [FRONT_X - 35, 100], [FRONT_X + 35, 100]].forEach(([x, y]) => {
+      ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+    });
+  } else if (preset === 'poolvest') {
+    // 🎱 Pool Shark: Black-and-white striped pool-hall vest
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#111111';
+    for (let x = 0; x < 256; x += 24) {
+      ctx.fillRect(x, 0, 12, 256);
+    }
+    // Pool Hall Vest Front (FRONT_X = 192, Y = 90..175)
+    ctx.fillStyle = '#0c0a14';
+    ctx.fillRect(FRONT_X - 50, 90, 100, 85);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.moveTo(FRONT_X - 30, 175); ctx.lineTo(FRONT_X + 30, 175); ctx.lineTo(FRONT_X, 130); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffe900';
+    [155, 135, 115].forEach(y => { ctx.beginPath(); ctx.arc(FRONT_X, y, 4, 0, Math.PI * 2); ctx.fill(); });
+  } else if (preset === 'glamrockoutfit') {
+    // ⚡ Glam Rock Star: Leather jacket + electric lightning bolt
+    ctx.fillStyle = '#111111'; ctx.fillRect(0, 0, 256, 256);
+    // Silver Studs & Zipper
+    ctx.strokeStyle = '#cccccc'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(FRONT_X, 60); ctx.lineTo(FRONT_X, 180); ctx.stroke();
+    // Giant Cyan Lightning Bolt Slash across Chest
+    ctx.fillStyle = '#00f0ff';
+    ctx.beginPath();
+    ctx.moveTo(FRONT_X - 40, 160);
+    ctx.lineTo(FRONT_X + 10, 130);
+    ctx.lineTo(FRONT_X - 10, 130);
+    ctx.lineTo(FRONT_X + 40, 90);
+    ctx.lineTo(FRONT_X - 10, 115);
+    ctx.lineTo(FRONT_X + 10, 115);
+    ctx.closePath(); ctx.fill();
+  } else if (preset === 'skeletonelectric') {
+    // 💀 Blacklight Skeleton: Electric-colored bones on black body
+    ctx.fillStyle = '#05020c'; ctx.fillRect(0, 0, 256, 256);
+    // Electric Lime Ribcage (FRONT_X = 192, Y = 110..155)
+    ctx.strokeStyle = '#39ff14'; ctx.lineWidth = 5;
+    for (let r = 0; r < 5; r++) {
+      const ry = 155 - r * 10;
+      ctx.beginPath(); ctx.arc(FRONT_X, ry, 28 - r * 3, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+    }
+    // Hot Pink Spine Line
+    ctx.strokeStyle = '#ff2d95'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(FRONT_X, 70); ctx.lineTo(FRONT_X, 165); ctx.stroke();
+    // Cyan Pelvis Bone
+    ctx.strokeStyle = '#00f0ff'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(FRONT_X, 90, 24, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke();
   }
   return cv.toDataURL('image/png');
 }
