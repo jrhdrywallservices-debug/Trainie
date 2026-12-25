@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.215";
+    content: "v1.0.216";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -461,9 +461,6 @@ function getTopViewHeight() {
 
   return Math.max(hForLength, hForWidth, 28.0); // Dynamic height auto-fit!
 }
-
-let viewMode = 0;
-let savedYaw = 0, savedPitch = 0, savedPosX = 0, savedPosZ = 0;
 
 function cycleViewMode() {
   viewMode = (viewMode + 1) % 4;
