@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.212";
+    content: "v1.0.213";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2278,6 +2278,16 @@ function cycleCameraMode() {
   if (camBtn) {
     const icons = ['📷', '🎥', '🤳', '🛸'];
     camBtn.textContent = icons[cameraMode];
+    camBtn.blur();
+  }
+  document.activeElement?.blur();
+  renderer.domElement?.focus();
+}
+
+function jumpPlayer() {
+  if (isGrounded) {
+    playerVy = 6.5;
+    isGrounded = false;
   }
 }
 
@@ -2288,8 +2298,10 @@ addEventListener('keydown', e => {
   if (e.target.closest('input, button') || !paintPanel.hidden) return;
   keys[e.code] = true;
   if (e.code === 'Space') {
-    cycleViewMode();
     e.preventDefault();
+    jumpPlayer();
+    document.activeElement?.blur();
+    return;
   }
   if (e.code === 'KeyC') { cycleCameraMode(); return; }
   if (e.code === 'KeyB') { setPaintPanel(true); return; }
@@ -2808,8 +2820,18 @@ function setupTouch() {
 
   const jumpBtn = document.getElementById('jumpBtn');
   if (jumpBtn) {
-    jumpBtn.addEventListener('touchstart', e => { e.preventDefault(); cycleViewMode(); }, { passive: false });
-    jumpBtn.addEventListener('click', e => { e.preventDefault(); cycleViewMode(); });
+    jumpBtn.addEventListener('touchstart', e => {
+      e.preventDefault();
+      jumpPlayer();
+      jumpBtn.blur();
+      renderer.domElement.focus();
+    }, { passive: false });
+    jumpBtn.addEventListener('click', e => {
+      e.preventDefault();
+      jumpPlayer();
+      jumpBtn.blur();
+      renderer.domElement.focus();
+    });
   }
 
   document.getElementById('grabBtn')?.addEventListener('touchstart', e => {
