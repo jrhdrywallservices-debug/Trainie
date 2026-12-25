@@ -18,7 +18,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.197";
+    content: "v1.0.198";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -374,6 +374,7 @@
 
   <div style="font-weight:bold; color:#ffe900; border-top:1px solid #ff2d9544; padding-top:6px; margin-top:4px;">Body Paint Outfit Schemes</div>
   <div id="outfitSchemeOptions" style="display:grid; grid-template-columns: repeat(2, 1fr); gap:5px;">
+    <button class="outfit-btn" data-outfit="lillie" style="grid-column: span 2; background: linear-gradient(135deg, #10041c, #2d0a3d); border-color: #00f0ff; color: #fff; font-weight: bold; padding: 8px;">🖤 The Lillie</button>
     <button class="outfit-btn" data-outfit="tuxedo">🤵 Tuxedo</button>
     <button class="outfit-btn" data-outfit="wedding">👰 Wedding Dress</button>
     <button class="outfit-btn" data-outfit="bikini">👙 Neon Bikini</button>
@@ -3325,7 +3326,34 @@ function generateOutfitCanvas(preset) {
 
   const FRONT_X = 192; // Front of capsule facing camera (U = 0.75)
 
-  if (preset === 'tuxedo') {
+  if (preset === 'lillie') {
+    // 🖤 The Lillie: Cyber-goth bio-tribal bodysuit
+    ctx.fillStyle = '#050508'; ctx.fillRect(0, 0, 256, 256);
+
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.5; ctx.shadowColor = '#00f0ff'; ctx.shadowBlur = 6;
+
+    const drawLine = (pts) => {
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.stroke();
+    };
+
+    // Front Chest & Spine Bio-Tribal Veins (Front_X = 192)
+    drawLine([[192, 40], [180, 75], [210, 110], [182, 145], [200, 180], [192, 220]]);
+    drawLine([[192, 60], [215, 85], [175, 115], [218, 150], [178, 195]]);
+    drawLine([[192, 85], [165, 105], [222, 135], [168, 165]]);
+
+    // Back Tendrils (Back_X = 64)
+    drawLine([[64, 40], [52, 75], [82, 110], [54, 145], [72, 180], [64, 220]]);
+    drawLine([[64, 60], [87, 85], [47, 115], [90, 150], [50, 195]]);
+
+    // Side Arms & Legs Tendrils
+    ctx.lineWidth = 2.5;
+    drawLine([[0, 50], [20, 85], [5, 120], [25, 160], [10, 210]]);
+    drawLine([[128, 50], [148, 85], [133, 120], [153, 160], [138, 210]]);
+    drawLine([[256, 50], [236, 85], [251, 120], [231, 160], [246, 210]]);
+    ctx.shadowBlur = 0;
+  } else if (preset === 'tuxedo') {
     // 🤵 Tuxedo: Black suit jacket with white shirt, bowtie, gold buttons on front (X = 192)
     ctx.fillStyle = '#0b0914'; ctx.fillRect(0, 0, 256, 256);
 
@@ -3639,15 +3667,48 @@ function initApp() {
     btn.addEventListener('click', e => {
       e.stopPropagation();
       const preset = btn.dataset.outfit;
-      const cv = generateOutfitCanvas(preset);
-      myBodyPaint = cv.toDataURL('image/png');
-      try { localStorage.setItem('bodyPaint', myBodyPaint); } catch {}
-      if (editorAvatar) applyOutfitCanvasDirect(editorAvatar, cv);
-      if (selfAvatar) applyOutfitCanvasDirect(selfAvatar, cv);
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        wsSend({ t: 'avatar', img: myBodyPaint });
+      if (preset === 'lillie') {
+        const img = new Image();
+        img.onload = () => {
+          const cv = document.createElement('canvas');
+          cv.width = cv.height = 256;
+          const ctx = cv.getContext('2d');
+          ctx.drawImage(img, 0, 0, 256, 256);
+          myBodyPaint = cv.toDataURL('image/png');
+          try { localStorage.setItem('bodyPaint', myBodyPaint); } catch {}
+          if (editorAvatar) applyOutfitCanvasDirect(editorAvatar, cv);
+          if (selfAvatar) applyOutfitCanvasDirect(selfAvatar, cv);
+          if (splashAvatar) applyOutfitCanvasDirect(splashAvatar, cv);
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            wsSend({ t: 'avatar', img: myBodyPaint });
+          }
+          toast('🖤 Applied The Lillie Outfit!');
+        };
+        img.onerror = () => {
+          const cv = generateOutfitCanvas('lillie');
+          myBodyPaint = cv.toDataURL('image/png');
+          try { localStorage.setItem('bodyPaint', myBodyPaint); } catch {}
+          if (editorAvatar) applyOutfitCanvasDirect(editorAvatar, cv);
+          if (selfAvatar) applyOutfitCanvasDirect(selfAvatar, cv);
+          if (splashAvatar) applyOutfitCanvasDirect(splashAvatar, cv);
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            wsSend({ t: 'avatar', img: myBodyPaint });
+          }
+          toast('🖤 Applied The Lillie Outfit!');
+        };
+        img.src = '/textures/lillie.jpg';
+      } else {
+        const cv = generateOutfitCanvas(preset);
+        myBodyPaint = cv.toDataURL('image/png');
+        try { localStorage.setItem('bodyPaint', myBodyPaint); } catch {}
+        if (editorAvatar) applyOutfitCanvasDirect(editorAvatar, cv);
+        if (selfAvatar) applyOutfitCanvasDirect(selfAvatar, cv);
+        if (splashAvatar) applyOutfitCanvasDirect(splashAvatar, cv);
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          wsSend({ t: 'avatar', img: myBodyPaint });
+        }
+        toast(`✨ Applied ${preset.toUpperCase()} Outfit!`);
       }
-      toast(`✨ Applied ${preset.toUpperCase()} Outfit!`);
     });
   });
 

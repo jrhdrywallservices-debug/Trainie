@@ -1,6 +1,6 @@
 {
   "name": "trainie",
-  "version": "1.0.197",
+  "version": "1.0.198",
   "description": "Shared multiplayer neon 3D room with whiteboard and kickable ball",
   "main": "server.js",
   "scripts": {
