@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.178";
+    content: "v1.0.188";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -3211,60 +3211,111 @@ function generateOutfitCanvas(preset) {
   cv.width = cv.height = 256;
   const ctx = cv.getContext('2d');
 
+  const FRONT_X = 192; // Front of capsule facing camera (U = 0.75)
+
   if (preset === 'tuxedo') {
-    // 🤵 Tuxedo: Black suit, white shirt, bowtie, gold buttons
+    // 🤵 Tuxedo: Black suit jacket with white shirt, bowtie, gold buttons on front (X = 192)
     ctx.fillStyle = '#0b0914'; ctx.fillRect(0, 0, 256, 256);
-    // White shirt V-neck on chest (y = 120 to y = 175)
+
+    // White V-Neck Shirt on Front Chest (X = 192, Y = 70..135)
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.moveTo(70, 175); ctx.lineTo(186, 175); ctx.lineTo(128, 115); ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(FRONT_X - 40, 70);
+    ctx.lineTo(FRONT_X + 40, 70);
+    ctx.lineTo(FRONT_X, 135);
+    ctx.closePath();
+    ctx.fill();
+
     // Dark grey lapels
     ctx.fillStyle = '#1c172e';
-    ctx.beginPath(); ctx.moveTo(60, 175); ctx.lineTo(110, 120); ctx.lineTo(50, 95); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(196, 175); ctx.lineTo(146, 120); ctx.lineTo(206, 95); ctx.closePath(); ctx.fill();
-    // Bowtie at neck (y = 168)
+    ctx.beginPath();
+    ctx.moveTo(FRONT_X - 48, 70);
+    ctx.lineTo(FRONT_X - 12, 135);
+    ctx.lineTo(FRONT_X - 52, 155);
+    ctx.closePath(); ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(FRONT_X + 48, 70);
+    ctx.lineTo(FRONT_X + 12, 135);
+    ctx.lineTo(FRONT_X + 52, 155);
+    ctx.closePath(); ctx.fill();
+
+    // Black Bowtie at Neck (X = 192, Y = 74)
     ctx.fillStyle = '#111111';
-    ctx.beginPath(); ctx.moveTo(100, 162); ctx.lineTo(156, 162); ctx.lineTo(100, 178); ctx.lineTo(156, 178); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ff2d95'; ctx.fillRect(123, 164, 10, 12);
-    // Gold Jacket Buttons (y = 140, 120, 100)
+    ctx.beginPath();
+    ctx.moveTo(FRONT_X - 22, 68);
+    ctx.lineTo(FRONT_X + 22, 68);
+    ctx.lineTo(FRONT_X - 22, 84);
+    ctx.lineTo(FRONT_X + 22, 84);
+    ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = '#ff2d95';
+    ctx.fillRect(FRONT_X - 5, 72, 10, 10);
+
+    // Gold Jacket Buttons along Front Center Line (X = 192, Y = 110, 130, 150)
     ctx.fillStyle = '#ffe900';
-    [140, 120, 100].forEach(y => { ctx.beginPath(); ctx.arc(128, y, 4, 0, Math.PI * 2); ctx.fill(); });
+    [110, 130, 150].forEach(y => {
+      ctx.beginPath(); ctx.arc(FRONT_X, y, 4, 0, Math.PI * 2); ctx.fill();
+    });
   } else if (preset === 'wedding') {
-    // 👰 Wedding Dress: White lace gown pattern
+    // 👰 Wedding Dress: White lace bridal gown pattern
     ctx.fillStyle = '#fffef8'; ctx.fillRect(0, 0, 256, 256);
     ctx.fillStyle = '#ffe8f0';
-    // Sweetheart bust line at y = 165
-    ctx.beginPath(); ctx.arc(96, 165, 32, 0, Math.PI * 2); ctx.arc(160, 165, 32, 0, Math.PI * 2); ctx.fill();
+    // Sweetheart bust line at FRONT_X = 192, Y = 85
+    ctx.beginPath();
+    ctx.arc(FRONT_X - 22, 85, 26, 0, Math.PI * 2);
+    ctx.arc(FRONT_X + 22, 85, 26, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.strokeStyle = '#ffd1dc'; ctx.lineWidth = 3;
-    for (let y = 150; y > 15; y -= 26) {
-      ctx.beginPath(); ctx.arc(128, y, 45, 0, Math.PI); ctx.stroke();
+    for (let y = 100; y < 240; y += 24) {
+      ctx.beginPath(); ctx.arc(FRONT_X, y, 40, 0, Math.PI); ctx.stroke();
     }
   } else if (preset === 'bikini') {
-    // 👙 Neon Bikini: Magenta & Cyan 2-piece swimsuit
+    // 👙 Neon Bikini: Magenta & Cyan 2-piece swimsuit on front (X = 192)
     ctx.fillStyle = '#16082b'; ctx.fillRect(0, 0, 256, 256);
-    // Bikini Top on chest (y = 150)
+
+    // Bikini Top Cups on Front Chest (X = 192, Y = 92)
     ctx.fillStyle = '#ff2d95';
-    ctx.beginPath(); ctx.arc(90, 150, 30, 0, Math.PI * 2); ctx.arc(166, 150, 30, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath();
+    ctx.arc(FRONT_X - 24, 92, 24, 0, Math.PI * 2);
+    ctx.arc(FRONT_X + 24, 92, 24, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.strokeStyle = '#00f0ff'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(40, 165); ctx.lineTo(216, 165); ctx.stroke();
-    // Bikini Bottom on hips (y = 65..105)
+    ctx.beginPath(); ctx.moveTo(FRONT_X - 55, 80); ctx.lineTo(FRONT_X + 55, 80); ctx.stroke();
+
+    // Bikini Bottom on Hips (X = 192, Y = 145..180)
     ctx.fillStyle = '#ff2d95';
-    ctx.beginPath(); ctx.moveTo(60, 105); ctx.lineTo(196, 105); ctx.lineTo(128, 60); ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(FRONT_X - 45, 145);
+    ctx.lineTo(FRONT_X + 45, 145);
+    ctx.lineTo(FRONT_X, 180);
+    ctx.closePath(); ctx.fill();
+
+    ctx.beginPath(); ctx.moveTo(FRONT_X - 55, 145); ctx.lineTo(FRONT_X + 55, 145); ctx.stroke();
   } else if (preset === 'coconut') {
     // 🥥 Coconut Bikini: Two coconut halves + green hula grass skirt
     ctx.fillStyle = '#d2a679'; ctx.fillRect(0, 0, 256, 256);
-    // Coconut Top on chest (y = 150)
+
+    // Coconut Cups on Front Chest (X = 192, Y = 92)
     ctx.fillStyle = '#4a2e18';
-    ctx.beginPath(); ctx.arc(90, 150, 32, 0, Math.PI * 2); ctx.arc(166, 150, 32, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath();
+    ctx.arc(FRONT_X - 25, 92, 26, 0, Math.PI * 2);
+    ctx.arc(FRONT_X + 25, 92, 26, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(40, 155); ctx.lineTo(216, 155); ctx.stroke();
-    // Grass Skirt on hips & legs (y = 10..115)
+    ctx.beginPath(); ctx.moveTo(FRONT_X - 55, 90); ctx.lineTo(FRONT_X + 55, 90); ctx.stroke();
+
+    // Green Grass Skirt on Hips & Legs (X = 192, Y = 140..235)
     ctx.fillStyle = '#39ff14';
-    for (let x = 40; x < 216; x += 10) {
-      ctx.fillRect(x, 15, 6, 100);
+    for (let x = FRONT_X - 60; x <= FRONT_X + 60; x += 10) {
+      ctx.fillRect(x, 140, 6, 95);
     }
     ctx.fillStyle = '#228b22';
-    for (let x = 45; x < 216; x += 10) {
-      ctx.fillRect(x, 15, 5, 90);
+    for (let x = FRONT_X - 55; x <= FRONT_X + 55; x += 10) {
+      ctx.fillRect(x, 140, 5, 85);
     }
   }
   return cv.toDataURL('image/png');
