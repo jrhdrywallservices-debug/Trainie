@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.176";
+    content: "v1.0.177";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -218,6 +218,11 @@
     border-color: #00f0ff; background: #00f0ff22; color: #00f0ff; font-weight: bold;
     box-shadow: 0 0 8px #00f0ff88;
   }
+  .outfit-btn {
+    padding: 6px 4px; font-size: 11px; border-radius: 6px; border: 1px solid #ffe90088;
+    background: #191226; color: #ffe900; cursor: pointer; text-align: center; font-weight: bold;
+  }
+  .outfit-btn:hover { background: #ffe90022; }
   @media (max-width: 720px) {
     #avatarPanel {
       top: auto; bottom: 12px; left: 12px; right: 12px;
@@ -358,6 +363,14 @@
     <button class="costume-btn" data-costume="eyeballs">👁️‍🗨️ Springs</button>
     <button class="costume-btn" data-costume="baseball">🧢 "Hat"</button>
     <button class="costume-btn" data-costume="mohawk">🪖 Mohawk</button>
+  </div>
+
+  <div style="font-weight:bold; color:#ffe900; border-top:1px solid #ff2d9544; padding-top:6px; margin-top:4px;">Body Paint Outfit Schemes</div>
+  <div id="outfitSchemeOptions" style="display:grid; grid-template-columns: repeat(2, 1fr); gap:5px;">
+    <button class="outfit-btn" data-outfit="tuxedo">🤵 Tuxedo</button>
+    <button class="outfit-btn" data-outfit="wedding">👰 Wedding Dress</button>
+    <button class="outfit-btn" data-outfit="bikini">👙 Neon Bikini</button>
+    <button class="outfit-btn" data-outfit="coconut">🥥 Coconut Bikini</button>
   </div>
   <div class="paint-tools">
     <button id="avatarEraser" class="ed-btn" aria-pressed="false">Eraser</button>
@@ -3193,6 +3206,61 @@ function connect(name) {
   };
 }
 
+function generateOutfitCanvas(preset) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 256;
+  const ctx = cv.getContext('2d');
+
+  if (preset === 'tuxedo') {
+    // 🤵 Tuxedo: Black jacket, white shirt, bowtie, silver buttons
+    ctx.fillStyle = '#0b0914'; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.moveTo(70, 20); ctx.lineTo(186, 20); ctx.lineTo(128, 170); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#1c172e';
+    ctx.beginPath(); ctx.moveTo(60, 20); ctx.lineTo(110, 160); ctx.lineTo(50, 190); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(196, 20); ctx.lineTo(146, 160); ctx.lineTo(206, 190); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#111111';
+    ctx.beginPath(); ctx.moveTo(100, 48); ctx.lineTo(156, 48); ctx.lineTo(100, 80); ctx.lineTo(156, 80); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ff2d95'; ctx.fillRect(123, 56, 10, 16);
+    ctx.fillStyle = '#ffe900';
+    [100, 125, 150].forEach(y => { ctx.beginPath(); ctx.arc(128, y, 4, 0, Math.PI * 2); ctx.fill(); });
+  } else if (preset === 'wedding') {
+    // 👰 Wedding Dress: White lace bridal gown pattern
+    ctx.fillStyle = '#fffef8'; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#ffe8f0';
+    ctx.beginPath(); ctx.arc(96, 68, 36, 0, Math.PI * 2); ctx.arc(160, 68, 36, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffd1dc'; ctx.lineWidth = 3;
+    for (let y = 95; y < 240; y += 28) {
+      ctx.beginPath(); ctx.arc(128, y, 45, 0, Math.PI); ctx.stroke();
+    }
+  } else if (preset === 'bikini') {
+    // 👙 Neon Bikini: Magenta & Cyan 2-piece swimsuit
+    ctx.fillStyle = '#16082b'; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#ff2d95';
+    ctx.beginPath(); ctx.arc(90, 80, 32, 0, Math.PI * 2); ctx.arc(166, 80, 32, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#00f0ff'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(40, 60); ctx.lineTo(216, 60); ctx.stroke();
+    ctx.fillStyle = '#ff2d95';
+    ctx.beginPath(); ctx.moveTo(60, 170); ctx.lineTo(196, 170); ctx.lineTo(128, 235); ctx.closePath(); ctx.fill();
+  } else if (preset === 'coconut') {
+    // 🥥 Coconut Bikini: Two coconut halves + green hula grass skirt
+    ctx.fillStyle = '#d2a679'; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#4a2e18';
+    ctx.beginPath(); ctx.arc(90, 80, 34, 0, Math.PI * 2); ctx.arc(166, 80, 34, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(40, 80); ctx.lineTo(216, 80); ctx.stroke();
+    ctx.fillStyle = '#39ff14';
+    for (let x = 40; x < 216; x += 10) {
+      ctx.fillRect(x, 150, 6, 95);
+    }
+    ctx.fillStyle = '#228b22';
+    for (let x = 45; x < 216; x += 10) {
+      ctx.fillRect(x, 150, 5, 85);
+    }
+  }
+  return cv.toDataURL('image/png');
+}
+
 function initApp() {
   try {
     const savedName = localStorage.getItem('playerName');
@@ -3214,6 +3282,22 @@ function initApp() {
       if (ws && ws.readyState === WebSocket.OPEN) {
         wsSend({ t: 'equipHat', hat: myHat });
       }
+    });
+  });
+
+  document.querySelectorAll('.outfit-btn').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const preset = btn.dataset.outfit;
+      const dataUrl = generateOutfitCanvas(preset);
+      myBodyPaint = dataUrl;
+      try { localStorage.setItem('bodyPaint', myBodyPaint); } catch {}
+      if (editorAvatar) applyBodyPaintImage(editorAvatar, myBodyPaint);
+      if (selfAvatar) applyBodyPaintImage(selfAvatar, myBodyPaint);
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        wsSend({ t: 'avatar', img: myBodyPaint });
+      }
+      toast(`✨ Applied ${preset.toUpperCase()} Outfit!`);
     });
   });
 
