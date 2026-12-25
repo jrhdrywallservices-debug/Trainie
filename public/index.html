@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.175";
+    content: "v1.0.176";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -344,7 +344,7 @@
   <label class="paint-setting" for="avatarSize"><span>Size <output id="avatarSizeValue">14</output></span><input id="avatarSize" type="range" min="4" max="48" value="14" /></label>
 
   <div style="font-weight:bold; color:#00f0ff; border-top:1px solid #ff2d9544; padding-top:6px; margin-top:4px;">Costumes & Accessories</div>
-  <div id="costumeOptions" style="display:grid; grid-template-columns: repeat(3, 1fr); gap:6px;">
+  <div id="costumeOptions" style="display:grid; grid-template-columns: repeat(3, 1fr); gap:5px;">
     <button class="costume-btn sel" data-costume="">None</button>
     <button class="costume-btn" data-costume="tophat">🎩 Top Hat</button>
     <button class="costume-btn" data-costume="cowboy">🤠 Cowboy</button>
@@ -352,6 +352,12 @@
     <button class="costume-btn" data-costume="wizard">🧙‍♂️ Wizard</button>
     <button class="costume-btn" data-costume="mustache">🥸 Mustache</button>
     <button class="costume-btn" data-costume="eyelashes">👁️ Eyelashes</button>
+    <button class="costume-btn" data-costume="bunny">🐰 Bunny</button>
+    <button class="costume-btn" data-costume="doggy">🐶 Doggy</button>
+    <button class="costume-btn" data-costume="cat">🐱 Cat</button>
+    <button class="costume-btn" data-costume="eyeballs">👁️‍🗨️ Springs</button>
+    <button class="costume-btn" data-costume="baseball">🧢 "Hat"</button>
+    <button class="costume-btn" data-costume="mohawk">🪖 Mohawk</button>
   </div>
   <div class="paint-tools">
     <button id="avatarEraser" class="ed-btn" aria-pressed="false">Eraser</button>
@@ -1025,6 +1031,22 @@ function clampPlayer(p, r = 0.4) {
 }
 
 // ---------- Mirror & Silly Costume Pedestals (the dressing room) ----------
+function makeTextSprite(text, colorHex) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 96;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = colorHex || '#ffffff';
+  ctx.font = 'bold 52px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 128, 48);
+  const texture = new THREE.CanvasTexture(canvas);
+  const mat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(0.48, 0.18, 1);
+  return sprite;
+}
+
 function buildSillyHatMesh(type) {
   if (!type) return null;
   const g = new THREE.Group();
@@ -1088,17 +1110,100 @@ function buildSillyHatMesh(type) {
     });
     g.position.set(0, 1.56, -0.32); // Directly above the visor/eyes!
     g.rotation.y = Math.PI;
+  } else if (type === 'bunny') {
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xfff5f8, roughness: 0.5 });
+    const pinkMat = new THREE.MeshStandardMaterial({ color: 0xff2d95, emissive: 0xff2d95, emissiveIntensity: 0.6 });
+    [-0.14, 0.14].forEach(x => {
+      const earGroup = new THREE.Group();
+      const outerEar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.55, 12), whiteMat);
+      outerEar.scale.set(1.0, 1.0, 0.4);
+      const innerEar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.055, 0.45, 12), pinkMat);
+      innerEar.position.set(0, 0, -0.015);
+      innerEar.scale.set(1.0, 1.0, 0.4);
+      earGroup.add(outerEar, innerEar);
+      earGroup.position.set(x, 0.28, 0);
+      earGroup.rotation.z = (x < 0 ? 0.15 : -0.15);
+      g.add(earGroup);
+    });
+    g.position.set(0, 1.68, 0);
+  } else if (type === 'doggy') {
+    const dogMat = new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 0.8 });
+    [-0.32, 0.32].forEach(x => {
+      const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.46, 12), dogMat);
+      ear.scale.set(0.5, 1.0, 1.0);
+      ear.position.set(x, -0.10, 0);
+      ear.rotation.z = (x < 0 ? -0.45 : 0.45);
+      g.add(ear);
+    });
+    g.position.set(0, 1.62, 0);
+  } else if (type === 'cat') {
+    const catMat = new THREE.MeshStandardMaterial({ color: 0x16082b, roughness: 0.4 });
+    const innerMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x00f0ff, emissiveIntensity: 0.8 });
+    [-0.18, 0.18].forEach(x => {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.24, 4), catMat);
+      ear.rotation.y = Math.PI * 0.25;
+      const inner = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.18, 4), innerMat);
+      inner.position.set(0, -0.02, -0.02);
+      inner.rotation.y = Math.PI * 0.25;
+      const earGroup = new THREE.Group();
+      earGroup.add(ear, inner);
+      earGroup.position.set(x, 0.12, 0);
+      earGroup.rotation.z = (x < 0 ? 0.2 : -0.2);
+      g.add(earGroup);
+    });
+    g.position.set(0, 1.68, 0);
+  } else if (type === 'eyeballs') {
+    const springMat = new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 0.9, roughness: 0.1 });
+    const eyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+    [-0.14, 0.14].forEach(x => {
+      const spring = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.48, 8), springMat);
+      spring.position.set(x, 0.24, -0.08);
+      const eyeBall = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 16), eyeWhite);
+      eyeBall.position.set(x, 0.48, -0.08);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 12), pupilMat);
+      pupil.position.set(x, 0.48, -0.16);
+      g.add(spring, eyeBall, pupil);
+    });
+    g.position.set(0, 1.68, 0);
+  } else if (type === 'baseball') {
+    const capMat = new THREE.MeshStandardMaterial({ color: 0x0066ff, roughness: 0.5 });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), capMat);
+    dome.position.y = 0.08;
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.02, 0.32), capMat);
+    brim.position.set(0, 0.05, -0.34);
+    brim.rotation.x = 0.15;
+    const hatLabel = makeTextSprite('Hat', '#ffffff');
+    hatLabel.position.set(0, 0.20, -0.36);
+    g.add(dome, brim, hatLabel);
+    g.position.set(0, 1.64, 0);
+  } else if (type === 'mohawk') {
+    const helmMat = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.8, roughness: 0.3 });
+    const crestMat = new THREE.MeshStandardMaterial({ color: 0x39ff14, emissive: 0x39ff14, emissiveIntensity: 1.8 });
+    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), helmMat);
+    helm.position.y = 0.05;
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.28, 0.65), crestMat);
+    crest.position.set(0, 0.32, 0);
+    g.add(helm, crest);
+    g.position.set(0, 1.66, 0);
   }
+
   return g;
 }
 
 const COSTUME_PEDESTALS = [
-  { type: 'tophat', name: 'Neon Top Hat', icon: '🎩', x: -12.8, z: 13.2 },
-  { type: 'cowboy', name: 'Cowboy Hat', icon: '🤠', x: -11.2, z: 13.2 },
-  { type: 'crown', name: 'Royal Crown', icon: '👑', x: -12.8, z: 14.5 },
-  { type: 'wizard', name: 'Wizard Hat', icon: '🧙‍♂️', x: -11.2, z: 14.5 },
-  { type: 'mustache', name: 'Handlebar Mustache', icon: '🥸', x: -12.8, z: 15.8 },
-  { type: 'eyelashes', name: 'Glam Eyelashes', icon: '👁️', x: -11.2, z: 15.8 }
+  { type: 'tophat', name: 'Neon Top Hat', icon: '🎩', x: -12.8, z: 13.0 },
+  { type: 'cowboy', name: 'Cowboy Hat', icon: '🤠', x: -11.2, z: 13.0 },
+  { type: 'crown', name: 'Royal Crown', icon: '👑', x: -12.8, z: 14.0 },
+  { type: 'wizard', name: 'Wizard Hat', icon: '🧙‍♂️', x: -11.2, z: 14.0 },
+  { type: 'mustache', name: 'Handlebar Mustache', icon: '🥸', x: -12.8, z: 15.0 },
+  { type: 'eyelashes', name: 'Glam Eyelashes', icon: '👁️', x: -11.2, z: 15.0 },
+  { type: 'bunny', name: 'Bunny Ears', icon: '🐰', x: -12.8, z: 16.0 },
+  { type: 'doggy', name: 'Doggy Ears', icon: '🐶', x: -11.2, z: 16.0 },
+  { type: 'cat', name: 'Cat Ears', icon: '🐱', x: -12.8, z: 17.0 },
+  { type: 'eyeballs', name: 'Spring Eyeballs', icon: '👁️‍🗨️', x: -11.2, z: 17.0 },
+  { type: 'baseball', name: '"Hat" Cap', icon: '🧢', x: -12.8, z: 18.0 },
+  { type: 'mohawk', name: 'Mohawk Helmet', icon: '🪖', x: -11.2, z: 18.0 }
 ];
 
 let myHat = null;
