@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.208";
+    content: "v1.0.209";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -463,35 +463,7 @@ function getTopViewHeight() {
 }
 
 function cycleViewMode() {
-  viewMode = (viewMode + 1) % 4;
-
-  if (viewMode === 1) {
-    isGrounded = false;
-    isHovering = true;
-    toast('🚁 Float Deck View (5.52m)');
-  } else if (viewMode === 2) {
-    savedYaw = yaw;
-    savedPitch = pitch;
-    savedPosX = pos.x;
-    savedPosZ = pos.z;
-    topViewTargetX = pos.x;
-    topViewTargetZ = pos.z - 3;
-    isGrounded = false;
-    isHovering = true;
-    toast('🛰️ Full Field Overhead Top View (22m)');
-  } else if (viewMode === 3) {
-    yaw = savedYaw;
-    pitch = savedPitch;
-    pos.x = savedPosX;
-    pos.z = savedPosZ;
-    isGrounded = false;
-    isHovering = true;
-    toast('🚁 Returned to Float Deck View (5.52m)');
-  } else {
-    isHovering = false;
-    isGrounded = false;
-    toast('🚶 Ground Level');
-  }
+  cycleCameraMode();
 }
 let playerVy = 0;
 const currentVel = new THREE.Vector3();
@@ -4216,19 +4188,8 @@ function animate() {
     if (typeof ceil !== 'undefined') ceil.visible = (pos.y < ROOM.height - 0.2);
     if (typeof annexCeil !== 'undefined') annexCeil.visible = (pos.y < ROOM.height - 0.2);
 
-    // Gravity & Vertical Jumping & Hovering / Overhead Top View
-    if (viewMode === 2) {
-      // 2. Full Field Overhead Top View (Dynamically auto-fitted to aspect ratio)
-      playerVy = 0;
-      pos.set(0, getTopViewHeight(), 0);
-      pitch = -Math.PI / 2 + 0.001;
-      yaw = 0;
-    } else if (viewMode === 1 || viewMode === 3) {
-      // 1 & 3. Float Deck View (5.52m height)
-      playerVy = 0;
-      pos.y = THREE.MathUtils.lerp(pos.y, HOVER_EYE, dt * 10);
-    } else if (!isGrounded || pos.y > EYE) {
-      // 0. Ground Level & Gravity Descent
+    // Gravity & Vertical Jumping
+    if (!isGrounded || pos.y > EYE) {
       playerVy += PLAYER_GRAVITY * dt;
       pos.y += playerVy * dt;
       if (pos.y <= EYE) {
@@ -4238,15 +4199,14 @@ function animate() {
       }
     }
 
-    // Bump knockback (floor level only, ignore while hovering!)
+    // Bump knockback
     if (bumpVel.lengthSq() > 0.0004) {
-      if (!isHovering && pos.y <= EYE + 0.5) {
-        pos.addScaledVector(bumpVel, dt);
-      }
+      pos.addScaledVector(bumpVel, dt);
       bumpVel.multiplyScalar(Math.exp(-5 * dt));
       clampPlayer(pos);
     }
-    // Sync local self avatar position & orientation
+
+    // Master Camera Controller
     if (selfAvatar && selfAvatar.group) {
       selfAvatar.group.position.set(pos.x, Math.max(0, pos.y - EYE), pos.z);
       selfAvatar.group.rotation.y = yaw;
@@ -4254,25 +4214,25 @@ function animate() {
     }
 
     if (cameraMode === 0) {
-      // 0. First Person (1P)
+      // 0. First Person (1P Eye-Level)
       camera.position.copy(pos);
       camera.rotation.set(0, 0, 0);
       camera.rotateY(yaw);
       camera.rotateX(pitch);
     } else if (cameraMode === 1) {
       // 1. Third Person Back
-      const camDist = 2.8;
+      const camDist = 3.0;
       const camY = pos.y + 0.5 + Math.sin(pitch) * camDist;
-      const distHoriz = camDist * Math.cos(pitch);
+      const distHoriz = Math.max(0.2, camDist * Math.cos(pitch));
       camera.position.set(
         pos.x + Math.sin(yaw) * distHoriz,
-        camY,
+        Math.max(0.6, camY),
         pos.z + Math.cos(yaw) * distHoriz
       );
       camera.lookAt(pos.x, pos.y + 0.1, pos.z);
     } else if (cameraMode === 2) {
       // 2. Third Person Selfie (Front View)
-      const camDist = 2.5;
+      const camDist = 2.6;
       camera.position.set(
         pos.x - Math.sin(yaw) * camDist,
         pos.y + 0.2,
@@ -4281,7 +4241,7 @@ function animate() {
       camera.lookAt(pos.x, pos.y + 0.1, pos.z);
     } else if (cameraMode === 3) {
       // 3. High Overhead View
-      camera.position.set(pos.x, pos.y + 7.5, pos.z + 0.01);
+      camera.position.set(pos.x, pos.y + 8.0, pos.z + 0.01);
       camera.lookAt(pos.x, Math.max(0, pos.y - EYE), pos.z);
     }
 
