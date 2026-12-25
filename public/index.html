@@ -18,7 +18,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.198";
+    content: "v1.0.199";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -3673,7 +3673,20 @@ function initApp() {
           const cv = document.createElement('canvas');
           cv.width = cv.height = 256;
           const ctx = cv.getContext('2d');
-          ctx.drawImage(img, 0, 0, 256, 256);
+          ctx.fillStyle = '#050508';
+          ctx.fillRect(0, 0, 256, 256);
+
+          const w = img.naturalWidth || 1000;
+          const h = img.naturalHeight || 1000;
+
+          // Composite UV map sections onto capsule texture canvas:
+          // Middle cylinder torso (sx: 45, sy: 260, sw: 730, sh: 240) -> canvas (y: 40..216)
+          ctx.drawImage(img, w * 0.045, h * 0.25, w * 0.73, h * 0.25, 0, 40, 256, 176);
+          // Upper body cap (sx: 45, sy: 80, sw: 280, sh: 160) -> canvas top cap (y: 0..40)
+          ctx.drawImage(img, w * 0.045, h * 0.07, w * 0.28, h * 0.17, 0, 0, 256, 40);
+          // Lower body cap (sx: 45, sy: 650, sw: 450, sh: 290) -> canvas bottom cap (y: 216..256)
+          ctx.drawImage(img, w * 0.045, h * 0.65, w * 0.44, h * 0.28, 0, 216, 256, 40);
+
           myBodyPaint = cv.toDataURL('image/png');
           try { localStorage.setItem('bodyPaint', myBodyPaint); } catch {}
           if (editorAvatar) applyOutfitCanvasDirect(editorAvatar, cv);
