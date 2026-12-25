@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.192";
+    content: "v1.0.194";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2144,20 +2144,6 @@ function buildAvatarParts(colorHex) {
   group.add(paintShell);
   const paint = { canvas: paintCanvas, ctx: paintCanvas.getContext('2d'), texture: paintTex, mesh: paintShell };
   return { group, eyes, paint };
-}
-
-function applyBodyPaintImage(parts, dataUrl) {
-  const { canvas, ctx, texture } = parts.paint;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  texture.needsUpdate = true;
-  if (!dataUrl) return;
-  const img = new Image();
-  img.onload = () => {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    texture.needsUpdate = true;
-  };
-  img.src = dataUrl;
 }
 
 // Local player's avatar: hidden from the first-person view, shown only
