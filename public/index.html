@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <link rel="manifest" href="/manifest.json" />
 <meta name="theme-color" content="#050208" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="Rumpus" />
 <title>Rumpus</title>
@@ -23,7 +23,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.205";
+    content: "v1.0.206";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -138,8 +138,8 @@
     box-shadow: 0 0 10px rgba(0, 240, 255, 0.25); touch-action: none;
   }
   #cuePowerSlider {
-    -webkit-appearance: slider-vertical;
-    writing-mode: bt-lr;
+    writing-mode: vertical-lr;
+    direction: rtl;
     width: 12px; height: 112px; accent-color: #00f0ff; cursor: pointer;
   }
   body.swap-touch #cuePowerContainer { left: auto; right: 6px; }
@@ -3541,9 +3541,6 @@ function generateOutfitCanvas(preset) {
     ctx.fillStyle = '#00f0ff';
     for (let x = 22; x < 102; x += 12) ctx.fillRect(x, 112, 8, 16);
     ctx.fillStyle = '#ffe900'; ctx.fillRect(54, 135, 20, 95);
-  }
-    for (let x = 150; x < 230; x += 12) ctx.fillRect(x, 112, 8, 16);
-    ctx.fillStyle = '#ffe900'; ctx.fillRect(182, 135, 20, 95);
   } else if (preset === 'tuxedo') {
     // 🤵 Tuxedo: Black suit jacket with white shirt, bowtie, gold buttons on front (X = 192)
     ctx.fillStyle = '#0b0914'; ctx.fillRect(0, 0, 256, 256);
