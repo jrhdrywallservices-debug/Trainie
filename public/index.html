@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.209";
+    content: "v1.0.210";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -3132,6 +3132,20 @@ function connect(name) {
     switch (msg.t) {
       case 'init': {
         const reconnecting = joined;
+        joined = true;
+        document.body.classList.add('joined');
+        const overlayEl = document.getElementById('overlay');
+        if (overlayEl) overlayEl.style.display = 'none';
+        if (splashAvatar) {
+          scene.remove(splashAvatar.group);
+          splashAvatar = null;
+        }
+        for (const id of ['hud', 'status', 'crosshair', 'micBtn', 'exitBtn', 'camBtn']) {
+          const el = document.getElementById(id);
+          if (el) el.style.display = 'block';
+        }
+        const kickBtn = document.getElementById('kickBtn');
+        if (kickBtn) kickBtn.style.display = 'block';
 
         try {
           myId = msg.id;
@@ -3499,7 +3513,6 @@ function generateOutfitCanvas(preset) {
     ctx.fillStyle = '#ffe900'; ctx.fillRect(0, 28, 256, 7);
     drawFrontRect(55, 50, '#fbe9d7');
     drawFrontRect(105, 30, '#ffe900');
-  }
     for (let x = 22; x < 102; x += 12) ctx.fillRect(x, 112, 8, 16);
     ctx.fillStyle = '#ffe900'; ctx.fillRect(54, 135, 20, 95);
   } else if (preset === 'tuxedo') {
@@ -3989,29 +4002,10 @@ function join() {
   const name = (nameInput ? nameInput.value.trim() : '') || 'Guest';
   try { localStorage.setItem('playerName', name); } catch {}
   const joinBtn = document.getElementById('joinBtn');
-  if (joinBtn) joinBtn.disabled = true;
-
-  if (splashAvatar) {
-    scene.remove(splashAvatar.group);
-    splashAvatar = null;
+  if (joinBtn) {
+    joinBtn.disabled = true;
+    joinBtn.textContent = 'Connecting...';
   }
-
-  try {
-    renderer.domElement.requestPointerLock?.().catch(() => {});
-  } catch {}
-
-  joined = true;
-  document.body.classList.add('joined');
-  const overlayEl = document.getElementById('overlay');
-  if (overlayEl) overlayEl.style.display = 'none';
-  document.activeElement?.blur();
-  renderer.domElement.focus();
-  for (const id of ['hud', 'status', 'crosshair', 'micBtn', 'exitBtn', 'camBtn']) {
-    const el = document.getElementById(id);
-    if (el) el.style.display = 'block';
-  }
-  const kickBtn = document.getElementById('kickBtn');
-  if (kickBtn) kickBtn.style.display = 'block';
 
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
