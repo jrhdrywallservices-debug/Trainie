@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.222";
+    content: "v1.0.223";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -653,20 +653,20 @@ function create9BallTexture(num, colorHex, isStripe = false) {
 
 const pocketsGroup = new THREE.Group();
 const POCKET_POSITIONS = [
-  { x: -ROOM.halfW + 0.6, z: -ROOM.halfD + 0.6 },
-  { x: ROOM.halfW - 0.6, z: -ROOM.halfD + 0.6 },
-  { x: -ROOM.halfW + 0.6, z: ROOM.halfD - 0.6 },
-  { x: ROOM.halfW - 0.6, z: ROOM.halfD - 0.6 },
-  { x: -ROOM.halfW + 0.6, z: 0 },
-  { x: ROOM.halfW - 0.6, z: 0 }
+  { x: -ROOM.halfW + 0.25, z: -ROOM.halfD + 0.25 },
+  { x: ROOM.halfW - 0.25, z: -ROOM.halfD + 0.25 },
+  { x: -ROOM.halfW + 0.25, z: ROOM.halfD - 0.25 },
+  { x: ROOM.halfW - 0.25, z: ROOM.halfD - 0.25 },
+  { x: -ROOM.halfW + 0.25, z: 0 },
+  { x: ROOM.halfW - 0.25, z: 0 }
 ];
 
 POCKET_POSITIONS.forEach(p => {
   const holeMat = new THREE.MeshBasicMaterial({ color: 0x050208 });
-  const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.1, 24), holeMat);
+  const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.1, 24), holeMat);
   hole.position.set(p.x, 0.01, p.z);
 
-  const rimGeo = new THREE.TorusGeometry(0.82, 0.04, 12, 32);
+  const rimGeo = new THREE.TorusGeometry(0.94, 0.05, 12, 32);
   const rimMat = new THREE.MeshBasicMaterial({ color: 0x39ff14 });
   const rim = new THREE.Mesh(rimGeo, rimMat);
   rim.rotation.x = Math.PI / 2;
@@ -715,10 +715,10 @@ const feltCushionEndGeo = new THREE.BoxGeometry(16.7, 0.24, 0.18);
   billiardRailsGroup.add(feltCushion);
 });
 
-// Brass Caps at 6 Pocket Cutouts
+// Brass Caps at 6 Deep Inset Pocket Cutouts
 POCKET_POSITIONS.forEach(p => {
   const brassCap = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.86, 0.86, 0.14, 18),
+    new THREE.CylinderGeometry(0.98, 0.98, 0.14, 20),
     railBrassMat
   );
   brassCap.position.set(p.x, 0.32, p.z);
@@ -4625,14 +4625,6 @@ function animate() {
     topViewLight.intensity = THREE.MathUtils.lerp(topViewLight.intensity, 0.0, dt * 10);
     ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 1.4, dt * 10);
   }
-
-  // Disco ball: slow spin, gentle fade between colors
-  dbSphere.rotation.y += dt * 0.3;
-  discoHue = (discoHue + dt * 0.04) % 1;
-  dbColor.setHSL(discoHue, 0.65, 0.6);
-  dbLight.color.copy(dbColor);
-  dbLight.intensity = 6 + Math.sin(now * 0.0011) * 1.5;
-  dbSphere.material.emissive.copy(dbColor);
 
   updateBursts(dt);
 
