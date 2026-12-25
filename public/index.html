@@ -18,7 +18,7 @@
     position: relative;
   }
   #overlay h1::after {
-    content: "v1.0.189";
+    content: "v1.0.190";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -348,7 +348,7 @@
   <label class="paint-setting" for="avatarCustom">Custom color<input id="avatarCustom" type="color" value="#00f0ff" /></label>
   <label class="paint-setting" for="avatarSize"><span>Size <output id="avatarSizeValue">14</output></span><input id="avatarSize" type="range" min="4" max="48" value="14" /></label>
 
-  <div style="font-weight:bold; color:#00f0ff; border-top:1px solid #ff2d9544; padding-top:6px; margin-top:4px;">Costumes & Accessories</div>
+  <div style="font-weight:bold; color:#00f0ff; border-top:1px solid #ff2d9544; padding-top:6px; margin-top:4px;">Costumes & Headwear</div>
   <div id="costumeOptions" style="display:grid; grid-template-columns: repeat(3, 1fr); gap:5px;">
     <button class="costume-btn sel" data-costume="">None</button>
     <button class="costume-btn" data-costume="tophat">🎩 Top Hat</button>
@@ -363,6 +363,13 @@
     <button class="costume-btn" data-costume="eyeballs">👁️‍🗨️ Springs</button>
     <button class="costume-btn" data-costume="baseball">🧢 "Hat"</button>
     <button class="costume-btn" data-costume="mohawk">🪖 Mohawk</button>
+    <button class="costume-btn" data-costume="neonglasses">🕶️ Raver Glasses</button>
+    <button class="costume-btn" data-costume="afro">🪩 Disco Afro</button>
+    <button class="costume-btn" data-costume="shamanshroom">🍄 Shaman Cap</button>
+    <button class="costume-btn" data-costume="cybervisor">🤖 Cyber Visor</button>
+    <button class="costume-btn" data-costume="poolshark">🎱 8-Ball Cap</button>
+    <button class="costume-btn" data-costume="glamrockhead">⚡ Rock Mohawk</button>
+    <button class="costume-btn" data-costume="neonskull">💀 Neon Skull</button>
   </div>
 
   <div style="font-weight:bold; color:#ffe900; border-top:1px solid #ff2d9544; padding-top:6px; margin-top:4px;">Body Paint Outfit Schemes</div>
@@ -371,9 +378,16 @@
     <button class="outfit-btn" data-outfit="wedding">👰 Wedding Dress</button>
     <button class="outfit-btn" data-outfit="bikini">👙 Neon Bikini</button>
     <button class="outfit-btn" data-outfit="coconut">🥥 Coconut Bikini</button>
-    <button class="outfit-btn" data-outfit="jeans">👕 Jeans & White Tee</button>
-    <button class="outfit-btn" data-outfit="robe">🥋 Royal Blue Robe</button>
+    <button class="outfit-btn" data-outfit="jeans">👕 Jeans & Tee</button>
+    <button class="outfit-btn" data-outfit="robe">🥋 Royal Robe</button>
     <button class="outfit-btn" data-outfit="tankboxers">🩳 Tank & Boxers</button>
+    <button class="outfit-btn" data-outfit="neonraver">⚡ Neon Raver</button>
+    <button class="outfit-btn" data-outfit="discojumpsuit">🪩 Disco Jumpsuit</button>
+    <button class="outfit-btn" data-outfit="psychedelicrobe">🍄 Shaman Robe</button>
+    <button class="outfit-btn" data-outfit="cybercircuitry">🤖 Cyber Circuitry</button>
+    <button class="outfit-btn" data-outfit="poolvest">🎱 Pool Vest</button>
+    <button class="outfit-btn" data-outfit="glamrockoutfit">⚡ Biker Leather</button>
+    <button class="outfit-btn" data-outfit="skeletonelectric">💀 Neon Skeleton</button>
   </div>
   <div class="paint-tools">
     <button id="avatarEraser" class="ed-btn" aria-pressed="false">Eraser</button>
@@ -1202,6 +1216,111 @@ function buildSillyHatMesh(type) {
     crest.position.set(0, 0.32, 0);
     g.add(helm, crest);
     g.position.set(0, 1.66, 0);
+  } else if (type === 'neonglasses') {
+    // 🕶️ Neon Raver Shutter Glasses
+    const frameMat = new THREE.MeshBasicMaterial({ color: 0x39ff14 });
+    const pinkLineMat = new THREE.MeshBasicMaterial({ color: 0xff2d95 });
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.15, 0.04), frameMat);
+    for (let l = -2; l <= 2; l++) {
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.015, 0.05), pinkLineMat);
+      slat.position.set(0, l * 0.025, 0);
+      frame.add(slat);
+    }
+    g.add(frame);
+    g.position.set(0, 1.50, -0.32);
+    g.rotation.y = Math.PI;
+  } else if (type === 'afro') {
+    // 🪩 Afro Hairstyle & Giant Gold Disco Sunglasses
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x110c08, roughness: 0.9 });
+    const afroHair = new THREE.Mesh(new THREE.SphereGeometry(0.44, 16, 16), hairMat);
+    afroHair.position.y = 0.12;
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.9, roughness: 0.1 });
+    const darkLens = new THREE.MeshBasicMaterial({ color: 0x050505 });
+    [-0.11, 0.11].forEach(x => {
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.03, 16), goldMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(x, -0.05, -0.34);
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.09, 16), darkLens);
+      lens.position.set(x, -0.05, -0.355);
+      lens.rotation.y = Math.PI;
+      g.add(rim, lens);
+    });
+    g.add(afroHair);
+    g.position.set(0, 1.62, 0);
+  } else if (type === 'shamanshroom') {
+    // 🍄 Giant Glowing Mushroom Shaman Cap
+    const capMat = new THREE.MeshStandardMaterial({ color: 0xff3131, emissive: 0xff3131, emissiveIntensity: 0.8, roughness: 0.4 });
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.35, 16), capMat);
+    cap.position.y = 0.20;
+    const spotMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2;
+      const spot = new THREE.Mesh(new THREE.CircleGeometry(0.065, 12), spotMat);
+      spot.position.set(Math.sin(ang) * 0.32, 0.15, Math.cos(ang) * 0.32);
+      spot.rotation.x = -Math.PI / 3;
+      spot.rotation.y = ang;
+      g.add(spot);
+    }
+    g.add(cap);
+    g.position.set(0, 1.68, 0);
+  } else if (type === 'cybervisor') {
+    // 🤖 Futuristic Cyber Visor & Antenna Horns
+    const visorMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+    const visorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.12), visorMat);
+    visorMesh.position.set(0, 0, -0.32);
+    visorMesh.rotation.y = Math.PI;
+    const antMat = new THREE.MeshStandardMaterial({ color: 0xff2d95, emissive: 0xff2d95, emissiveIntensity: 1.5 });
+    [-0.24, 0.24].forEach(x => {
+      const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.04, 0.30, 8), antMat);
+      horn.position.set(x, 0.18, -0.15);
+      horn.rotation.z = (x < 0 ? -0.4 : 0.4);
+      g.add(horn);
+    });
+    g.add(visorMesh);
+    g.position.set(0, 1.50, 0);
+  } else if (type === 'poolshark') {
+    // 🎱 8-Ball Head Cap & Cue Stick
+    const ballMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.2, metalness: 0.2 });
+    const ball8 = new THREE.Mesh(new THREE.SphereGeometry(0.38, 24, 24), ballMat);
+    ball8.position.y = 0.10;
+    const badge = new THREE.Mesh(new THREE.CircleGeometry(0.12, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    badge.position.set(0, 0.10, -0.382);
+    badge.rotation.y = Math.PI;
+    const num8 = makeTextSprite('8', '#000000');
+    num8.scale.set(0.22, 0.22, 1);
+    num8.position.set(0, 0.10, -0.385);
+    const cueStick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 1.30, 12), new THREE.MeshStandardMaterial({ color: 0xc8963e, roughness: 0.4 }));
+    cueStick.position.set(0, 0.10, 0.32);
+    cueStick.rotation.z = Math.PI / 4;
+    g.add(ball8, badge, num8, cueStick);
+    g.position.set(0, 1.65, 0);
+  } else if (type === 'glamrockhead') {
+    // ⚡ Glam Rock Mohawk & Pink Star Glasses
+    const mohawkMat = new THREE.MeshStandardMaterial({ color: 0xff2d95, emissive: 0xff2d95, emissiveIntensity: 1.8 });
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.38, 0.65), mohawkMat);
+    crest.position.set(0, 0.28, 0);
+    const starMat = new THREE.MeshBasicMaterial({ color: 0xff2d95 });
+    [-0.12, 0.12].forEach(x => {
+      const starGlass = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), starMat);
+      starGlass.position.set(x, -0.05, -0.34);
+      starGlass.scale.set(1, 1, 0.2);
+      g.add(starGlass);
+    });
+    g.add(crest);
+    g.position.set(0, 1.66, 0);
+  } else if (type === 'neonskull') {
+    // 💀 Blacklight Neon Skull Mask
+    const skullMat = new THREE.MeshStandardMaterial({ color: 0x0c0820, emissive: 0x00f0ff, emissiveIntensity: 0.9, roughness: 0.3 });
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.35, 20, 20), skullMat);
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2d95 });
+    [-0.11, 0.11].forEach(x => {
+      const eyeSocket = new THREE.Mesh(new THREE.CircleGeometry(0.075, 12), eyeMat);
+      eyeSocket.position.set(x, 0.02, -0.352);
+      eyeSocket.rotation.y = Math.PI;
+      g.add(eyeSocket);
+    });
+    g.add(skull);
+    g.position.set(0, 1.54, 0);
   }
 
   return g;
