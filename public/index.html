@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.216";
+    content: "v1.0.217";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2320,7 +2320,7 @@ function cycleCameraMode() {
 
 function jumpPlayer() {
   if (isGrounded) {
-    playerVy = 6.5;
+    playerVy = JUMP_FORCE;
     isGrounded = false;
   }
 }
@@ -4258,16 +4258,8 @@ function animate() {
     if (typeof ceil !== 'undefined') ceil.visible = (pos.y < ROOM.height - 0.2);
     if (typeof annexCeil !== 'undefined') annexCeil.visible = (pos.y < ROOM.height - 0.2);
 
-    // Gravity & Vertical Jumping & Hovering / Overhead Top View
-    if (viewMode === 2) {
-      playerVy = 0;
-      pos.set(0, getTopViewHeight(), 0);
-      pitch = -Math.PI / 2 + 0.001;
-      yaw = 0;
-    } else if (viewMode === 1 || viewMode === 3) {
-      playerVy = 0;
-      pos.y = THREE.MathUtils.lerp(pos.y, HOVER_EYE, dt * 10);
-    } else if (!isGrounded || pos.y > EYE) {
+    // Gravity & Vertical Jumping
+    if (!isGrounded || pos.y > EYE) {
       playerVy += PLAYER_GRAVITY * dt;
       pos.y += playerVy * dt;
       if (pos.y <= EYE) {
