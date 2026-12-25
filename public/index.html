@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.221";
+    content: "v1.0.222";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -527,7 +527,11 @@ renderer.domElement.tabIndex = 0;
 renderer.domElement.style.zIndex = '1';
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.AmbientLight(0x221133, 1.4));
+const ambientLight = new THREE.AmbientLight(0x221133, 1.4);
+scene.add(ambientLight);
+const topViewLight = new THREE.DirectionalLight(0xffffff, 0);
+topViewLight.position.set(0, 30, 0);
+scene.add(topViewLight);
 const pink = new THREE.PointLight(0xff2d95, 40, 24); pink.position.set(-6, 4.4, -6); scene.add(pink);
 const cyan = new THREE.PointLight(0x00f0ff, 40, 24); cyan.position.set(6, 4.4, 6); scene.add(cyan);
 const purple = new THREE.PointLight(0xb026ff, 26, 22); purple.position.set(0, 5, 0); scene.add(purple);
@@ -4612,6 +4616,15 @@ function animate() {
   const pulse = 1 + Math.sin(now * 0.002) * 0.12;
   pink.intensity = 40 * pulse;
   cyan.intensity = 40 * (2 - pulse) * 0.5 + 20;
+
+  // Brighten table lighting in Top View
+  if (viewMode === 2 || cameraMode === 3) {
+    topViewLight.intensity = THREE.MathUtils.lerp(topViewLight.intensity, 3.5, dt * 10);
+    ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 3.2, dt * 10);
+  } else {
+    topViewLight.intensity = THREE.MathUtils.lerp(topViewLight.intensity, 0.0, dt * 10);
+    ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 1.4, dt * 10);
+  }
 
   // Disco ball: slow spin, gentle fade between colors
   dbSphere.rotation.y += dt * 0.3;
