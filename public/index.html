@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.207";
+    content: "v1.0.208";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -3450,14 +3450,26 @@ function generateOutfitCanvas(preset) {
   cv.width = cv.height = 256;
   const ctx = cv.getContext('2d');
 
-  const FRONT_X = 64;  // Front of capsule facing camera (U = 0.25)
-  const BACK_X = 192;  // Back of capsule (U = 0.75)
+  const FRONT_X = 0;   // Front of capsule facing camera (U = 0.0 / 1.0)
+  const BACK_X = 128;  // Back of capsule (U = 0.5)
+
+  const drawFrontRect = (y, h, color) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(0, y, 32, h);
+    ctx.fillRect(224, y, 32, h);
+  };
+
+  const drawFrontCircle = (y, r, color) => {
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(0, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(256, y, r, 0, Math.PI * 2); ctx.fill();
+  };
 
   if (preset === 'lillie') {
     // 🖤 The Lillie: Cyber-goth bio-tribal bodysuit with eyes
     ctx.fillStyle = '#050508'; ctx.fillRect(0, 0, 256, 256);
 
-    // Centered Cyber Eyes on Front (Front_X = 64, Y = 95)
+    // Centered Cyber Eyes on Front Edges (X = 0 / 256, Y = 95)
     const drawEye = (ex) => {
       ctx.fillStyle = '#8ce0ff'; ctx.shadowColor = '#00f0ff'; ctx.shadowBlur = 10;
       ctx.beginPath(); ctx.ellipse(ex, 95, 14, 7, 0, 0, Math.PI * 2); ctx.fill();
@@ -3466,68 +3478,46 @@ function generateOutfitCanvas(preset) {
       ctx.fillStyle = '#ffffff';
       ctx.beginPath(); ctx.arc(ex - 2, 93, 2, 0, Math.PI * 2); ctx.fill();
     };
-    drawEye(46);
-    drawEye(82);
+    drawEye(18); drawEye(238);
 
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.5; ctx.shadowColor = '#00f0ff'; ctx.shadowBlur = 6;
-
     const drawLine = (pts) => {
       ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
       for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
       ctx.stroke();
     };
 
-    // Front Chest & Spine Bio-Tribal Veins (Front_X = 64)
-    drawLine([[64, 40], [52, 75], [82, 110], [54, 145], [72, 180], [64, 220]]);
-    drawLine([[64, 60], [87, 85], [47, 115], [90, 150], [50, 195]]);
-    drawLine([[64, 85], [37, 105], [94, 135], [40, 165]]);
+    // Front Chest Lines (X = 0 / 256)
+    drawLine([[0, 40], [15, 75], [0, 110], [20, 145], [0, 180], [10, 220]]);
+    drawLine([[256, 40], [241, 75], [256, 110], [236, 145], [256, 180], [246, 220]]);
 
-    // Back Tendrils (Back_X = 192)
-    drawLine([[192, 40], [180, 75], [210, 110], [182, 145], [200, 180], [192, 220]]);
-    drawLine([[192, 60], [215, 85], [175, 115], [218, 150], [178, 195]]);
-
-    // Side Arms & Legs Tendrils
-    ctx.lineWidth = 2.5;
-    drawLine([[0, 50], [20, 85], [5, 120], [25, 160], [10, 210]]);
-    drawLine([[128, 50], [148, 85], [133, 120], [153, 160], [138, 210]]);
-    drawLine([[256, 50], [236, 85], [251, 120], [231, 160], [246, 210]]);
+    // Back Tendrils (Back_X = 128)
+    drawLine([[128, 40], [116, 75], [146, 110], [118, 145], [136, 180], [128, 220]]);
+    drawLine([[128, 60], [151, 85], [111, 115], [154, 150], [114, 195]]);
     ctx.shadowBlur = 0;
   } else if (preset === 'queenofhearts') {
     // ♥️ Queen of Hearts: Royal red hair & gown with heart emblem
     ctx.fillStyle = '#0a0812'; ctx.fillRect(0, 0, 256, 256);
     ctx.fillStyle = '#cc0022'; ctx.fillRect(0, 0, 256, 35);
     ctx.fillStyle = '#e60026'; ctx.fillRect(0, 35, 256, 30);
-    ctx.fillStyle = '#fce4ec'; ctx.fillRect(32, 65, 64, 45);
-    ctx.fillStyle = '#10041c';
-    ctx.beginPath(); ctx.arc(50, 80, 4, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(78, 80, 4, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ff3131';
-    ctx.beginPath(); ctx.arc(64, 98, 5, 0, Math.PI * 2); ctx.fill();
+    drawFrontRect(65, 45, '#fce4ec');
+    drawFrontCircle(80, 4, '#10041c');
+    drawFrontCircle(98, 5, '#ff3131');
     ctx.fillStyle = '#0a0812'; ctx.fillRect(0, 110, 256, 146);
     ctx.fillStyle = '#ff0033'; ctx.shadowColor = '#ff0033'; ctx.shadowBlur = 8;
-    ctx.beginPath();
-    ctx.moveTo(64, 125);
-    ctx.bezierCurveTo(64, 115, 44, 115, 44, 132);
-    ctx.bezierCurveTo(44, 150, 64, 162, 64, 170);
-    ctx.bezierCurveTo(64, 162, 84, 150, 84, 132);
-    ctx.bezierCurveTo(84, 115, 64, 115, 64, 125);
-    ctx.fill(); ctx.shadowBlur = 0;
+    drawFrontCircle(140, 16, '#ff0033');
+    ctx.shadowBlur = 0;
     ctx.fillStyle = '#ffe900'; ctx.fillRect(0, 230, 256, 12);
   } else if (preset === 'clown') {
     // 🤡 Penny Clown: White ruffled outfit with red pom-poms & clown makeup
     ctx.fillStyle = '#f5f2e9'; ctx.fillRect(0, 0, 256, 256);
     ctx.fillStyle = '#cc2200'; ctx.fillRect(0, 0, 256, 35);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(32, 50, 64, 60);
-    ctx.fillStyle = '#ff1a00';
-    ctx.beginPath(); ctx.arc(64, 85, 6, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#ff1a00'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(64, 95, 10, 0, Math.PI); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(50, 65); ctx.lineTo(50, 85); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(78, 65); ctx.lineTo(78, 85); ctx.stroke();
+    drawFrontRect(50, 60, '#ffffff');
+    drawFrontCircle(85, 6, '#ff1a00');
     ctx.fillStyle = '#e8e4d8'; ctx.fillRect(0, 110, 256, 20);
     ctx.fillStyle = '#cc0000'; ctx.shadowColor = '#ff1a00'; ctx.shadowBlur = 6;
-    ctx.beginPath(); ctx.arc(64, 145, 10, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(64, 175, 10, 0, Math.PI * 2); ctx.fill();
+    drawFrontCircle(145, 10, '#cc0000');
+    drawFrontCircle(175, 10, '#cc0000');
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#100e17'; ctx.fillRect(0, 230, 256, 26);
   } else if (preset === 'egyptian') {
@@ -3535,12 +3525,9 @@ function generateOutfitCanvas(preset) {
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 256, 256);
     ctx.fillStyle = '#0b2654'; ctx.fillRect(0, 0, 256, 35);
     ctx.fillStyle = '#ffe900'; ctx.fillRect(0, 28, 256, 7);
-    ctx.fillStyle = '#fbe9d7'; ctx.fillRect(32, 55, 64, 50);
-    ctx.fillStyle = '#0b2654';
-    ctx.beginPath(); ctx.ellipse(50, 72, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(78, 72, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffe900'; ctx.fillRect(17, 105, 94, 30);
-    ctx.fillStyle = '#00f0ff';
+    drawFrontRect(55, 50, '#fbe9d7');
+    drawFrontRect(105, 30, '#ffe900');
+  }
     for (let x = 22; x < 102; x += 12) ctx.fillRect(x, 112, 8, 16);
     ctx.fillStyle = '#ffe900'; ctx.fillRect(54, 135, 20, 95);
   } else if (preset === 'tuxedo') {
