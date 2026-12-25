@@ -3,22 +3,22 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>Neon Room</title>
+<title>Rumpus</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { overflow: hidden; background: #050208; font-family: 'Segoe UI', system-ui, sans-serif; color: #e8e8ff; }
   #overlay {
     position: fixed; inset: 0; display: flex; flex-direction: column; gap: 18px;
-    align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, #16082b, #050208 70%);
-    z-index: 100;
+    align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, rgba(22, 8, 43, 0.65), rgba(5, 2, 8, 0.88) 75%);
+    z-index: 100; backdrop-filter: blur(4px);
   }
   #overlay h1 {
-    font-size: 42px; letter-spacing: 6px; text-transform: uppercase;
-    color: #00f0ff; text-shadow: 0 0 12px #00f0ff, 0 0 40px #0ff;
-    position: relative;
+    font-size: 56px; letter-spacing: 8px; text-transform: uppercase;
+    color: #00f0ff; text-shadow: 0 0 16px #00f0ff, 0 0 45px #00f0ff;
+    position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.195";
+    content: "v1.0.196";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -277,7 +277,7 @@
 </head>
 <body>
 <div id="overlay">
-  <h1>Neon Room</h1>
+  <h1>Rumpus</h1>
   <input id="nameInput" maxlength="20" placeholder="Your name" autocomplete="off" />
   <button id="joinBtn">Enter Room</button>
   <button id="avatarBtn">🎨 Edit Avatar</button>
@@ -2149,6 +2149,20 @@ function buildAvatarParts(colorHex) {
 // Local player's avatar: hidden from the first-person view, shown only
 // while the corner mirror renders its reflection.
 let selfAvatar = null;
+let splashAvatar = null;
+
+function refreshSplashAvatar() {
+  if (splashAvatar) scene.remove(splashAvatar.group);
+  splashAvatar = buildAvatarParts(myColor);
+  if (myHat) {
+    const hatMesh = buildSillyHatMesh(myHat);
+    if (hatMesh) splashAvatar.group.add(hatMesh);
+  }
+  splashAvatar.group.position.set(0, 0, 0);
+  scene.add(splashAvatar.group);
+  if (myBodyPaint) applyBodyPaintImage(splashAvatar, myBodyPaint);
+}
+
 function refreshSelfAvatar() {
   if (selfAvatar) scene.remove(selfAvatar.group);
   selfAvatar = buildAvatarParts(myColor);
@@ -2819,11 +2833,11 @@ function updateBodyUi() {
 function updateEditorCam() {
   const isMobile = innerWidth <= 720;
   if (isMobile) {
-    editorCam.position.set(0, 1.35, 2.7);
-    editorCam.lookAt(0, 0.82, 0);
+    editorCam.position.set(0, 1.65, 2.1);
+    editorCam.lookAt(0, 1.25, 0);
   } else {
-    editorCam.position.set(-0.55, 1.35, 2.6);
-    editorCam.lookAt(-0.55, 1.05, 0);
+    editorCam.position.set(-0.75, 1.30, 2.4);
+    editorCam.lookAt(0, 1.10, 0);
   }
   editorCam.aspect = innerWidth / innerHeight;
   editorCam.updateProjectionMatrix();
@@ -2895,7 +2909,10 @@ function closeAvatarEditor() {
   } else {
     toast('Body paint too detailed to share — try simplifying it.');
   }
-  if (!joined) document.getElementById('overlay').style.display = 'flex';
+  if (!joined) {
+    refreshSplashAvatar();
+    document.getElementById('overlay').style.display = 'flex';
+  }
 }
 
 function editorHit(cx, cy) {
@@ -3678,6 +3695,7 @@ function initApp() {
     wsSend({ t: 'resetRack' });
     toast('🎱 9-Ball Rack Reset!');
   };
+  refreshSplashAvatar();
 }
 
 if (document.readyState === 'loading') {
@@ -3686,12 +3704,17 @@ if (document.readyState === 'loading') {
   initApp();
 }
 function join() {
-  console.log('[NeonRoom] join() clicked');
+  console.log('[Rumpus] join() clicked');
   const nameInput = document.getElementById('nameInput');
   const name = (nameInput ? nameInput.value.trim() : '') || 'Guest';
   try { localStorage.setItem('playerName', name); } catch {}
   const joinBtn = document.getElementById('joinBtn');
   if (joinBtn) joinBtn.disabled = true;
+
+  if (splashAvatar) {
+    scene.remove(splashAvatar.group);
+    splashAvatar = null;
+  }
 
   try {
     renderer.domElement.requestPointerLock?.().catch(() => {});
@@ -3710,7 +3733,6 @@ function join() {
   const kickBtn = document.getElementById('kickBtn');
   if (kickBtn) kickBtn.style.display = 'block';
 
-  // Unlock audio during this user gesture
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (AC) {
@@ -3718,7 +3740,7 @@ function join() {
       if (ctx.state === 'suspended') ctx.resume();
     }
   } catch (e) {
-    console.warn('[NeonRoom] AudioContext warning:', e);
+    console.warn('[Rumpus] AudioContext warning:', e);
   }
   connect(name);
 }
@@ -3751,6 +3773,7 @@ function leaveRoom() {
   document.getElementById('mirrorHint').style.display = 'none';
   document.getElementById('mirrorBtn').hidden = true;
   wasNearMirror = false;
+  refreshSplashAvatar();
   document.getElementById('overlay').style.display = 'flex';
   document.getElementById('joinBtn').disabled = false;
 }
@@ -3821,6 +3844,9 @@ function animate() {
   updateFpsTracker(now);
 
   if (editorOpen) {
+    if (editorAvatar && editorAvatar.group) {
+      editorAvatar.group.rotation.y += dt * 0.5; // Slowly spin the avatar in the editor!
+    }
     renderer.render(editorScene, editorCam);
     return;
   }
@@ -4076,10 +4102,13 @@ function animate() {
       });
     }
   } else {
-    // Idle orbit while on the join screen
-    const t = now * 0.00012;
-    camera.position.set(Math.sin(t) * 7, 3.2, Math.cos(t) * 7);
-    camera.lookAt(0, 1.4, 0);
+    // Idle orbit around spinning customized 3D avatar on Rumpus splash screen
+    if (splashAvatar && splashAvatar.group) {
+      splashAvatar.group.rotation.y += dt * 0.6; // Slowly spin custom avatar!
+    }
+    const t = now * 0.00015;
+    camera.position.set(Math.sin(t) * 4.6, 1.8, Math.cos(t) * 4.6);
+    camera.lookAt(0, 1.15, 0);
   }
 
   // Update Target Circle Indicator in Kuub / 9-Ball room
