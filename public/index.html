@@ -18,7 +18,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.201";
+    content: "v1.0.203";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -67,6 +67,12 @@
     position: fixed; top: 134px; right: 14px; z-index: 5; display: none;
     width: 40px; height: 40px; border-radius: 50%; border: 1px solid #ff3131;
     background: #ff313122; font-size: 18px; cursor: pointer; touch-action: none;
+  }
+  #camBtn {
+    position: fixed; top: 184px; right: 14px; z-index: 5; display: none;
+    width: 40px; height: 40px; border-radius: 50%; border: 1px solid #00f0ff;
+    background: #00f0ff22; font-size: 18px; cursor: pointer; touch-action: none;
+    color: #00f0ff;
   }
   #crosshair {
     position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 5;
@@ -281,6 +287,9 @@
   <input id="nameInput" maxlength="20" placeholder="Your name" autocomplete="off" />
   <button id="joinBtn">Enter Room</button>
   <button id="avatarBtn">🎨 Edit Avatar</button>
+  <label style="display:flex; align-items:center; gap:8px; font-size:14px; color:#b9b3e0; cursor:pointer; margin-top:4px;">
+    <input type="checkbox" id="notifyRoomCheckbox" style="accent-color:#00f0ff; width:18px; height:18px; cursor:pointer;" /> 🔔 Notify me when players join
+  </label>
 </div>
 <div id="hud">
   <span id="brush"></span> <span id="paintState">Connected</span>
@@ -289,6 +298,7 @@
 <button id="musicBtn" title="Toggle music">🔊</button>
 <button id="micBtn" class="muted" title="Toggle mic (V)">🔇</button>
 <button id="exitBtn" title="Exit room">🚪</button>
+<button id="camBtn" title="Camera Options (C)">📷</button>
 <div id="mirrorHint">Press <b>E</b> to use the mirror</div>
 <button id="mirrorBtn" class="touch-ui" title="Use mirror" hidden>🪞</button>
 <div id="crosshair"></div>
@@ -375,7 +385,10 @@
 
   <div style="font-weight:bold; color:#ffe900; border-top:1px solid #ff2d9544; padding-top:6px; margin-top:4px;">Body Paint Outfit Schemes</div>
   <div id="outfitSchemeOptions" style="display:grid; grid-template-columns: repeat(2, 1fr); gap:5px;">
-    <button class="outfit-btn" data-outfit="lillie" style="grid-column: span 2; background: linear-gradient(135deg, #10041c, #2d0a3d); border-color: #00f0ff; color: #fff; font-weight: bold; padding: 8px;">🖤 The Lillie</button>
+    <button class="outfit-btn" data-outfit="lillie" style="background: linear-gradient(135deg, #10041c, #2d0a3d); border-color: #00f0ff; color: #fff; font-weight: bold; padding: 6px;">🖤 The Lillie</button>
+    <button class="outfit-btn" data-outfit="queenofhearts" style="background: linear-gradient(135deg, #3d0a14, #10041c); border-color: #ff3131; color: #fff; font-weight: bold; padding: 6px;">♥️ Queen of Hearts</button>
+    <button class="outfit-btn" data-outfit="clown" style="background: linear-gradient(135deg, #3a2212, #1a0808); border-color: #ff3131; color: #fff; font-weight: bold; padding: 6px;">🤡 Penny Clown</button>
+    <button class="outfit-btn" data-outfit="egyptian" style="background: linear-gradient(135deg, #0e2a4a, #2b2005); border-color: #ffe900; color: #fff; font-weight: bold; padding: 6px;">👑 Egyptian Queen</button>
     <button class="outfit-btn" data-outfit="tuxedo">🤵 Tuxedo</button>
     <button class="outfit-btn" data-outfit="wedding">👰 Wedding Dress</button>
     <button class="outfit-btn" data-outfit="bikini">👙 Neon Bikini</button>
@@ -2270,6 +2283,24 @@ let drawing = false;
 let lastUV = null;
 const bumpVel = new THREE.Vector3(); // knockback from player collisions
 
+let cameraMode = 0; // 0 = 1P, 1 = 3P Back, 2 = 3P Selfie, 3 = Overhead
+
+function cycleCameraMode() {
+  cameraMode = (cameraMode + 1) % 4;
+  const modeNames = [
+    '📷 Camera: 1st Person (1P)',
+    '🎥 Camera: 3rd Person Back',
+    '🤳 Camera: 3rd Person Selfie (Front)',
+    '🛸 Camera: Overhead Top View'
+  ];
+  toast(modeNames[cameraMode]);
+  const camBtn = document.getElementById('camBtn');
+  if (camBtn) {
+    const icons = ['📷', '🎥', '🤳', '🛸'];
+    camBtn.textContent = icons[cameraMode];
+  }
+}
+
 addEventListener('keydown', e => {
   if (editorOpen) { if (e.code === 'Escape') closeAvatarEditor(); return; }
   if (!joined) return;
@@ -2280,6 +2311,7 @@ addEventListener('keydown', e => {
     cycleViewMode();
     e.preventDefault();
   }
+  if (e.code === 'KeyC') { cycleCameraMode(); return; }
   if (e.code === 'KeyB') { setPaintPanel(true); return; }
   if (e.code === 'KeyE') { if (nearMirror()) openAvatarEditor(); else tryKick(); }
   if (e.code === 'KeyF') { tossFrog(); return; }
@@ -3192,7 +3224,15 @@ function connect(name) {
         }
         break;
       }
-      case 'playerJoined': addRemote(msg); updateBoardRoster(); toast(`${msg.name} joined`); break;
+      case 'playerJoined': {
+        addRemote(msg);
+        updateBoardRoster();
+        toast(`${msg.name} joined`);
+        if (document.getElementById('notifyRoomCheckbox')?.checked) {
+          playJoinChime();
+        }
+        break;
+      }
       case 'playerLeft': {
         const r = remotes.get(msg.id);
         if (r) toast(`${r.name} left`);
@@ -3443,6 +3483,57 @@ function generateOutfitCanvas(preset) {
     drawLine([[128, 50], [148, 85], [133, 120], [153, 160], [138, 210]]);
     drawLine([[256, 50], [236, 85], [251, 120], [231, 160], [246, 210]]);
     ctx.shadowBlur = 0;
+  } else if (preset === 'queenofhearts') {
+    // ♥️ Queen of Hearts: Royal red hair & gown with heart emblem
+    ctx.fillStyle = '#0a0812'; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#cc0022'; ctx.fillRect(0, 0, 256, 35);
+    ctx.fillStyle = '#e60026'; ctx.fillRect(0, 35, 256, 30);
+    ctx.fillStyle = '#fce4ec'; ctx.fillRect(160, 65, 64, 45);
+    ctx.fillStyle = '#10041c';
+    ctx.beginPath(); ctx.arc(178, 80, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(206, 80, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ff3131';
+    ctx.beginPath(); ctx.arc(192, 98, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0a0812'; ctx.fillRect(0, 110, 256, 146);
+    ctx.fillStyle = '#ff0033'; ctx.shadowColor = '#ff0033'; ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.moveTo(192, 125);
+    ctx.bezierCurveTo(192, 115, 172, 115, 172, 132);
+    ctx.bezierCurveTo(172, 150, 192, 162, 192, 170);
+    ctx.bezierCurveTo(192, 162, 212, 150, 212, 132);
+    ctx.bezierCurveTo(212, 115, 192, 115, 192, 125);
+    ctx.fill(); ctx.shadowBlur = 0;
+    ctx.fillStyle = '#ffe900'; ctx.fillRect(0, 230, 256, 12);
+  } else if (preset === 'clown') {
+    // 🤡 Penny Clown: White ruffled outfit with red pom-poms & clown makeup
+    ctx.fillStyle = '#f5f2e9'; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#cc2200'; ctx.fillRect(0, 0, 256, 35);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(160, 50, 64, 60);
+    ctx.fillStyle = '#ff1a00';
+    ctx.beginPath(); ctx.arc(192, 85, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ff1a00'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(192, 95, 10, 0, Math.PI); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(178, 65); ctx.lineTo(178, 85); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(206, 65); ctx.lineTo(206, 85); ctx.stroke();
+    ctx.fillStyle = '#e8e4d8'; ctx.fillRect(0, 110, 256, 20);
+    ctx.fillStyle = '#cc0000'; ctx.shadowColor = '#ff1a00'; ctx.shadowBlur = 6;
+    ctx.beginPath(); ctx.arc(192, 145, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(192, 175, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#100e17'; ctx.fillRect(0, 230, 256, 26);
+  } else if (preset === 'egyptian') {
+    // 👑 Egyptian Queen: Nemes blue/gold headpiece, white gown, gold collar
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#0b2654'; ctx.fillRect(0, 0, 256, 35);
+    ctx.fillStyle = '#ffe900'; ctx.fillRect(0, 28, 256, 7);
+    ctx.fillStyle = '#fbe9d7'; ctx.fillRect(160, 55, 64, 50);
+    ctx.fillStyle = '#0b2654';
+    ctx.beginPath(); ctx.ellipse(178, 72, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(206, 72, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffe900'; ctx.fillRect(145, 105, 94, 30);
+    ctx.fillStyle = '#00f0ff';
+    for (let x = 150; x < 230; x += 12) ctx.fillRect(x, 112, 8, 16);
+    ctx.fillStyle = '#ffe900'; ctx.fillRect(182, 135, 20, 95);
   } else if (preset === 'tuxedo') {
     // 🤵 Tuxedo: Black suit jacket with white shirt, bowtie, gold buttons on front (X = 192)
     ctx.fillStyle = '#0b0914'; ctx.fillRect(0, 0, 256, 256);
@@ -3729,7 +3820,45 @@ function applyBodyPaintImage(parts, dataUrl) {
   img.src = dataUrl;
 }
 
+function playJoinChime() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(659.25, ctx.currentTime + 0.15);
+    osc.frequency.exponentialRampToValueAtTime(783.99, ctx.currentTime + 0.30);
+    gain.gain.setValueAtTime(0.3, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.5);
+  } catch {}
+
+  if ('Notification' in window && Notification.permission === 'granted') {
+    new Notification('👥 Rumpus Room Alert', { body: 'A player has entered the room!' });
+  }
+}
+
 function initApp() {
+  const notifyCheckbox = document.getElementById('notifyRoomCheckbox');
+  if (notifyCheckbox) {
+    try {
+      if (localStorage.getItem('notifyRoom') === 'true') notifyCheckbox.checked = true;
+    } catch {}
+    notifyCheckbox.onchange = (e) => {
+      const isChecked = e.target.checked;
+      try { localStorage.setItem('notifyRoom', isChecked ? 'true' : 'false'); } catch {}
+      if (isChecked && 'Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission();
+      }
+      toast(isChecked ? '🔔 Room notifications enabled!' : '🔕 Room notifications disabled');
+    };
+  }
   try {
     const savedName = localStorage.getItem('playerName');
     if (savedName) {
@@ -3757,25 +3886,30 @@ function initApp() {
     btn.addEventListener('click', e => {
       e.stopPropagation();
       const preset = btn.dataset.outfit;
-      if (preset === 'lillie') {
+      const customTextures = {
+        lillie: { file: 'lillie.jpg', name: 'The Lillie', color: '#050508' },
+        queenofhearts: { file: 'queenofhearts.jpg', name: 'Queen of Hearts', color: '#050508' },
+        clown: { file: 'clown.jpg', name: 'Penny Clown', color: '#f7f4ec' },
+        egyptian: { file: 'egyptian.jpg', name: 'Egyptian Queen', color: '#ffffff' }
+      };
+
+      if (customTextures[preset]) {
+        const info = customTextures[preset];
         const img = new Image();
         img.onload = () => {
           const cv = document.createElement('canvas');
           cv.width = cv.height = 256;
           const ctx = cv.getContext('2d');
-          ctx.fillStyle = '#050508';
+          ctx.fillStyle = info.color;
           ctx.fillRect(0, 0, 256, 256);
 
           const w = img.naturalWidth || 1000;
           const h = img.naturalHeight || 1000;
 
-          // Composite UV map sections onto capsule texture canvas:
-          // Middle cylinder torso (sx: 45, sy: 260, sw: 730, sh: 240) -> canvas (y: 40..216)
-          ctx.drawImage(img, w * 0.045, h * 0.25, w * 0.73, h * 0.25, 0, 40, 256, 176);
-          // Upper body cap (sx: 45, sy: 80, sw: 280, sh: 160) -> canvas top cap (y: 0..40)
-          ctx.drawImage(img, w * 0.045, h * 0.07, w * 0.28, h * 0.17, 0, 0, 256, 40);
-          // Lower body cap (sx: 45, sy: 650, sw: 450, sh: 290) -> canvas bottom cap (y: 216..256)
-          ctx.drawImage(img, w * 0.045, h * 0.65, w * 0.44, h * 0.28, 0, 216, 256, 40);
+          // Composite UV map sections onto capsule texture canvas
+          ctx.drawImage(img, w * 0.045, h * 0.25, w * 0.73, h * 0.25, 0, 35, 256, 180);
+          ctx.drawImage(img, w * 0.045, h * 0.07, w * 0.28, h * 0.17, 0, 0, 256, 35);
+          ctx.drawImage(img, w * 0.045, h * 0.65, w * 0.44, h * 0.28, 0, 215, 256, 41);
 
           myBodyPaint = cv.toDataURL('image/png');
           try { localStorage.setItem('bodyPaint', myBodyPaint); } catch {}
@@ -3785,10 +3919,10 @@ function initApp() {
           if (ws && ws.readyState === WebSocket.OPEN) {
             wsSend({ t: 'avatar', img: myBodyPaint });
           }
-          toast('🖤 Applied The Lillie Outfit!');
+          toast(`✨ Applied ${info.name} Outfit!`);
         };
         img.onerror = () => {
-          const cv = generateOutfitCanvas('lillie');
+          const cv = generateOutfitCanvas(preset);
           myBodyPaint = cv.toDataURL('image/png');
           try { localStorage.setItem('bodyPaint', myBodyPaint); } catch {}
           if (editorAvatar) applyOutfitCanvasDirect(editorAvatar, cv);
@@ -3797,9 +3931,9 @@ function initApp() {
           if (ws && ws.readyState === WebSocket.OPEN) {
             wsSend({ t: 'avatar', img: myBodyPaint });
           }
-          toast('🖤 Applied The Lillie Outfit!');
+          toast(`✨ Applied ${info.name} Outfit!`);
         };
-        img.src = '/textures/lillie.jpg';
+        img.src = `/textures/${info.file}`;
       } else {
         const cv = generateOutfitCanvas(preset);
         myBodyPaint = cv.toDataURL('image/png');
@@ -3877,7 +4011,7 @@ function join() {
   if (overlayEl) overlayEl.style.display = 'none';
   document.activeElement?.blur();
   renderer.domElement.focus();
-  for (const id of ['hud', 'status', 'crosshair', 'micBtn', 'exitBtn']) {
+  for (const id of ['hud', 'status', 'crosshair', 'micBtn', 'exitBtn', 'camBtn']) {
     const el = document.getElementById(id);
     if (el) el.style.display = 'block';
   }
@@ -3917,7 +4051,7 @@ function leaveRoom() {
   stopMusic();
   setPaintPanel(false);
   document.body.classList.remove('joined');
-  for (const id of ['hud', 'status', 'crosshair', 'exitBtn', 'musicBtn', 'micBtn', 'kickBtn']) {
+  for (const id of ['hud', 'status', 'crosshair', 'exitBtn', 'musicBtn', 'micBtn', 'kickBtn', 'camBtn']) {
     const el = document.getElementById(id);
     if (el) el.style.display = 'none';
   }

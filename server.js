@@ -141,8 +141,11 @@ function resetKuubs() {
 }
 resetKuubs();
 
+let activeMatchQueue = [];
+
 function startActiveMatch() {
   contestState = 'active';
+  contestWinner = null;
   kuubBlocks = [];
   // Team 1 baseline (Red, team 1, z = -11.0)
   for (let i = 0; i < 5; i++) {
@@ -155,6 +158,40 @@ function startActiveMatch() {
   // King (z = 0)
   kuubBlocks.push({ id: 10, type: 'king', team: 0, x: 0, y: 0.5, z: 0, fallen: false, isFieldKubb: false, removed: false, heldBy: null, inAir: false, vx: 0, vy: 0, vz: 0 });
 
+  // Include ALL players currently in the Kuub room!
+  const kuubPlayers = [...players.values()].filter(p => p.room === 'kuub');
+
+  // Fill any empty slotOwners with players in the room who haven't claimed one yet
+  const unassigned = kuubPlayers.filter(p => !slotOwners.includes(p.id));
+  for (let i = 0; i < 6; i++) {
+    if (slotOwners[i] === null && unassigned.length > 0) {
+      slotOwners[i] = unassigned.shift().id;
+    }
+  }
+
+  const team1 = [];
+  const team2 = [];
+
+  kuubPlayers.forEach((p) => {
+    const sIdx = slotOwners.indexOf(p.id);
+    if (sIdx >= 0 && sIdx < 3) team1.push(p.id);
+    else if (sIdx >= 3) team2.push(p.id);
+    else {
+      if (team1.length <= team2.length) team1.push(p.id);
+      else team2.push(p.id);
+    }
+  });
+
+  if (team1.length === 0 && team2.length > 0) team1.push(team2[0]);
+  if (team2.length === 0 && team1.length > 0) team2.push(team1[0]);
+
+  activeMatchQueue = [];
+  const maxLen = Math.max(team1.length, team2.length);
+  for (let i = 0; i < maxLen; i++) {
+    if (i < team1.length) activeMatchQueue.push({ id: team1[i], team: 1 });
+    if (i < team2.length) activeMatchQueue.push({ id: team2[i], team: 2 });
+  }
+
   currentTurnIdx = 0;
   setupNextTurn();
   broadcastKuubState();
@@ -162,13 +199,19 @@ function startActiveMatch() {
 }
 
 function setupNextTurn() {
+  const kuubPlayers = [...players.values()].filter(p => p.room === 'kuub');
+  if (kuubPlayers.length === 0 || activeMatchQueue.length === 0) {
+    activeThrowerId = null;
+    return;
+  }
+
   let attempts = 0;
-  while (attempts < 6) {
-    const slotId = turnQueue[currentTurnIdx];
-    activeThrowerId = slotOwners[slotId];
-    activeThrowerTeam = slotId < 3 ? 1 : 2;
-    const p = players.get(activeThrowerId);
-    if (p) {
+  while (attempts < activeMatchQueue.length) {
+    const entry = activeMatchQueue[currentTurnIdx % activeMatchQueue.length];
+    const p = players.get(entry.id);
+    if (p && p.room === 'kuub') {
+      activeThrowerId = p.id;
+      activeThrowerTeam = entry.team;
       p.sticksLeft = 6;
       send(p.ws, { t: 'sticksLeft', count: 6 });
       const targetColorText = activeThrowerTeam === 1 ? 'YELLOW' : 'RED';
@@ -185,13 +228,15 @@ function setupNextTurn() {
       }
       return;
     }
-    currentTurnIdx = (currentTurnIdx + 1) % 6;
+    currentTurnIdx = (currentTurnIdx + 1) % activeMatchQueue.length;
     attempts++;
   }
 }
 
 function advanceTurn() {
-  currentTurnIdx = (currentTurnIdx + 1) % 6;
+  if (activeMatchQueue.length > 0) {
+    currentTurnIdx = (currentTurnIdx + 1) % activeMatchQueue.length;
+  }
   setupNextTurn();
 }
 resetKuubs();
@@ -844,12 +889,7 @@ wss.on('connection', (ws) => {
       }
       case 'startContest': {
         if (p.room !== 'kuub') break;
-        contestState = 'active';
-        contestWinner = null;
-        resetKuubs();
-        broadcastKuubState();
-        broadcastKuubSticks();
-        broadcastContestStatus();
+        startActiveMatch();
         broadcast({ t: 'resetContestClient' }, null, 'kuub');
         break;
       }
