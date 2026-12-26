@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.278";
+    content: "v1.0.266";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -347,7 +347,7 @@
   </label>
 
   <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:#b9b3e0; cursor:pointer; margin-bottom:12px;">
-    <input type="checkbox" id="ambientMusicCheckbox" checked style="accent-color:#00f0ff; width:16px; height:16px; cursor:pointer;" /> 🎵 Ambient Music
+    <input type="checkbox" id="ambientMusicCheckbox" style="accent-color:#00f0ff; width:16px; height:16px; cursor:pointer;" /> 🎵 Ambient Music (Coming Soon)
   </label>
   
   <!-- PAINT OPTIONS SECTION -->
@@ -704,21 +704,20 @@ function create9BallTexture(num, colorHex, isStripe = false) {
 
 const pocketsGroup = new THREE.Group();
 const POCKET_POSITIONS = [
-  { x: -ROOM.halfW + 0.5, z: -ROOM.halfD + 0.5, corner: true },
-  { x: ROOM.halfW - 0.5, z: -ROOM.halfD + 0.5, corner: true },
-  { x: -ROOM.halfW + 0.5, z: ROOM.halfD - 0.5, corner: true },
-  { x: ROOM.halfW - 0.5, z: ROOM.halfD - 0.5, corner: true },
+  { x: -ROOM.halfW + 0.5, z: -ROOM.halfD + 0.5 },
+  { x: ROOM.halfW - 0.5, z: -ROOM.halfD + 0.5 },
+  { x: -ROOM.halfW + 0.5, z: ROOM.halfD - 0.5 },
+  { x: ROOM.halfW - 0.5, z: ROOM.halfD - 0.5 },
   { x: -ROOM.halfW + 0.15, z: 0 },
   { x: ROOM.halfW - 0.15, z: 0 }
 ];
 
 POCKET_POSITIONS.forEach(p => {
-  const radius = p.corner ? 1.04 : 0.75;
   const holeMat = new THREE.MeshBasicMaterial({ color: 0x050208 });
-  const hole = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.1, 24), holeMat);
+  const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.1, 24), holeMat);
   hole.position.set(p.x, 0.01, p.z);
 
-  const rimGeo = new THREE.TorusGeometry(radius + 0.02, 0.04, 12, 32);
+  const rimGeo = new THREE.TorusGeometry(0.77, 0.04, 12, 32);
   const rimMat = new THREE.MeshBasicMaterial({ color: 0x39ff14 });
   const rim = new THREE.Mesh(rimGeo, rimMat);
   rim.rotation.x = Math.PI / 2;
@@ -769,12 +768,10 @@ const feltCushionEndGeo = new THREE.BoxGeometry(17.3, 0.22, 0.45);
 
 // Brass Caps at 6 Inset Pocket Openings
 POCKET_POSITIONS.forEach(p => {
-  const radius = p.corner ? 1.08 : 0.79;
   const brassCap = new THREE.Mesh(
-    new THREE.TorusGeometry(radius, 0.055, 12, 32),
+    new THREE.CylinderGeometry(0.82, 0.82, 0.10, 20),
     railBrassMat
   );
-  brassCap.rotation.x = Math.PI / 2;
   brassCap.position.set(p.x, 0.26, p.z);
   billiardRailsGroup.add(brassCap);
 });
@@ -1669,84 +1666,205 @@ function drawSeg(segment) {
   texture.needsUpdate = true;
 }
 
-// ---------- Music (Pixabay-licensed ambient soundtrack) ----------
-const MUSIC_TRACKS = [
-  '/audio/lofi-study.mp3',
-  '/audio/neon-drive.mp3',
-  '/audio/ambient-loop.mp3'
-];
+// ---------- Procedural Synth Music Engine ----------
 let musicAudio = null;
+let musicAnalyser = null;
 let musicMuted = false;
-let musicTrackIndex = 0;
-let musicPlaybackRequested = true;
-let musicHasStarted = false;
+let musicListener = null;
 
-function playNextMusicTrack() {
-  if (musicMuted || !musicPlaybackRequested) return;
-  musicTrackIndex = (musicTrackIndex + 1) % MUSIC_TRACKS.length;
-  const audio = getMusicAudio();
-  audio.src = MUSIC_TRACKS[musicTrackIndex];
-  audio.load();
-  audio.muted = false;
-  audio.play().catch(error => {
-    console.warn('Next background track could not start:', error);
-  });
+let currentTrack = 0;
+let trackInterval = null;
+let masterGain = null;
+
+const TRACKS = [
+  { name: 'Soft Low Dubstep', play: playDubstepTrack },
+  { name: 'Neon Synthwave', play: playSynthwaveTrack },
+  { name: 'Ambient Chill', play: playChillTrack }
+];
+
+function playDubstepTrack(ctx, gainNode) {
+  let step = 0;
+  return setInterval(() => {
+    if (musicMuted || !joined) return;
+    const t = ctx.currentTime;
+    const barStep = step % 16;
+
+    // Sub-bass wobble
+    if (barStep === 0 || barStep === 4 || barStep === 8 || barStep === 12) {
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc.type = 'sawtooth';
+      const rootFreq = barStep === 8 ? 43.65 : 32.7; // F1 or C1
+      osc.frequency.setValueAtTime(rootFreq, t);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(120, t);
+      filter.frequency.exponentialRampToValueAtTime(450, t + 0.15);
+      filter.frequency.exponentialRampToValueAtTime(100, t + 0.35);
+      filter.Q.value = 6;
+
+      gain.gain.setValueAtTime(0.5, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+
+      osc.connect(filter).connect(gain).connect(gainNode);
+      osc.start(t); osc.stop(t + 0.42);
+    }
+
+    // Soft kick drum
+    if (barStep === 0) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(120, t);
+      osc.frequency.exponentialRampToValueAtTime(40, t + 0.1);
+      gain.gain.setValueAtTime(0.7, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      osc.connect(gain).connect(gainNode);
+      osc.start(t); osc.stop(t + 0.16);
+    }
+
+    // Snare on halftime
+    if (barStep === 4 || barStep === 12) {
+      const bufferSize = ctx.sampleRate * 0.2;
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'highpass'; filter.frequency.value = 1000;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.35, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      noise.connect(filter).connect(gain).connect(gainNode);
+      noise.start(t); noise.stop(t + 0.2);
+    }
+
+    // Atmospheric pad chords
+    if (barStep === 0 && (step % 32 === 0)) {
+      [130.81, 164.81, 196.00, 233.08].forEach(freq => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.08, t + 1.0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 3.5);
+        osc.connect(gain).connect(gainNode);
+        osc.start(t); osc.stop(t + 3.6);
+      });
+    }
+    step++;
+  }, 180);
 }
 
-function getMusicAudio() {
-  if (!musicAudio) {
-    musicAudio = new Audio(MUSIC_TRACKS[musicTrackIndex]);
-    musicAudio.loop = false;
-    musicAudio.preload = 'metadata';
-    musicAudio.volume = 0.32;
-    musicAudio.playsInline = true;
-    musicAudio.addEventListener('ended', playNextMusicTrack);
-    musicAudio.addEventListener('canplay', () => {
-      if (musicPlaybackRequested && !musicMuted && musicAudio.paused) {
-        musicAudio.play().catch(() => {});
-      }
-    });
-    musicAudio.addEventListener('error', () => {
-      if (musicPlaybackRequested && !musicMuted) playNextMusicTrack();
-    });
-  }
-  return musicAudio;
+function playSynthwaveTrack(ctx, gainNode) {
+  let step = 0;
+  return setInterval(() => {
+    if (musicMuted || !joined) return;
+    const t = ctx.currentTime;
+    const barStep = step % 16;
+
+    // Four on the floor Kick
+    if (barStep % 4 === 0) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(150, t);
+      osc.frequency.exponentialRampToValueAtTime(40, t + 0.1);
+      gain.gain.setValueAtTime(0.6, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+      osc.connect(gain).connect(gainNode);
+      osc.start(t); osc.stop(t + 0.2);
+    }
+
+    // Rolling 16th note Bassline
+    const bassNotes = [65.41, 65.41, 65.41, 77.78, 65.41, 65.41, 58.27, 65.41]; // C2, Eb2, Bb1, C2
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.value = bassNotes[step % 8];
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(150, t);
+    filter.frequency.linearRampToValueAtTime(800, t + 0.05);
+    filter.frequency.exponentialRampToValueAtTime(100, t + 0.1);
+    gain.gain.setValueAtTime(0.25, t);
+    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.15);
+    osc.connect(filter).connect(gain).connect(gainNode);
+    osc.start(t); osc.stop(t + 0.15);
+
+    step++;
+  }, 125);
 }
 
-function primeBackgroundMusic() {
-  if (musicMuted) return;
-  musicPlaybackRequested = true;
-  const audio = getMusicAudio();
-  if (!musicHasStarted) {
-    audio.currentTime = 0;
+function playChillTrack(ctx, gainNode) {
+  let step = 0;
+  return setInterval(() => {
+    if (musicMuted || !joined) return;
+    const t = ctx.currentTime;
+    const barStep = step % 16;
+
+    // Slow ambient heartbeat kick
+    if (barStep === 0 || barStep === 2) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(100, t);
+      osc.frequency.exponentialRampToValueAtTime(30, t + 0.1);
+      gain.gain.setValueAtTime(barStep === 0 ? 0.6 : 0.3, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+      osc.connect(gain).connect(gainNode);
+      osc.start(t); osc.stop(t + 0.4);
+    }
+
+    // Ethereal bell melody
+    if (barStep === 4 || barStep === 10 || barStep === 14) {
+      const notes = [392.00, 440.00, 523.25, 659.25, 783.99]; // G4, A4, C5, E5, G5
+      const freq = notes[Math.floor(Math.random() * notes.length)];
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.2, t + 0.1);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
+      osc.connect(gain).connect(gainNode);
+      osc.start(t); osc.stop(t + 1.6);
+    }
+    step++;
+  }, 220);
+}
+
+function stopCurrentTrack() {
+  if (trackInterval) {
+    clearInterval(trackInterval);
+    trackInterval = null;
   }
-  audio.muted = false;
-  audio.play().then(() => {
-    musicHasStarted = true;
-    audio.volume = 0.32;
-  }).catch(error => {
-    console.warn('Background music could not be unlocked:', error);
-  });
 }
 
 function startBackgroundMusic() {
-  if (musicMuted) return;
-  musicPlaybackRequested = true;
-  const audio = getMusicAudio();
-  audio.muted = false;
-  audio.play().catch(error => {
-    console.warn('Background music could not start:', error);
-  });
+  if (trackInterval || musicMuted) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  const ctx = new AC();
+  if (ctx.state === 'suspended') ctx.resume();
+
+  if (!masterGain) {
+    masterGain = ctx.createGain();
+    masterGain.connect(ctx.destination);
+  }
+  masterGain.gain.setValueAtTime(0.4, ctx.currentTime);
+
+  const track = TRACKS[currentTrack];
+  toast(`🎵 Playing: ${track.name}`);
+  trackInterval = track.play(ctx, masterGain);
 }
 
 function stopBackgroundMusic() {
-  if (!musicAudio) return;
-  musicAudio.pause();
-  musicAudio.currentTime = 0;
-  musicPlaybackRequested = false;
-  musicHasStarted = false;
-  musicTrackIndex = 0;
-  musicAudio.src = MUSIC_TRACKS[musicTrackIndex];
+  stopCurrentTrack();
 }
 
 function startMusic(music) {
@@ -1758,18 +1876,33 @@ function stopMusic() {
 }
 
 function toggleMusic() {
-  musicMuted = !musicMuted;
   if (musicMuted) {
-    musicPlaybackRequested = false;
-    if (musicAudio) musicAudio.pause();
+    // If it was muted, unmute it and play current track
+    musicMuted = false;
+    startBackgroundMusic();
+    const btn = document.getElementById('musicBtn');
+    if (btn) btn.textContent = '🔊';
+    toast(`🔊 Music Unmuted: ${TRACKS[currentTrack].name}`);
   } else {
-    primeBackgroundMusic();
+    // If it is playing, cycle to the next track, or mute if we reach the end
+    currentTrack++;
+    if (currentTrack >= TRACKS.length) {
+      currentTrack = 0;
+      musicMuted = true;
+      if (masterGain) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        const ctx = AC ? new AC() : null;
+        if (ctx) masterGain.gain.setValueAtTime(0, ctx.currentTime);
+      }
+      stopBackgroundMusic();
+      const btn = document.getElementById('musicBtn');
+      if (btn) btn.textContent = '🔇';
+      toast('🔇 Music Muted');
+    } else {
+      stopBackgroundMusic();
+      startBackgroundMusic();
+    }
   }
-  const btn = document.getElementById('musicBtn');
-  if (btn) btn.textContent = musicMuted ? '🔇' : '🔊';
-  const checkbox = document.getElementById('ambientMusicCheckbox');
-  if (checkbox) checkbox.checked = !musicMuted;
-  try { localStorage.setItem('ambientMusicEnabledV276', String(!musicMuted)); } catch {}
 }
 document.getElementById('musicBtn').addEventListener('click', e => {
   e.stopPropagation();
@@ -1797,9 +1930,6 @@ function getVoiceAudioContext() {
 ['click', 'touchstart', 'keydown'].forEach(evt => {
   window.addEventListener(evt, () => {
     getVoiceAudioContext();
-    if (!musicMuted) {
-      primeBackgroundMusic();
-    }
   }, { passive: true, once: false });
 });
 
@@ -2971,9 +3101,17 @@ function tryKick() {
       dist = 1.0;
     }
 
+    const nx = dx / dist;
+    const nz = dz / dist;
+
+    // Read Cue Power Slider (10 to 50 m/s)
     const slider = document.getElementById('cuePowerSlider');
-    const sliderSpeed = Number(slider?.value);
-    const speed = Number.isFinite(sliderSpeed) ? Math.max(10, Math.min(50, sliderSpeed)) : 35;
+    let speed = slider ? Number(slider.value) : 35.0;
+    speed = Math.max(10, Math.min(50, speed)); // Clamp to valid range
+
+    // Launch local Cue Ball towards target ring position
+    cueBall.target.vel.set(nx * speed, 0, nz * speed);
+    // Don't advance position locally - let server physics + lerp handle motion smoothly
 
     playKickSfx(cueBall.mesh.position.x, cueBall.mesh.position.y, cueBall.mesh.position.z, speed);
     wsSend({ t: 'kickCue', target: { x: targetX, z: targetZ }, speed });
@@ -3486,7 +3624,6 @@ function setupGameModeButtons() {
       // Reinitialize balls
       try {
         balls = createBalls(balls);
-        if (joined) wsSend({ t: 'setGameMode', mode: currentGameMode });
         console.log('[GameMode] Reinitialized', balls.length, 'balls');
       } catch (e) {
         console.error('[GameMode] Ball creation failed:', e);
@@ -3514,16 +3651,11 @@ if (autoAssignCheckbox) {
 
 // Ambient music toggle
 const ambientMusicCheckbox = document.getElementById('ambientMusicCheckbox');
+// Music feature coming soon - disabled for now
 if (ambientMusicCheckbox) {
-  try {
-    const saved = localStorage.getItem('ambientMusicEnabledV276');
-    if (saved !== null) musicMuted = saved !== 'true';
-    ambientMusicCheckbox.checked = !musicMuted;
-  } catch {}
-  ambientMusicCheckbox.onchange = () => {
-    const shouldEnable = ambientMusicCheckbox.checked;
-    if (musicMuted === shouldEnable) toggleMusic();
-  };
+  ambientMusicCheckbox.disabled = true;
+  ambientMusicCheckbox.style.opacity = '0.5';
+  ambientMusicCheckbox.style.cursor = 'not-allowed';
 }
 
 function connect(name) {
@@ -3618,10 +3750,8 @@ function connect(name) {
           // Handle game mode switch
           if (msg.gameMode && msg.gameMode !== currentGameMode) {
             currentGameMode = msg.gameMode;
+            // Create new balls for the game mode
             balls = createBalls(balls);
-            document.querySelectorAll('.gameMode-btn').forEach(btn => {
-              btn.classList.toggle('sel', btn.dataset.mode === currentGameMode);
-            });
           }
           
           if (currentRoom === 'kuub') {
@@ -3682,22 +3812,15 @@ function connect(name) {
             });
           }
 
-          document.getElementById('musicBtn').style.display = 'block';
-          document.getElementById('musicBtn').textContent = musicMuted ? '🔇' : '🔊';
-          startMusic(msg.music);
+          if (msg.music) {
+            document.getElementById('musicBtn').style.display = 'block';
+            startMusic(msg.music);
+          }
           
           // Enable cue ball placement mode if indicated
           if (msg.cuePlacementMode) {
-            cuePlacementMode = msg.cuePlacementOwner === null || msg.cuePlacementOwner === myId;
-            const cueBall = balls.find(b => b.num === 0);
-            if (cuePlacementMode && cueBall) {
-              topViewTargetX = cueBall.target.pos.x;
-              topViewTargetZ = cueBall.target.pos.z;
-              lastSentCueX = topViewTargetX;
-              lastSentCueZ = topViewTargetZ;
-            }
-            if (cueTargetMesh) cueTargetMesh.visible = cuePlacementMode;
-            if (cuePlacementMode) toast('📍 Ball in hand - position the cue ball');
+            cuePlacementMode = true;
+            if (cueTargetMesh) cueTargetMesh.visible = true;
           }
           
           updateBrushHud(); updateStatus(); updateSwatches();
@@ -3865,18 +3988,11 @@ function connect(name) {
           }
           
           if (!u.pos || typeof u.pos.x !== 'number') return;
-
+          
           // Validate position values
           const posX = Math.max(Math.min(u.pos.x, ROOM.halfW), -ROOM.halfW);
           const posY = Math.max(u.pos.y, 0);
           const posZ = Math.max(Math.min(u.pos.z, ROOM.halfD), -ROOM.halfD);
-
-          if (b.num === 0 && cuePlacementMode && b.target.vel.lengthSq() < 0.01) {
-            topViewTargetX = posX;
-            topViewTargetZ = posZ;
-            lastSentCueX = topViewTargetX;
-            lastSentCueZ = topViewTargetZ;
-          }
           
           const dist2 = b.target.pos.distanceToSquared(u.pos);
           if (b.target.vel.lengthSq() > 1.0 && dist2 < 16.0) {
@@ -3904,37 +4020,15 @@ function connect(name) {
         playKickSfx(msg.x, msg.y, msg.z, msg.p);
         break;
       case 'cuePlacementMode': {
-        cuePlacementMode = !!msg.enabled && (msg.ownerId == null || msg.ownerId === myId);
+        cuePlacementMode = msg.enabled || false;
         if (cueTargetMesh) {
           cueTargetMesh.visible = cuePlacementMode && currentRoom === 'ball';
         }
         if (cuePlacementMode) {
-          toast(msg.ownerId === myId ? '📍 Ball in hand - position the cue ball' : '📍 Cue ball is being placed');
+          toast('📍 Position the cue ball for the break');
         }
         break;
       }
-      case 'gameMode':
-        if (!['9ball', '8ball'].includes(msg.mode)) break;
-        if (currentGameMode !== msg.mode || balls.length !== msg.balls?.length) {
-          currentGameMode = msg.mode;
-          balls = createBalls(balls);
-        }
-        document.querySelectorAll('.gameMode-btn').forEach(btn => {
-          btn.classList.toggle('sel', btn.dataset.mode === currentGameMode);
-        });
-        const rackButton = document.getElementById('resetRackBtn');
-        if (rackButton) rackButton.textContent = `RE-RACK ${currentGameMode === '8ball' ? '8-BALL' : '9-BALL'}`;
-        if (Array.isArray(msg.balls)) {
-          msg.balls.forEach(u => {
-            const b = balls[u.i];
-            if (!b || !u.pos) return;
-            b.target.pos.set(u.pos.x, u.pos.y, u.pos.z);
-            b.target.vel.set(u.vel?.x || 0, u.vel?.y || 0, u.vel?.z || 0);
-            b.mesh.position.copy(b.target.pos);
-            b.mesh.visible = currentRoom === 'ball' && !u.removed;
-          });
-        }
-        break;
       case 'kuubState': {
         updateKuubBlocks(msg.blocks);
         const alertEl = document.getElementById('shroomDownAlert');
@@ -4522,16 +4616,15 @@ function initApp() {
 
   const joinBtn = document.getElementById('joinBtn');
   if (joinBtn) {
-    joinBtn.addEventListener('pointerdown', primeBackgroundMusic);
+    joinBtn.onclick = join;
     joinBtn.addEventListener('click', join);
+    joinBtn.addEventListener('touchend', e => {
+      e.preventDefault();
+      join();
+    });
   }
   const nameInput = document.getElementById('nameInput');
-  if (nameInput) nameInput.onkeydown = e => {
-    if (e.key === 'Enter') {
-      primeBackgroundMusic();
-      join();
-    }
-  };
+  if (nameInput) nameInput.onkeydown = e => { if (e.key === 'Enter') join(); };
   const startContestBtn = document.getElementById('startContestBtn');
   if (startContestBtn) startContestBtn.onclick = () => {
     wsSend({ t: 'startContest' });
@@ -4560,7 +4653,12 @@ function initApp() {
     if (resetRackBtn) resetRackBtn.textContent = `RE-RACK ${gameLabel.toUpperCase()}`;
   };
   
-  updateResetRackBtnText();
+  // Hook into game mode changes
+  const originalCreateBalls = createBalls;
+  window.createBalls = function() {
+    updateResetRackBtnText();
+    return originalCreateBalls.call(this);
+  };
   
   refreshSplashAvatar();
 }
@@ -4587,7 +4685,15 @@ function join() {
     renderer.domElement.requestPointerLock?.().catch(() => {});
   } catch {}
 
-  primeBackgroundMusic();
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      const ctx = new AC();
+      if (ctx.state === 'suspended') ctx.resume();
+    }
+  } catch (e) {
+    console.warn('[Rumpus] AudioContext warning:', e);
+  }
   connect(name);
 }
 
@@ -4904,8 +5010,15 @@ function animate() {
       const prevX = b.mesh.position.x;
       const prevZ = b.mesh.position.z;
 
-      // Server snapshots are authoritative; interpolating them avoids double movement and snaps.
+      // Predict velocity advancement locally for 100% instant cue motion
+      if (b.target.vel.lengthSq() > 0.001) {
+        b.target.pos.x += b.target.vel.x * dt;
+        b.target.pos.z += b.target.vel.z * dt;
+      }
+
+      // Use smooth interpolation for all balls
       b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 24));
+      b.target.vel.multiplyScalar(Math.exp(-4.0 * dt));
 
       if (b.target.pos.y > 0) {
         b.mesh.position.y = BALL_RADIUS; // Sticky to felt floor!
