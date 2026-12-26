@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.309";
+    content: "v1.0.310";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -3003,9 +3003,7 @@ function tryKick() {
     playKickSfx(cueBall.mesh.position.x, cueBall.mesh.position.y, cueBall.mesh.position.z, speed);
     wsSend({ t: 'kickCue', target: { x: targetX, z: targetZ }, speed });
     
-    // Disable cue ball placement mode after kick
-    cuePlacementMode = false;
-    if (cueTargetMesh) cueTargetMesh.visible = false;
+    // Don't hide the target ring - it should stay visible for aiming
     // Don't set lastKickTime - allow server updates to flow immediately for smooth motion
     return;
   }
