@@ -9,6 +9,21 @@ const PORT = process.env.PORT || 3000;
 // Room bounds (must match client): 20% reduced length (halfD = 16)
 const ROOM = { halfW: 10, halfD: 16, height: 6 };
 const BALL_RADIUS = 0.45;
+const CUSHION = {
+  innerHalfW: 9.075,
+  innerHalfD: 15.075,
+  pocketOpeningRadius: 1.8,
+  outerHalfW: ROOM.halfW + BALL_RADIUS + 0.5,
+  outerHalfD: ROOM.halfD + BALL_RADIUS + 0.5
+};
+const POCKETS = [
+  { x: -9.5, z: -15.5 },
+  { x: 9.5, z: -15.5 },
+  { x: -9.5, z: 15.5 },
+  { x: 9.5, z: 15.5 },
+  { x: -9.85, z: 0 },
+  { x: 9.85, z: 0 }
+];
 
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
@@ -282,6 +297,69 @@ const AIR_FRICTION = 0.998;
 const GROUND_FRICTION = 0.988;
 const DT = 1 / 30;
 
+function isInPocketOpening(b) {
+  const radius2 = CUSHION.pocketOpeningRadius ** 2;
+  return POCKETS.some(p => {
+    const dx = b.pos.x - p.x;
+    const dz = b.pos.z - p.z;
+    return dx * dx + dz * dz < radius2;
+  });
+}
+
+function resolveCushionCollision(b, events) {
+  const limX = CUSHION.innerHalfW - BALL_RADIUS;
+  const limZ = CUSHION.innerHalfD - BALL_RADIUS;
+  const pocketOpening = isInPocketOpening(b);
+  let impact = 0;
+
+  if (!pocketOpening) {
+    if (b.pos.x > limX) {
+      b.pos.x = limX;
+      impact = Math.max(impact, Math.abs(b.vel.x));
+      b.vel.x = -Math.abs(b.vel.x) * BOUNCE;
+    } else if (b.pos.x < -limX) {
+      b.pos.x = -limX;
+      impact = Math.max(impact, Math.abs(b.vel.x));
+      b.vel.x = Math.abs(b.vel.x) * BOUNCE;
+    }
+
+    if (b.pos.z > limZ) {
+      b.pos.z = limZ;
+      impact = Math.max(impact, Math.abs(b.vel.z));
+      b.vel.z = -Math.abs(b.vel.z) * BOUNCE;
+    } else if (b.pos.z < -limZ) {
+      b.pos.z = -limZ;
+      impact = Math.max(impact, Math.abs(b.vel.z));
+      b.vel.z = Math.abs(b.vel.z) * BOUNCE;
+    }
+  } else {
+    // A missed pocket still must not escape through the room boundary.
+    if (b.pos.x > CUSHION.outerHalfW) {
+      b.pos.x = CUSHION.outerHalfW;
+      impact = Math.max(impact, Math.abs(b.vel.x));
+      b.vel.x = -Math.abs(b.vel.x) * BOUNCE;
+    } else if (b.pos.x < -CUSHION.outerHalfW) {
+      b.pos.x = -CUSHION.outerHalfW;
+      impact = Math.max(impact, Math.abs(b.vel.x));
+      b.vel.x = Math.abs(b.vel.x) * BOUNCE;
+    }
+
+    if (b.pos.z > CUSHION.outerHalfD) {
+      b.pos.z = CUSHION.outerHalfD;
+      impact = Math.max(impact, Math.abs(b.vel.z));
+      b.vel.z = -Math.abs(b.vel.z) * BOUNCE;
+    } else if (b.pos.z < -CUSHION.outerHalfD) {
+      b.pos.z = -CUSHION.outerHalfD;
+      impact = Math.max(impact, Math.abs(b.vel.z));
+      b.vel.z = Math.abs(b.vel.z) * BOUNCE;
+    }
+  }
+
+  if (impact > 2.0) {
+    events.push({ i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, s: impact });
+  }
+}
+
 function stepBall(b, events) {
   if (b.removed) return;
 
@@ -306,16 +384,7 @@ function stepBall(b, events) {
   }
 
   // Pocket check & gravitational suction towards pocket center
-  const pockets = [
-    { x: -ROOM.halfW + 0.6, z: -ROOM.halfD + 0.6 },
-    { x: ROOM.halfW - 0.6, z: -ROOM.halfD + 0.6 },
-    { x: -ROOM.halfW + 0.6, z: ROOM.halfD - 0.6 },
-    { x: ROOM.halfW - 0.6, z: ROOM.halfD - 0.6 },
-    { x: -ROOM.halfW + 0.6, z: 0 },
-    { x: ROOM.halfW - 0.6, z: 0 }
-  ];
-
-  for (const p of pockets) {
+  for (const p of POCKETS) {
     const dx = p.x - b.pos.x;
     const dz = p.z - b.pos.z;
     const d2 = dx * dx + dz * dz;
@@ -361,17 +430,7 @@ function stepBall(b, events) {
     }
   }
 
-  // Cushion bounces
-  const limX = ROOM.halfW - BALL_RADIUS - 0.3;
-  const limZ = ROOM.halfD - BALL_RADIUS - 0.3;
-  let impact = 0;
-
-  if (b.pos.x > limX) { b.pos.x = limX; impact = Math.max(impact, Math.abs(b.vel.x)); b.vel.x = -Math.abs(b.vel.x) * BOUNCE; }
-  if (b.pos.x < -limX) { b.pos.x = -limX; impact = Math.max(impact, Math.abs(b.vel.x)); b.vel.x = Math.abs(b.vel.x) * BOUNCE; }
-  if (b.pos.z > limZ) { b.pos.z = limZ; impact = Math.max(impact, Math.abs(b.vel.z)); b.vel.z = -Math.abs(b.vel.z) * BOUNCE; }
-  if (b.pos.z < -limZ) { b.pos.z = -limZ; impact = Math.max(impact, Math.abs(b.vel.z)); b.vel.z = Math.abs(b.vel.z) * BOUNCE; }
-
-  if (impact > 2.0) events.push({ i: b.i, x: b.pos.x, y: b.pos.y, z: b.pos.z, s: impact });
+  resolveCushionCollision(b, events);
 
   const speed2 = b.vel.x ** 2 + b.vel.z ** 2;
   if (speed2 < 0.001) {
@@ -477,6 +536,9 @@ setInterval(() => {
         moved.add(balls[j]);
       }
     }
+  }
+  for (const b of moved) {
+    if (b.awake && !b.removed) resolveCushionCollision(b, events);
   }
 
   for (const p of players.values()) {
