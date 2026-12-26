@@ -4911,8 +4911,8 @@ function animate() {
         b.target.vel.set(0, 0, 0);
       }
 
-      // Use smooth interpolation for all balls
-      b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 18));
+      // Use smooth interpolation for all balls - increased from 18 to 24 for more responsive motion
+      b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 24));
 
       if (b.target.pos.y > 0) {
         b.mesh.position.y = BALL_RADIUS; // Sticky to felt floor!
