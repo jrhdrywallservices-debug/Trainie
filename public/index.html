@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.306";
+    content: "v1.0.307";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2731,7 +2731,12 @@ function handleCuePlacementClick(clientX, clientY) {
       cueBall.mesh.position.copy(cueBall.target.pos);
       cueBall.target.vel.set(0, 0, 0);
       wsSend({ t: 'placeCue', pos: { x: newX, z: newZ } });
-      toast('✅ Cue ball placed - ready to shoot!');
+      toast('✅ Cue ball placed!');
+      
+      // Auto-disable placement mode after placing
+      cuePlacementMode = false;
+      if (cueTargetMesh) cueTargetMesh.visible = false;
+      wsSend({ t: 'cuePlacementMode', enabled: false });
     }
   }
 }
@@ -2941,12 +2946,17 @@ let cuePlacementMode = false; // Will be set by server on init
 function toggleCuePlacement() {
   if (currentRoom !== 'ball') return;
   
-  // Release from cue placement and switch to free player mode
-  cuePlacementMode = false;
-  if (cueTargetMesh) cueTargetMesh.visible = false;
+  cuePlacementMode = !cuePlacementMode;
   
-  toast('⚪ Cue released - Free player mode active');
-  wsSend({ t: 'cuePlacementMode', enabled: false });
+  if (cuePlacementMode) {
+    if (cueTargetMesh) cueTargetMesh.visible = true;
+    toast('📍 Ball in Hand - click to place cue ball');
+    wsSend({ t: 'cuePlacementMode', enabled: true });
+  } else {
+    if (cueTargetMesh) cueTargetMesh.visible = false;
+    toast('✅ Placement disabled - ready to shoot');
+    wsSend({ t: 'cuePlacementMode', enabled: false });
+  }
 }
 
 function tryKick() {
