@@ -21,4 +21,11 @@ let html = fs.readFileSync(htmlPath, 'utf8');
 html = html.replace(/content: "v\d+\.\d+\.\d+";/, `content: "v${newVersion}";`);
 fs.writeFileSync(htmlPath, html);
 
+// Update service worker cache version
+const swPath = path.join(__dirname, '..', 'public', 'sw.js');
+let sw = fs.readFileSync(swPath, 'utf8');
+sw = sw.replace(/const CACHE_NAME = 'rumpus-v\d+\.\d+\.\d+';/, `const CACHE_NAME = 'rumpus-v${newVersion}';`);
+fs.writeFileSync(swPath, sw);
+
 console.log(`✓ Version bumped to v${newVersion}`);
+console.log(`✓ Service worker cache updated to rumpus-v${newVersion}`);
