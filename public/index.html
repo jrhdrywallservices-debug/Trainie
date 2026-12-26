@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.319";
+    content: "v1.0.320";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -824,8 +824,8 @@ function createBalls(previousBalls = []) {
         map: tex,
         roughness: 0.25,
         metalness: 0.1,
-        emissive: isEight ? 0x111111 : (isCue ? 0xffffff : def.lightColor),
-        emissiveIntensity: isEight ? 0.05 : (isCue ? 0.25 : 0.45)
+        emissive: isEight ? 0x222222 : (isCue ? 0xffffff : def.lightColor),
+        emissiveIntensity: isEight ? 0.08 : (isCue ? 0.35 : 0.55)
       })
     );
     // Removed per-ball lights - too expensive. Emissive material + scene lights handle lighting.
@@ -5163,10 +5163,10 @@ function animate() {
     kuubFlood.intensity = THREE.MathUtils.lerp(kuubFlood.intensity, 0, dt * 6);
   }
 
-  // Brighten table lighting in Top View
+  // Brighten table lighting in Top View with dynamic lighting
   if (viewMode === 2 || cameraMode === 3) {
-    topViewLight.intensity = THREE.MathUtils.lerp(topViewLight.intensity, 3.5, dt * 10);
-    ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 3.2, dt * 10);
+    topViewLight.intensity = THREE.MathUtils.lerp(topViewLight.intensity, 4.5, dt * 10);
+    ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 4.0, dt * 10);
   } else {
     topViewLight.intensity = THREE.MathUtils.lerp(topViewLight.intensity, 0.0, dt * 10);
     ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 2.2, dt * 10);
