@@ -2553,8 +2553,24 @@ function updateTopViewTargetFromScreen(clientX, clientY) {
   const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const hitPoint = new THREE.Vector3();
   if (raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
-    topViewTargetX = Math.max(-ROOM.halfW, Math.min(ROOM.halfW, hitPoint.x));
-    topViewTargetZ = Math.max(-ROOM.halfD, Math.min(ROOM.halfD, hitPoint.z));
+    const clampedX = Math.max(-ROOM.halfW, Math.min(ROOM.halfW, hitPoint.x));
+    const clampedZ = Math.max(-ROOM.halfD, Math.min(ROOM.halfD, hitPoint.z));
+
+    if (currentRoom === 'ball') {
+      // In Billiard Room Top View, mouse/touch dragging moves the cue ball directly (not the target ring)
+      const cueBall = balls.find(b => b.num === 0 && !b.removed);
+      if (cueBall) {
+        cueBall.target.vel.set(0, 0, 0);
+        cueBall.target.pos.x = clampedX;
+        cueBall.target.pos.z = clampedZ;
+        cueBall.mesh.position.x = clampedX;
+        cueBall.mesh.position.z = clampedZ;
+        wsSend({ t: 'moveCueBall', x: clampedX, z: clampedZ });
+      }
+    } else {
+      topViewTargetX = clampedX;
+      topViewTargetZ = clampedZ;
+    }
   }
 }
 
@@ -3468,7 +3484,12 @@ function connect(name) {
         msg.b.forEach(u => {
           const b = balls[u.i];
           if (!b) return;
-          b.target.pos.set(u.pos.x, u.pos.y, u.pos.z);
+          const dist2 = b.target.pos.distanceToSquared(u.pos);
+          if (b.target.vel.lengthSq() > 1.0 && dist2 < 16.0 && dist2 > 0.05) {
+            b.target.pos.lerp(u.pos, 0.40);
+          } else {
+            b.target.pos.set(u.pos.x, u.pos.y, u.pos.z);
+          }
           b.target.vel.set(u.vel.x, u.vel.y, u.vel.z);
         });
         break;
@@ -4296,14 +4317,40 @@ function animate() {
       currentVel.set(0, 0, 0);
 
       const targetSpeedScale = 18.0 * dt;
-      if (keys.KeyW) topViewTargetZ -= targetSpeedScale;
-      if (keys.KeyS) topViewTargetZ += targetSpeedScale;
-      if (keys.KeyD) topViewTargetX += targetSpeedScale;
-      if (keys.KeyA) topViewTargetX -= targetSpeedScale;
+      let moveTargetX = 0;
+      let moveTargetZ = 0;
+
+      if (keys.KeyW) moveTargetZ -= targetSpeedScale;
+      if (keys.KeyS) moveTargetZ += targetSpeedScale;
+      if (keys.KeyD) moveTargetX += targetSpeedScale;
+      if (keys.KeyA) moveTargetX -= targetSpeedScale;
 
       if (IS_TOUCH && paintPanel.hidden) {
-        topViewTargetX += joyVec.x * targetSpeedScale * 1.5;
-        topViewTargetZ += joyVec.y * targetSpeedScale * 1.5;
+        moveTargetX += joyVec.x * targetSpeedScale * 1.5;
+        moveTargetZ += joyVec.y * targetSpeedScale * 1.5;
+      }
+
+      if (moveTargetX !== 0 || moveTargetZ !== 0) {
+        if (currentRoom === 'ball') {
+          const cueBall = balls.find(b => b.num === 0 && !b.removed);
+          if (cueBall) {
+            cueBall.target.vel.set(0, 0, 0);
+            cueBall.target.pos.x += moveTargetX;
+            cueBall.target.pos.z += moveTargetZ;
+
+            const maxBx = ROOM.halfW - BALL_RADIUS - 0.70;
+            const maxBz = ROOM.halfD - BALL_RADIUS - 0.70;
+            cueBall.target.pos.x = Math.max(-maxBx, Math.min(maxBx, cueBall.target.pos.x));
+            cueBall.target.pos.z = Math.max(-maxBz, Math.min(maxBz, cueBall.target.pos.z));
+            cueBall.mesh.position.x = cueBall.target.pos.x;
+            cueBall.mesh.position.z = cueBall.target.pos.z;
+
+            wsSend({ t: 'moveCueBall', x: cueBall.target.pos.x, z: cueBall.target.pos.z });
+          }
+        } else {
+          topViewTargetX += moveTargetX;
+          topViewTargetZ += moveTargetZ;
+        }
       }
 
       // Clamp target ring to room boundaries
