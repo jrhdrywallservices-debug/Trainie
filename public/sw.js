@@ -1,10 +1,12 @@
-const CACHE_NAME = 'rumpus-v1.0.273';
+const CACHE_NAME = 'rumpus-v1.0.274';
 const ASSETS = [
   '/',
   '/manifest.json',
   '/icon-192.png',
   '/icon-512.png',
   '/audio/lofi-study.mp3',
+  '/audio/neon-drive.mp3',
+  '/audio/ambient-loop.mp3',
   '/audio/CREDITS.txt'
 ];
 

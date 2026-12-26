@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.273";
+    content: "v1.0.274";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1670,15 +1670,31 @@ function drawSeg(segment) {
 }
 
 // ---------- Music (Pixabay-licensed ambient soundtrack) ----------
+const MUSIC_TRACKS = [
+  '/audio/lofi-study.mp3',
+  '/audio/neon-drive.mp3',
+  '/audio/ambient-loop.mp3'
+];
 let musicAudio = null;
 let musicMuted = false;
+let musicTrackIndex = 0;
+
+function playNextMusicTrack() {
+  musicTrackIndex = (musicTrackIndex + 1) % MUSIC_TRACKS.length;
+  const audio = getMusicAudio();
+  audio.src = MUSIC_TRACKS[musicTrackIndex];
+  audio.play().catch(error => {
+    console.warn('Next background track could not start:', error);
+  });
+}
 
 function getMusicAudio() {
   if (!musicAudio) {
-    musicAudio = new Audio('/audio/lofi-study.mp3');
-    musicAudio.loop = true;
+    musicAudio = new Audio(MUSIC_TRACKS[musicTrackIndex]);
+    musicAudio.loop = false;
     musicAudio.preload = 'metadata';
     musicAudio.volume = 0.32;
+    musicAudio.addEventListener('ended', playNextMusicTrack);
   }
   return musicAudio;
 }
@@ -1703,6 +1719,8 @@ function stopBackgroundMusic() {
   if (!musicAudio) return;
   musicAudio.pause();
   musicAudio.currentTime = 0;
+  musicTrackIndex = 0;
+  musicAudio.src = MUSIC_TRACKS[musicTrackIndex];
 }
 
 function startMusic(music) {

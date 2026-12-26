@@ -346,7 +346,7 @@ const GRAVITY = -22;
 const CUSHION_RESTITUTION = 0.84;
 const CUSHION_TANGENTIAL_RETENTION = 0.965;
 const AIR_FRICTION = 0.998;
-const GROUND_FRICTION_PER_TICK = 0.988;
+const ROLLING_DECELERATION = 0.8;
 const PHYSICS_SUBSTEPS = 3;
 const DT = 1 / 30 / PHYSICS_SUBSTEPS;
 
@@ -423,10 +423,13 @@ function stepBall(b, events) {
   b.pos.y = BALL_RADIUS; // Grounded on felt pool table floor
   b.vel.y = 0;
 
-  // Realistic felt friction drag & English sidespin curve throw math
-  const friction = Math.pow(GROUND_FRICTION_PER_TICK, 1 / PHYSICS_SUBSTEPS);
-  b.vel.x *= friction;
-  b.vel.z *= friction;
+  const speed = Math.hypot(b.vel.x, b.vel.z);
+  if (speed > 0) {
+    const reducedSpeed = Math.max(0, speed - ROLLING_DECELERATION * DT);
+    const speedScale = reducedSpeed / speed;
+    b.vel.x *= speedScale;
+    b.vel.z *= speedScale;
+  }
 
   if (b.spinY && Math.abs(b.spinY) > 0.05) {
     const speed = Math.hypot(b.vel.x, b.vel.z);
@@ -859,7 +862,7 @@ setInterval(() => {
       });
     }
   }
-}, DT * 1000);
+}, 1000 / 30);
 
 function sanitizeAvatarImg(img) {
   return typeof img === 'string' && img.length <= 250000 &&
