@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.295";
+    content: "v1.0.296";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2986,9 +2986,14 @@ let touchStartedOnButton = false; // Track if touch started on a UI button
 function toggleCuePlacement() {
   if (currentRoom !== 'ball') return;
   
-  // Just show that player is ready - don't actually disable placement mode
-  // The server will handle enabling/disabling based on turn order
-  toast('⚪ Cue placement confirmed - Ready to shoot');
+  // Initialize cue target at current cue ball position
+  const cueBall = balls.find(b => b.num === 0);
+  if (cueBall && cueTargetMesh) {
+    cueTargetMesh.position.copy(cueBall.mesh.position);
+    cueTargetMesh.visible = true;
+  }
+  
+  toast('⚪ Cue placement - tap to place');
 }
 
 function tryKick() {
