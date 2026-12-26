@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.223";
+    content: "v1.0.264";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -76,10 +76,7 @@
     background: #ff313122; font-size: 18px; cursor: pointer; touch-action: none;
   }
   #camBtn {
-    position: fixed; top: 184px; right: 14px; z-index: 5; display: none;
-    width: 40px; height: 40px; border-radius: 50%; border: 1px solid #00f0ff;
-    background: #00f0ff22; font-size: 18px; cursor: pointer; touch-action: none;
-    color: #00f0ff;
+    display: none !important;
   }
   #crosshair {
     position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 5;
@@ -125,13 +122,21 @@
   }
   body.swap-touch #jumpBtn { right: auto; left: 116px; }
 
-  #chatBtn {
-    position: fixed; right: 204px; bottom: 46px; width: 72px; height: 72px;
+  #cuePlacementBtn {
+    position: fixed; right: 180px; bottom: 54px; width: 56px; height: 56px;
     border-radius: 50%; border: 2px solid #ff2d95; background: #ff2d951e;
-    color: #ff2d95; font-size: 24px; font-weight: bold;
+    color: #ff2d95; font-size: 20px; font-weight: bold;
     z-index: 5; text-shadow: 0 0 8px #ff2d95; touch-action: none;
   }
-  body.swap-touch #chatBtn { right: auto; left: 204px; }
+  body.swap-touch #cuePlacementBtn { right: auto; left: 180px; }
+
+  #chatBtn {
+    position: fixed; top: 174px; right: 14px; width: 40px; height: 40px;
+    border-radius: 50%; border: 1px solid #ff2d95;
+    background: #ff2d951e; color: #ff2d95; font-size: 18px; font-weight: bold;
+    z-index: 5; text-shadow: 0 0 8px #ff2d95; touch-action: none; cursor: pointer;
+  }
+  body.swap-touch #chatBtn { right: auto; left: 14px; }
 
   #cuePowerContainer {
     position: fixed; left: 6px; bottom: 26px; height: 124px; z-index: 5;
@@ -286,6 +291,11 @@
   #customColor { width: 48px; height: 30px; background: none; border: 0; cursor: pointer; }
   #paintState { color: #a6cec7; font-size: 12px; }
   button:focus-visible, input:focus-visible { outline: 2px solid #ffe900; outline-offset: 3px; }
+  .gameMode-btn { transition: all 0.2s ease; cursor: pointer; }
+  .gameMode-btn:active { transform: scale(0.95); }
+  .gameMode-btn.sel { transform: scale(1.08); box-shadow: 0 0 16px currentColor; border-color: #fff; }
+  .gameMode-btn:hover:not(.sel) { transform: scale(1.05); opacity: 0.85; }
+  .gameMode-btn:hover.sel { transform: scale(1.1); }
 </style>
 </head>
 <body>
@@ -320,9 +330,29 @@
   <h2 id="gameOverTitle" style="font-size:42px; color:#ffe900; text-shadow:0 0 20px #ffe900; text-transform:uppercase; letter-spacing:4px; text-align:center;"></h2>
   <button id="restartContestBtn" style="padding:14px 28px; font-size:18px; border-radius:8px; background:#39ff14; color:#050208; border:none; font-weight:bold; cursor:pointer; box-shadow:0 0 20px #39ff14;">PLAY AGAIN</button>
 </div>
-<button id="paintTray" title="Paint tray (B)" aria-label="Paint tray" aria-expanded="false" aria-controls="paintPanel"><i data-lucide="paintbrush"></i></button>
-<section id="paintPanel" aria-label="Paint options" hidden>
-  <div class="paint-heading"><h2>Paint</h2><button id="closePaint" class="paint-icon" title="Close tray" aria-label="Close tray"><i data-lucide="x"></i></button></div>
+<button id="paintTray" title="Settings (B)" aria-label="Settings" aria-expanded="false" aria-controls="paintPanel"><i data-lucide="settings"></i></button>
+<section id="paintPanel" aria-label="Game & paint settings" hidden>
+  <div class="paint-heading"><h2>Settings</h2><button id="closePaint" class="paint-icon" title="Close settings" aria-label="Close settings"><i data-lucide="x"></i></button></div>
+  
+  <!-- GAME OPTIONS SECTION -->
+  <div style="font-weight:bold; color:#39ff14; border-bottom:2px solid #39ff1455; padding-bottom:6px; margin-bottom:8px;">⚙️ Game Settings</div>
+  
+  <div style="display:flex; gap:8px; margin-bottom:12px;">
+    <button id="settingsMode9ballBtn" class="gameMode-btn sel" data-mode="9ball" style="flex:1; background:#39ff14; color:#050208; font-weight:bold; border:2px solid transparent; padding:8px 12px; border-radius:4px; cursor:pointer; font-size:12px; box-shadow:0 0 8px #39ff1466; transition:all 0.2s ease; outline:none;">🎱 9-Ball</button>
+    <button id="settingsMode8ballBtn" class="gameMode-btn" data-mode="8ball" style="flex:1; background:#9d8d9f; color:#050208; font-weight:bold; border:2px solid transparent; padding:8px 12px; border-radius:4px; cursor:pointer; font-size:12px; box-shadow:0 0 8px #9d8d9f66; transition:all 0.2s ease; outline:none;">🎱 8-Ball</button>
+  </div>
+  
+  <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:#b9b3e0; cursor:pointer; margin-bottom:12px;">
+    <input type="checkbox" id="autoAssignTeamCheckbox" style="accent-color:#00f0ff; width:16px; height:16px; cursor:pointer;" /> 🤝 Auto-assign Kuub teams
+  </label>
+
+  <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:#b9b3e0; cursor:pointer; margin-bottom:12px;">
+    <input type="checkbox" id="ambientMusicCheckbox" style="accent-color:#00f0ff; width:16px; height:16px; cursor:pointer;" /> 🎵 Ambient Music (Coming Soon)
+  </label>
+  
+  <!-- PAINT OPTIONS SECTION -->
+  <div style="font-weight:bold; color:#00f0ff; border-bottom:2px solid #00f0ff44; padding-bottom:6px; margin-bottom:8px; margin-top:12px;">🎨 Paint Settings</div>
+  
   <div class="paint-tools" aria-label="Interaction mode">
     <button id="paintMode" class="paint-icon" title="Paint mode" aria-label="Paint mode" aria-pressed="true"><i data-lucide="paintbrush"></i></button>
     <button id="lookMode" class="paint-icon" title="Look mode" aria-label="Look mode" aria-pressed="false"><i data-lucide="move"></i></button>
@@ -342,6 +372,7 @@
 <div id="joy" class="touch-ui"><div id="joyKnob"></div></div>
 <button id="kickBtn" class="touch-ui">KICK</button>
 <button id="jumpBtn" class="touch-ui">JUMP</button>
+<button id="cuePlacementBtn" class="touch-ui" title="Cue placement (P)">📍</button>
 <button id="chatBtn" class="touch-ui" title="Chat">💬</button>
 
 <div id="cuePowerContainer" title="Cue Power">
@@ -527,14 +558,14 @@ renderer.domElement.tabIndex = 0;
 renderer.domElement.style.zIndex = '1';
 document.body.appendChild(renderer.domElement);
 
-const ambientLight = new THREE.AmbientLight(0x221133, 1.4);
+const ambientLight = new THREE.AmbientLight(0x221133, 2.2);
 scene.add(ambientLight);
 const topViewLight = new THREE.DirectionalLight(0xffffff, 0);
 topViewLight.position.set(0, 30, 0);
 scene.add(topViewLight);
-const pink = new THREE.PointLight(0xff2d95, 40, 24); pink.position.set(-6, 4.4, -6); scene.add(pink);
-const cyan = new THREE.PointLight(0x00f0ff, 40, 24); cyan.position.set(6, 4.4, 6); scene.add(cyan);
-const purple = new THREE.PointLight(0xb026ff, 26, 22); purple.position.set(0, 5, 0); scene.add(purple);
+const pink = new THREE.PointLight(0xff2d95, 55, 32); pink.position.set(-6, 4.4, -6); scene.add(pink);
+const cyan = new THREE.PointLight(0x00f0ff, 55, 32); cyan.position.set(6, 4.4, 6); scene.add(cyan);
+const purple = new THREE.PointLight(0xb026ff, 40, 28); purple.position.set(0, 5, 0); scene.add(purple);
 
 // Floor
 const floor = new THREE.Mesh(
@@ -543,9 +574,6 @@ const floor = new THREE.Mesh(
 );
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
-const grid = new THREE.GridHelper(ROOM.halfW * 2, 20, 0xff2d95, 0x1c0f38);
-grid.position.y = 0.01;
-scene.add(grid);
 
 // Walls + ceiling (ceiling is single-sided so it is 100% transparent/invisible from above!)
 const wallMat = new THREE.MeshStandardMaterial({ color: 0x0c0820, roughness: 0.8, metalness: 0.2, side: THREE.DoubleSide });
@@ -597,16 +625,39 @@ scene.add(boardFrame);
 // ---------- 9-Ball Billiards 3D Models & Pockets ----------
 const NINE_BALL_DEFS = [
   { num: 0, colorHex: '#ffffff', lightColor: 0xffffff, isCue: true },
-  { num: 1, colorHex: '#ffe900', lightColor: 0xffe900 },
-  { num: 2, colorHex: '#0066ff', lightColor: 0x0066ff },
-  { num: 3, colorHex: '#ff3131', lightColor: 0xff3131 },
-  { num: 4, colorHex: '#9933ff', lightColor: 0x9933ff },
+  { num: 1, colorHex: '#ffff00', lightColor: 0xffff00 },
+  { num: 2, colorHex: '#0066cc', lightColor: 0x0066cc },
+  { num: 3, colorHex: '#ff0000', lightColor: 0xff0000 },
+  { num: 4, colorHex: '#990033', lightColor: 0x990033 },
+  { num: 9, colorHex: '#ffff00', lightColor: 0xffff00, stripe: true },
   { num: 5, colorHex: '#ff6600', lightColor: 0xff6600 },
-  { num: 6, colorHex: '#00cc44', lightColor: 0x00cc44 },
-  { num: 7, colorHex: '#880000', lightColor: 0x880000 },
-  { num: 8, colorHex: '#171717', lightColor: 0x555555, stripe: true },
-  { num: 9, colorHex: '#ffe900', lightColor: 0xffe900, stripe: true }
+  { num: 6, colorHex: '#00aa00', lightColor: 0x00aa00 },
+  { num: 7, colorHex: '#660000', lightColor: 0x660000 },
+  { num: 8, colorHex: '#000000', lightColor: 0x333333, stripe: true }
 ];
+
+const EIGHT_BALL_DEFS = [
+  { num: 0, colorHex: '#ffffff', lightColor: 0xffffff, isCue: true },
+  { num: 1, colorHex: '#ffff00', lightColor: 0xffff00 },
+  { num: 2, colorHex: '#0066cc', lightColor: 0x0066cc },
+  { num: 3, colorHex: '#ff0000', lightColor: 0xff0000 },
+  { num: 4, colorHex: '#990033', lightColor: 0x990033 },
+  { num: 5, colorHex: '#ff6600', lightColor: 0xff6600 },
+  { num: 6, colorHex: '#00aa00', lightColor: 0x00aa00 },
+  { num: 7, colorHex: '#660000', lightColor: 0x660000 },
+  { num: 8, colorHex: '#000000', lightColor: 0x333333 },
+  { num: 9, colorHex: '#ffff00', lightColor: 0xffff00, stripe: true },
+  { num: 10, colorHex: '#0066cc', lightColor: 0x0066cc, stripe: true },
+  { num: 11, colorHex: '#ff0000', lightColor: 0xff0000, stripe: true },
+  { num: 12, colorHex: '#990033', lightColor: 0x990033, stripe: true },
+  { num: 13, colorHex: '#ff6600', lightColor: 0xff6600, stripe: true },
+  { num: 14, colorHex: '#00aa00', lightColor: 0x00aa00, stripe: true },
+  { num: 15, colorHex: '#660000', lightColor: 0x660000, stripe: true }
+];
+
+let currentGameMode = '9ball'; // Can be '9ball' or '8ball'
+let autoAssignTeams = false; // Auto-assign team members for Kuub
+const BALL_DEFS = { '9ball': NINE_BALL_DEFS, '8ball': EIGHT_BALL_DEFS };
 
 function create9BallTexture(num, colorHex, isStripe = false) {
   const canvas = document.createElement('canvas');
@@ -653,20 +704,20 @@ function create9BallTexture(num, colorHex, isStripe = false) {
 
 const pocketsGroup = new THREE.Group();
 const POCKET_POSITIONS = [
-  { x: -ROOM.halfW + 0.25, z: -ROOM.halfD + 0.25 },
-  { x: ROOM.halfW - 0.25, z: -ROOM.halfD + 0.25 },
-  { x: -ROOM.halfW + 0.25, z: ROOM.halfD - 0.25 },
-  { x: ROOM.halfW - 0.25, z: ROOM.halfD - 0.25 },
-  { x: -ROOM.halfW + 0.25, z: 0 },
-  { x: ROOM.halfW - 0.25, z: 0 }
+  { x: -ROOM.halfW + 0.5, z: -ROOM.halfD + 0.5 },
+  { x: ROOM.halfW - 0.5, z: -ROOM.halfD + 0.5 },
+  { x: -ROOM.halfW + 0.5, z: ROOM.halfD - 0.5 },
+  { x: ROOM.halfW - 0.5, z: ROOM.halfD - 0.5 },
+  { x: -ROOM.halfW + 0.15, z: 0 },
+  { x: ROOM.halfW - 0.15, z: 0 }
 ];
 
 POCKET_POSITIONS.forEach(p => {
   const holeMat = new THREE.MeshBasicMaterial({ color: 0x050208 });
-  const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.1, 24), holeMat);
+  const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.1, 24), holeMat);
   hole.position.set(p.x, 0.01, p.z);
 
-  const rimGeo = new THREE.TorusGeometry(0.94, 0.05, 12, 32);
+  const rimGeo = new THREE.TorusGeometry(0.77, 0.04, 12, 32);
   const rimMat = new THREE.MeshBasicMaterial({ color: 0x39ff14 });
   const rim = new THREE.Mesh(rimGeo, rimMat);
   rim.rotation.x = Math.PI / 2;
@@ -676,76 +727,93 @@ POCKET_POSITIONS.forEach(p => {
 });
 scene.add(pocketsGroup);
 
-// ---------- Billiard Cushion Rails (Billiard Room ONLY) ----------
+// ---------- Billiard Cushion Rails (Thick Cushion Rails - Billiard Room ONLY) ----------
 const billiardRailsGroup = new THREE.Group();
 
 const railWoodMat = new THREE.MeshStandardMaterial({ color: 0x3a1b0d, roughness: 0.35, metalness: 0.1 });
 const railFeltMat = new THREE.MeshStandardMaterial({ color: 0x0a3b22, roughness: 0.6 });
 const railBrassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.25, metalness: 0.85 });
 
-// Long Side Cushion Rails (Left & Right)
-const sideRailGeo = new THREE.BoxGeometry(0.5, 0.38, 13.5);
-const feltCushionSideGeo = new THREE.BoxGeometry(0.18, 0.24, 13.4);
+// Long Side Cushion Rails (Left & Right) - Thicker inward cushions
+const sideRailGeo = new THREE.BoxGeometry(0.80, 0.32, 13.8);
+const feltCushionSideGeo = new THREE.BoxGeometry(0.45, 0.22, 13.7);
 
-[-9.75, 9.75].forEach(x => {
+[-9.70, 9.70].forEach(x => {
   const signX = Math.sign(x);
-  [-7.85, 7.85].forEach(z => {
+  [-7.70, 7.70].forEach(z => {
     const woodRail = new THREE.Mesh(sideRailGeo, railWoodMat);
-    woodRail.position.set(x, 0.19, z);
+    woodRail.position.set(x, 0.16, z);
     billiardRailsGroup.add(woodRail);
 
     const feltCushion = new THREE.Mesh(feltCushionSideGeo, railFeltMat);
-    feltCushion.position.set(x - signX * 0.25, 0.19, z);
+    feltCushion.position.set(x - signX * 0.40, 0.16, z);
     billiardRailsGroup.add(feltCushion);
   });
 });
 
-// Short End Cushion Rails (Top & Bottom)
-const endRailGeo = new THREE.BoxGeometry(16.8, 0.38, 0.5);
-const feltCushionEndGeo = new THREE.BoxGeometry(16.7, 0.24, 0.18);
+// Short End Cushion Rails (Top & Bottom) - Thicker inward cushions
+const endRailGeo = new THREE.BoxGeometry(17.4, 0.32, 0.80);
+const feltCushionEndGeo = new THREE.BoxGeometry(17.3, 0.22, 0.45);
 
-[-15.75, 15.75].forEach(z => {
+[-15.70, 15.70].forEach(z => {
   const signZ = Math.sign(z);
   const woodRail = new THREE.Mesh(endRailGeo, railWoodMat);
-  woodRail.position.set(0, 0.19, z);
+  woodRail.position.set(0, 0.16, z);
   billiardRailsGroup.add(woodRail);
 
   const feltCushion = new THREE.Mesh(feltCushionEndGeo, railFeltMat);
-  feltCushion.position.set(0, 0.19, z - signZ * 0.25);
+  feltCushion.position.set(0, 0.16, z - signZ * 0.40);
   billiardRailsGroup.add(feltCushion);
 });
 
-// Brass Caps at 6 Deep Inset Pocket Cutouts
+// Brass Caps at 6 Inset Pocket Openings
 POCKET_POSITIONS.forEach(p => {
   const brassCap = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.98, 0.98, 0.14, 20),
+    new THREE.CylinderGeometry(0.82, 0.82, 0.10, 20),
     railBrassMat
   );
-  brassCap.position.set(p.x, 0.32, p.z);
+  brassCap.position.set(p.x, 0.26, p.z);
   billiardRailsGroup.add(brassCap);
 });
 
 scene.add(billiardRailsGroup);
 
-const balls = NINE_BALL_DEFS.map((def, i) => {
-  const tex = create9BallTexture(def.num, def.colorHex, def.stripe);
-  const isEight = def.num === 8;
-  const isCue = def.num === 0;
-  const mesh = new THREE.Mesh(
-    new THREE.SphereGeometry(BALL_RADIUS, 32, 24),
-    new THREE.MeshStandardMaterial({
-      map: tex,
-      roughness: 0.25,
-      metalness: 0.1,
-      emissive: isEight ? 0x111111 : (isCue ? 0xffffff : def.lightColor),
-      emissiveIntensity: isEight ? 0.05 : (isCue ? 0.25 : 0.45)
-    })
-  );
-  const light = new THREE.PointLight(def.lightColor, isEight ? 0.8 : (isCue ? 1.5 : 3.2), 5.0);
-  mesh.add(light);
-  scene.add(mesh);
-  return { i, num: def.num, mesh, target: { pos: mesh.position.clone(), vel: new THREE.Vector3() }, heldBy: null };
-});
+let balls = [];
+
+function createBalls() {
+  // Clean up old balls from scene (but only after initialization)
+  if (balls && balls.length > 0) {
+    balls.forEach(ball => {
+      scene.remove(ball.mesh);
+      if (ball.mesh.material) ball.mesh.material.dispose();
+      if (ball.mesh.material.map) ball.mesh.material.map.dispose();
+      if (ball.mesh.geometry) ball.mesh.geometry.dispose();
+    });
+  }
+  
+  const ballDefs = BALL_DEFS[currentGameMode];
+  
+  return ballDefs.map((def, i) => {
+    const tex = create9BallTexture(def.num, def.colorHex, def.stripe);
+    const isEight = def.num === 8;
+    const isCue = def.num === 0;
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(BALL_RADIUS, 24, 20),
+      new THREE.MeshStandardMaterial({
+        map: tex,
+        roughness: 0.25,
+        metalness: 0.1,
+        emissive: isEight ? 0x111111 : (isCue ? 0xffffff : def.lightColor),
+        emissiveIntensity: isEight ? 0.05 : (isCue ? 0.25 : 0.45)
+      })
+    );
+    // Removed per-ball lights - too expensive. Emissive material + scene lights handle lighting.
+    scene.add(mesh);
+    return { i, num: def.num, mesh, target: { pos: mesh.position.clone(), vel: new THREE.Vector3() }, heldBy: null };
+  });
+}
+
+balls = createBalls();
 
 // ---------- Frog Hat ----------
 let frogState = { wearer: null, targetPos: new THREE.Vector3(0, 0.3, 0) };
@@ -1468,26 +1536,26 @@ mirror.onBeforeRender = function (renderer, scn, cam) {
   }
 };
 
-// ---------- Disco ball ----------
-const discoBall = new THREE.Group();
-const dbSphere = new THREE.Mesh(
-  new THREE.SphereGeometry(0.45, 16, 12),
-  new THREE.MeshStandardMaterial({
-    color: 0xcccccc, metalness: 1, roughness: 0.15,
-    emissive: 0xffffff, emissiveIntensity: 0.08, flatShading: true
-  })
-);
-const dbRod = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.02, 0.02, 0.6, 6),
-  new THREE.MeshStandardMaterial({ color: 0x222233, roughness: 0.6, metalness: 0.8 })
-);
-dbRod.position.y = 0.72;
-const dbLight = new THREE.PointLight(0xffffff, 7, 18, 1.5);
-discoBall.add(dbSphere, dbRod, dbLight);
-discoBall.position.set(0, ROOM.height - 1.1, 0);
-scene.add(discoBall);
-const dbColor = new THREE.Color();
-let discoHue = 0;
+// ---------- Disco ball ---------- (REMOVED: hanging ball causing top-view obstruction)
+// const discoBall = new THREE.Group();
+// const dbSphere = new THREE.Mesh(
+//   new THREE.SphereGeometry(0.45, 16, 12),
+//   new THREE.MeshStandardMaterial({
+//     color: 0xcccccc, metalness: 1, roughness: 0.15,
+//     emissive: 0xffffff, emissiveIntensity: 0.08, flatShading: true
+//   })
+// );
+// const dbRod = new THREE.Mesh(
+//   new THREE.CylinderGeometry(0.02, 0.02, 0.6, 6),
+//   new THREE.MeshStandardMaterial({ color: 0x222233, roughness: 0.6, metalness: 0.8 })
+// );
+// dbRod.position.y = 0.72;
+// const dbLight = new THREE.PointLight(0xffffff, 7, 18, 1.5);
+// discoBall.add(dbSphere, dbRod, dbLight);
+// discoBall.position.set(0, ROOM.height - 1.1, 0);
+// scene.add(discoBall);
+// const dbColor = new THREE.Color();
+// let discoHue = 0;
 
 const paintSurfaces = new Map([['board', { mesh: boardMesh }]]);
 boardMesh.userData.paintSurface = 'board';
@@ -1565,22 +1633,38 @@ function updateBoardRoster() {
 }
 
 function drawSeg(segment) {
+  // Validate segment
+  if (!segment || typeof segment !== 'object') return;
+  
   const surface = paintSurfaces.get(segment.surface || 'board');
   if (!surface) return;
+  
+  // Validate coordinate ranges
+  const x0 = +(segment.x0 ?? 0);
+  const y0 = +(segment.y0 ?? 0);
+  const x1 = +(segment.x1 ?? 0);
+  const y1 = +(segment.y1 ?? 0);
+  
+  if (![x0, y0, x1, y1].every(n => isFinite(n) && n >= 0 && n <= 1)) return;
+  
   const { canvas, ctx, texture } = paintLayer(surface);
   const tool = segment.tool || 'round';
   ctx.globalCompositeOperation = tool === 'eraser' ? 'destination-out' : 'source-over';
   ctx.globalAlpha = tool === 'eraser' ? 1 : (segment.opacity ?? 1) * (tool === 'marker' ? 0.35 : 1);
-  ctx.strokeStyle = ctx.fillStyle = segment.color;
-  ctx.lineWidth = segment.size * canvas.width / 1024;
+  ctx.strokeStyle = ctx.fillStyle = segment.color || '#000000';
+  ctx.lineWidth = Math.max(1, Math.min(50, segment.size * canvas.width / 1024));
   ctx.lineCap = tool === 'square' || tool === 'marker' ? 'square' : 'round';
-  const x0 = segment.x0 * canvas.width, y0 = segment.y0 * canvas.height;
-  const x1 = segment.x1 * canvas.width, y1 = segment.y1 * canvas.height;
-  if (x0 === x1 && y0 === y1) {
-    if (ctx.lineCap === 'square') ctx.fillRect(x0 - ctx.lineWidth / 2, y0 - ctx.lineWidth / 2, ctx.lineWidth, ctx.lineWidth);
-    else { ctx.beginPath(); ctx.arc(x0, y0, ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fill(); }
+  
+  const x0px = x0 * canvas.width;
+  const y0px = y0 * canvas.height;
+  const x1px = x1 * canvas.width;
+  const y1px = y1 * canvas.height;
+  
+  if (x0px === x1px && y0px === y1px) {
+    if (ctx.lineCap === 'square') ctx.fillRect(x0px - ctx.lineWidth / 2, y0px - ctx.lineWidth / 2, ctx.lineWidth, ctx.lineWidth);
+    else { ctx.beginPath(); ctx.arc(x0px, y0px, ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fill(); }
   } else {
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0px, y0px); ctx.lineTo(x1px, y1px); ctx.stroke();
   }
   texture.needsUpdate = true;
 }
@@ -1989,7 +2073,9 @@ function closePeer(remoteId) {
 let vadAnalyser = null;
 let vadCheckInterval = null;
 let isSpeaking = false;
-let vadEnergyBuffer = [0, 0, 0];
+let vadEnergyBuffer = new Array(5).fill(0);
+let vadSilenceCounter = 0;
+let vadSpeechCounter = 0;
 
 function setupVoiceVAD(stream) {
   try {
@@ -1997,7 +2083,7 @@ function setupVoiceVAD(stream) {
     if (!actx) return;
     const source = actx.createMediaStreamSource(stream);
     vadAnalyser = actx.createAnalyser();
-    vadAnalyser.fftSize = 256;
+    vadAnalyser.fftSize = 512;
     source.connect(vadAnalyser);
     const dataArray = new Uint8Array(vadAnalyser.frequencyBinCount);
 
@@ -2006,25 +2092,65 @@ function setupVoiceVAD(stream) {
       if (!micEnabled || !joined) {
         if (isSpeaking) {
           isSpeaking = false;
+          vadSilenceCounter = 0;
+          vadSpeechCounter = 0;
           wsSend({ t: 'speaking', speaking: false });
         }
         return;
       }
       vadAnalyser.getByteFrequencyData(dataArray);
+      
+      // Analyze full spectrum and focus on speech frequencies (300-3000 Hz range)
       let sum = 0;
-      for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
+      let speechSum = 0;
+      let speechBins = 0;
+      
+      for (let i = 0; i < dataArray.length; i++) {
+        sum += dataArray[i];
+        // Focus on mid-range speech frequencies
+        if (i >= 2 && i <= 24) {
+          speechSum += dataArray[i];
+          speechBins++;
+        }
+      }
+      
       const avg = sum / dataArray.length;
+      const speechAvg = speechBins > 0 ? speechSum / speechBins : 0;
+      
+      // Weight speech frequencies more heavily
+      const energy = avg * 0.4 + speechAvg * 0.6;
 
       vadEnergyBuffer.shift();
-      vadEnergyBuffer.push(avg);
+      vadEnergyBuffer.push(energy);
       const smoothedAvg = vadEnergyBuffer.reduce((a, b) => a + b, 0) / vadEnergyBuffer.length;
 
-      const speakingNow = smoothedAvg > 10;
+      // Hysteresis-based threshold for consistent detection
+      const SPEECH_THRESHOLD = 12;
+      const SILENCE_THRESHOLD = 8;
+      
+      let speakingNow = isSpeaking;
+      if (!isSpeaking && smoothedAvg > SPEECH_THRESHOLD) {
+        vadSpeechCounter++;
+        if (vadSpeechCounter >= 2) {
+          speakingNow = true;
+          vadSpeechCounter = 0;
+        }
+      } else if (isSpeaking && smoothedAvg < SILENCE_THRESHOLD) {
+        vadSilenceCounter++;
+        if (vadSilenceCounter >= 3) {
+          speakingNow = false;
+          vadSilenceCounter = 0;
+        }
+      } else {
+        vadSilenceCounter = 0;
+        vadSpeechCounter = 0;
+      }
+      
       if (speakingNow !== isSpeaking) {
         isSpeaking = speakingNow;
         wsSend({ t: 'speaking', speaking: isSpeaking });
       }
-    }, 100);
+    }, 50);
   } catch (err) {
     console.warn('VAD setup error:', err);
   }
@@ -2394,8 +2520,17 @@ addEventListener('keydown', e => {
   }
   if (e.code === 'KeyC') { cycleCameraMode(); return; }
   if (e.code === 'KeyB') { setPaintPanel(true); return; }
-  if (e.code === 'KeyE') { if (nearMirror()) openAvatarEditor(); else tryKick(); }
+  if (e.code === 'KeyE') { 
+    if (cuePlacementMode) {
+      toggleCuePlacement();
+    } else if (nearMirror()) {
+      openAvatarEditor();
+    } else {
+      tryKick();
+    }
+  }
   if (e.code === 'KeyF') { tossFrog(); return; }
+  if (e.code === 'KeyP') { toggleCuePlacement(); return; }
 
   if (e.code === 'KeyM') toggleMusic();
   if (e.code === 'KeyV') { toggleMic(); return; }
@@ -2529,9 +2664,16 @@ addEventListener('keyup', e => {
   keys[e.code] = false;
 });
 
-renderer.domElement.addEventListener('click', () => {
+renderer.domElement.addEventListener('click', (e) => {
   if (editorOpen) return;
   if (joined && !paintPanel.hidden) { setPaintPanel(false); return; }
+  
+  // Handle cue placement click in top view
+  if (cuePlacementMode && (viewMode === 2 || cameraMode === 3)) {
+    handleCuePlacementClick(e.clientX, e.clientY);
+    return;
+  }
+  
   renderer.domElement.focus();
   if (joined && !locked && !IS_TOUCH) renderer.domElement.requestPointerLock()?.catch(() => {});
 });
@@ -2553,44 +2695,112 @@ function updateTopViewTargetFromScreen(clientX, clientY) {
   const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const hitPoint = new THREE.Vector3();
   if (raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
-    const clampedX = Math.max(-ROOM.halfW, Math.min(ROOM.halfW, hitPoint.x));
-    const clampedZ = Math.max(-ROOM.halfD, Math.min(ROOM.halfD, hitPoint.z));
+    topViewTargetX = Math.max(-ROOM.halfW, Math.min(ROOM.halfW, hitPoint.x));
+    topViewTargetZ = Math.max(-ROOM.halfD, Math.min(ROOM.halfD, hitPoint.z));
+  }
+}
 
-    if (currentRoom === 'ball') {
-      // In Billiard Room Top View, mouse/touch dragging moves the cue ball directly (not the target ring)
-      const cueBall = balls.find(b => b.num === 0 && !b.removed);
-      if (cueBall) {
-        cueBall.target.vel.set(0, 0, 0);
-        cueBall.target.pos.x = clampedX;
-        cueBall.target.pos.z = clampedZ;
-        cueBall.mesh.position.x = clampedX;
-        cueBall.mesh.position.z = clampedZ;
-        wsSend({ t: 'moveCueBall', x: clampedX, z: clampedZ });
-      }
-    } else {
-      topViewTargetX = clampedX;
-      topViewTargetZ = clampedZ;
+function handleCuePlacementClick(clientX, clientY) {
+  if (!cuePlacementMode || currentRoom !== 'ball') return;
+  
+  const rect = renderer.domElement.getBoundingClientRect();
+  const mouse = new THREE.Vector2(
+    ((clientX - rect.left) / rect.width) * 2 - 1,
+    -((clientY - rect.top) / rect.height) * 2 + 1
+  );
+  const raycaster = new THREE.Raycaster();
+  raycaster.setFromCamera(mouse, camera);
+
+  const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const hitPoint = new THREE.Vector3();
+  if (raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
+    const cueBall = balls.find(b => b.num === 0 && b.mesh.position.y >= 0);
+    if (cueBall) {
+      const newX = Math.max(-ROOM.halfW, Math.min(ROOM.halfW, hitPoint.x));
+      const newZ = Math.max(-ROOM.halfD, Math.min(ROOM.halfD, hitPoint.z));
+      cueBall.target.pos.set(newX, BALL_RADIUS, newZ);
+      cueBall.mesh.position.copy(cueBall.target.pos);
+      cueBall.target.vel.set(0, 0, 0);
+      wsSend({ t: 'placeCue', pos: { x: newX, z: newZ } });
+      toast('✅ Cue ball placed - ready to shoot!');
     }
   }
 }
 
 addEventListener('mousemove', e => {
   if ((viewMode === 2 || cameraMode === 3) && joined) {
-    if (e.buttons & 1) updateTopViewTargetFromScreen(e.clientX, e.clientY);
+    if (!cuePlacementMode) {
+      return;
+    }
     return;
   }
-  if (!locked) return;
+  if (!locked) {
+    // Check for hover over toggle button when in ball room
+    if (currentRoom === 'ball' && targetCircleMesh.visible) {
+      const raycaster = new THREE.Raycaster();
+      const mouse = new THREE.Vector2();
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+    return;
+  }
   yaw -= e.movementX * MOUSE_SENS;
   pitch -= e.movementY * MOUSE_SENS;
   pitch = Math.max(-1.48, Math.min(1.48, pitch));
 });
 
 renderer.domElement.addEventListener('touchstart', e => {
-  if ((viewMode === 2 || cameraMode === 3) && e.touches && e.touches[0]) updateTopViewTargetFromScreen(e.touches[0].clientX, e.touches[0].clientY);
-}, { passive: true });
+  if (!e.touches || !e.touches[0]) return;
+  const touch = e.touches[0];
+  
+  // Handle top view movement and placement
+  if ((viewMode === 2 || cameraMode === 3) && joined) {
+    updateTopViewTargetFromScreen(touch.clientX, touch.clientY);
+  }
+}, { passive: false });
 
 renderer.domElement.addEventListener('touchmove', e => {
-  if ((viewMode === 2 || cameraMode === 3) && e.touches && e.touches[0]) updateTopViewTargetFromScreen(e.touches[0].clientX, e.touches[0].clientY);
+  if (!e.touches || !e.touches[0]) return;
+  const touch = e.touches[0];
+  
+  // Handle top view movement and placement dragging
+  if ((viewMode === 2 || cameraMode === 3) && joined) {
+    // Auto-enable cue placement mode if user is dragging and hasn't enabled it yet
+    if (!cuePlacementMode && currentRoom === 'ball') {
+      // Check if touch is near the cue ball target
+      const raycaster = new THREE.Raycaster();
+      const rect = renderer.domElement.getBoundingClientRect();
+      const mouse = new THREE.Vector2(
+        ((touch.clientX - rect.left) / rect.width) * 2 - 1,
+        -((touch.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(mouse, camera);
+      
+      // Check intersection with cue target mesh or nearby area
+      const intersects = raycaster.intersectObjects([cueTargetMesh]);
+      if (intersects.length > 0 || cueTargetMesh.visible) {
+        // Auto-enable placement mode
+        cuePlacementMode = true;
+        if (cueTargetMesh) cueTargetMesh.visible = true;
+        toast('📍 Cue placement enabled - drag to position');
+      }
+    }
+    
+    if (cuePlacementMode || (viewMode === 2 || cameraMode === 3)) {
+      e.preventDefault();
+      updateTopViewTargetFromScreen(touch.clientX, touch.clientY);
+    }
+  }
+}, { passive: false });
+
+renderer.domElement.addEventListener('touchend', e => {
+  // Handle cue placement on touch end in top view
+  if (cuePlacementMode && (viewMode === 2 || cameraMode === 3) && e.changedTouches && e.changedTouches[0]) {
+    const touch = e.changedTouches[0];
+    handleCuePlacementClick(touch.clientX, touch.clientY);
+    return;
+  }
 }, { passive: true });
 
 renderer.domElement.addEventListener('mousedown', e => {
@@ -2601,6 +2811,7 @@ renderer.domElement.addEventListener('mousedown', e => {
   if (!locked || !paintPanel.hidden) return;
   if (e.button === 2) { tossFrog(); return; } // Right click to toss frog
   if (e.button !== 0) return;
+  
   const uv = paintEnabled ? surfaceHit() : null;
   if (uv) { drawing = true; lastUV = uv; queuePaint(uv, uv); }
   else if (mirrorLookHit()) { document.exitPointerLock(); openAvatarEditor(); }
@@ -2739,6 +2950,25 @@ function releaseThrow() {
   playKickSfx(pos.x, pos.y, pos.z, 15);
 }
 
+let cuePlacementMode = false;
+
+function toggleCuePlacement() {
+  if (currentRoom !== 'ball') return;
+  const cueBall = balls.find(b => b.num === 0 && b.mesh.position.y >= 0);
+  if (!cueBall) {
+    toast('🎱 Cue Ball is pocketed!');
+    return;
+  }
+  cuePlacementMode = !cuePlacementMode;
+  if (cuePlacementMode) {
+    toast('📍 Cue Ball Placement Mode: Drag to move, Press P or E to finish');
+    targetCircleMat.color.setHex(0xff2d95); // Pink to indicate placement mode
+  } else {
+    toast('✅ Cue Ball placement locked - Ready to shoot!');
+    targetCircleMat.color.setHex(0x00f0ff); // Back to cyan
+  }
+}
+
 function tryKick() {
   if (currentRoom === 'kuub') {
     releaseThrow();
@@ -2753,6 +2983,13 @@ function tryKick() {
 
     const targetX = targetCircleMesh.position.x;
     const targetZ = targetCircleMesh.position.z;
+    
+    // Validate target position
+    if (!isFinite(targetX) || !isFinite(targetZ)) {
+      console.warn('Invalid target position for kick');
+      return;
+    }
+    
     let dx = targetX - cueBall.mesh.position.x;
     let dz = targetZ - cueBall.mesh.position.z;
     let dist = Math.hypot(dx, dz);
@@ -2767,24 +3004,37 @@ function tryKick() {
 
     // Read Cue Power Slider (10 to 50 m/s)
     const slider = document.getElementById('cuePowerSlider');
-    const speed = slider ? Number(slider.value) : 35.0;
+    let speed = slider ? Number(slider.value) : 35.0;
+    speed = Math.max(10, Math.min(50, speed)); // Clamp to valid range
 
     // Launch local Cue Ball towards target ring position
     cueBall.target.vel.set(nx * speed, 0, nz * speed);
-    cueBall.target.pos.x += nx * speed * (1 / 60);
-    cueBall.target.pos.z += nz * speed * (1 / 60);
+    // Don't advance position locally - let server physics + lerp handle motion smoothly
 
     playKickSfx(cueBall.mesh.position.x, cueBall.mesh.position.y, cueBall.mesh.position.z, speed);
     wsSend({ t: 'kickCue', target: { x: targetX, z: targetZ }, speed });
+    
+    // Disable cue ball placement mode after kick
+    cuePlacementMode = false;
+    if (cueTargetMesh) cueTargetMesh.visible = false;
+    // Don't set lastKickTime - allow server updates to flow immediately for smooth motion
     return;
   }
 }
 
 function tossFrog() {
   if (frogState.wearer !== myId) return;
-  const dir = new THREE.Vector3();
-  camera.getWorldDirection(dir);
-  wsSend({ t: 'toss', dir: { x: dir.x, y: dir.y, z: dir.z } });
+  try {
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    if (!isFinite(dir.x) || !isFinite(dir.y) || !isFinite(dir.z)) {
+      console.warn('Invalid camera direction for frog toss');
+      return;
+    }
+    wsSend({ t: 'toss', dir: { x: dir.x, y: dir.y, z: dir.z } });
+  } catch (e) {
+    console.error('Error tossing frog:', e.message);
+  }
   frogState.wearer = null;
   updateGrabBtn();
 }
@@ -2921,6 +3171,11 @@ function setupTouch() {
   document.getElementById('kickBtn')?.addEventListener('touchstart', e => {
     e.preventDefault();
     tryKick();
+  }, { passive: false });
+
+  document.getElementById('cuePlacementBtn')?.addEventListener('touchstart', e => {
+    e.preventDefault();
+    toggleCuePlacement();
   }, { passive: false });
 
   const jumpBtn = document.getElementById('jumpBtn');
@@ -3067,11 +3322,8 @@ function openAvatarEditor() {
   editorAvatar = buildAvatarParts(myColor);
   if (myHat) {
     equipLocalHat(myHat);
-  } else if (frogState.wearer === myId) {
-    const hat = frogGroup.clone();
-    hat.position.set(0, 1.90, 0);
-    editorAvatar.group.add(hat);
   }
+  // Don't show frog in avatar editor - it's distracting and belongs in the game view only
   updateCostumeButtons();
   editorAvatar.group.rotation.y = Math.PI; // face the camera, like a mirror
   editorScene.add(editorAvatar.group);
@@ -3161,12 +3413,63 @@ let joined = false;
 let myId = null;
 const pendingSegs = [];
 
+// Network message throttling to reduce bandwidth
+const messageLimits = new Map(); // type -> { count, lastReset }
+const MESSAGE_LIMIT_WINDOW = 1000; // 1 second
+const MESSAGE_LIMITS = {
+  'move': 20, // 20 per second max
+  'paint': 50, // 50 per second max
+  'repositionCue': 20
+};
+
+/**
+ * Check if a message should be rate limited
+ * @param {string} msgType - Message type to check
+ * @returns {boolean} true if message should be sent, false if rate limited
+ */
+function checkMessageRateLimit(msgType) {
+  if (!MESSAGE_LIMITS[msgType]) return true; // No limit
+  
+  const now = Date.now();
+  let record = messageLimits.get(msgType);
+  
+  if (!record || now - record.lastReset > MESSAGE_LIMIT_WINDOW) {
+    messageLimits.set(msgType, { count: 1, lastReset: now });
+    return true;
+  }
+  
+  record.count++;
+  return record.count <= MESSAGE_LIMITS[msgType];
+}
+
+/**
+ * Send message with validation and rate limiting
+ * @param {Object} msg - Message object to send
+ */
 function wsSend(msg) {
-  if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
+  if (!msg || typeof msg !== 'object') {
+    console.warn('Invalid message object:', msg);
+    return;
+  }
+  
+  // Rate limit certain message types
+  if (msg.t && !checkMessageRateLimit(msg.t)) {
+    return; // Message rate limited
+  }
+  
+  try {
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify(msg));
+    }
+  } catch (e) {
+    console.error('Failed to send message:', e.message);
+  }
 }
 
 function toast(text) {
+  if (typeof text !== 'string') text = String(text || '');
   const el = document.getElementById('toast');
+  if (!el) return;
   el.textContent = text;
   el.style.display = 'block';
   clearTimeout(toast._t);
@@ -3189,6 +3492,69 @@ document.querySelectorAll('.room-btn').forEach(btn => {
     selectedRoom = btn.dataset.room;
   };
 });
+
+// Game mode selector - set up click handlers
+function setupGameModeButtons() {
+  const buttons = document.querySelectorAll('.gameMode-btn');
+  if (!buttons || buttons.length === 0) {
+    console.log('[GameMode] No game mode buttons found');
+    return;
+  }
+  
+  buttons.forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      
+      const newMode = btn.dataset.mode;
+      if (!newMode) return;
+      
+      console.log('[GameMode] Switching to:', newMode);
+      
+      // Update button UI
+      buttons.forEach(b => b.classList.remove('sel'));
+      btn.classList.add('sel');
+      
+      // Change game mode
+      currentGameMode = newMode;
+      console.log('[GameMode] Mode is now:', currentGameMode);
+      
+      // Reinitialize balls
+      try {
+        balls = createBalls();
+        console.log('[GameMode] Reinitialized', balls.length, 'balls');
+      } catch (e) {
+        console.error('[GameMode] Ball creation failed:', e);
+      }
+    });
+  });
+  console.log('[GameMode] Button handlers attached');
+}
+
+// Initialize game mode buttons after a brief delay
+setTimeout(() => {
+  setupGameModeButtons();
+}, 100);
+
+// Auto-assign teams checkbox
+const autoAssignCheckbox = document.getElementById('autoAssignTeamCheckbox');
+if (autoAssignCheckbox) {
+  autoAssignCheckbox.onchange = () => {
+    autoAssignTeams = autoAssignCheckbox.checked;
+    try { localStorage.setItem('autoAssignTeams', autoAssignTeams); } catch {}
+  };
+  // Load saved preference
+  try { autoAssignTeams = localStorage.getItem('autoAssignTeams') === 'true'; autoAssignCheckbox.checked = autoAssignTeams; } catch {}
+}
+
+// Ambient music toggle
+const ambientMusicCheckbox = document.getElementById('ambientMusicCheckbox');
+// Music feature coming soon - disabled for now
+if (ambientMusicCheckbox) {
+  ambientMusicCheckbox.disabled = true;
+  ambientMusicCheckbox.style.opacity = '0.5';
+  ambientMusicCheckbox.style.cursor = 'not-allowed';
+}
 
 function connect(name) {
   console.log('[NeonRoom] connect called with name:', name);
@@ -3230,7 +3596,7 @@ function connect(name) {
     clearTimeout(timeout);
     console.log('[NeonRoom] WebSocket onopen fired');
     if (joinBtn) joinBtn.textContent = 'Enter Room';
-    wsSend({ t: 'join', name, avatar: myBodyPaint, hat: myHat, room: selectedRoom });
+    wsSend({ t: 'join', name, avatar: myBodyPaint, hat: myHat, room: selectedRoom, gameMode: currentGameMode, autoAssignTeams });
   };
 
   ws.onerror = (e) => {
@@ -3278,6 +3644,16 @@ function connect(name) {
           myId = msg.id;
           myColor = msg.color;
           currentRoom = msg.roomName || 'ball';
+          
+          // Handle game mode switch
+          if (msg.gameMode && msg.gameMode !== currentGameMode) {
+            currentGameMode = msg.gameMode;
+            // Remove old balls from scene
+            balls.forEach(b => scene.remove(b.mesh));
+            // Create new balls for the game mode
+            balls = createBalls();
+          }
+          
           if (currentRoom === 'kuub') {
             floor.material.color.setHex(0x16854b);
             boardMesh.visible = false;
@@ -3325,6 +3701,7 @@ function connect(name) {
               const b = balls[u.i];
               if (!b) return;
               b.target.pos.set(u.pos.x, u.pos.y, u.pos.z);
+              b.target.vel.set(u.vel.x || 0, u.vel.y || 0, u.vel.z || 0);
               b.mesh.position.copy(b.target.pos);
             });
           }
@@ -3339,6 +3716,13 @@ function connect(name) {
             document.getElementById('musicBtn').style.display = 'block';
             startMusic(msg.music);
           }
+          
+          // Enable cue ball placement mode if indicated
+          if (msg.cuePlacementMode) {
+            cuePlacementMode = true;
+            if (cueTargetMesh) cueTargetMesh.visible = true;
+          }
+          
           updateBrushHud(); updateStatus(); updateSwatches();
           if (!reconnecting) renderer.domElement.focus();
           if (!IS_TOUCH && !reconnecting) renderer.domElement.requestPointerLock()?.catch(() => {});
@@ -3478,19 +3862,47 @@ function connect(name) {
         }
         break;
       }
-      case 'draw': msg.segs.forEach(drawSeg); if (!pendingSegs.length) setPaintState('Saved'); break;
-      case 'paintError': setPaintState('Not saved'); toast(msg.message); break;
+      case 'draw': 
+        if (Array.isArray(msg.segs)) msg.segs.forEach(drawSeg); 
+        if (!pendingSegs.length) setPaintState('Saved'); 
+        break;
+      case 'paintError': 
+        setPaintState('Not saved'); 
+        if (msg.message) toast(msg.message); 
+        break;
       case 'balls':
+        if (!Array.isArray(msg.b)) break;
         msg.b.forEach(u => {
+          if (!u || typeof u.i !== 'number') return;
           const b = balls[u.i];
           if (!b) return;
-          const dist2 = b.target.pos.distanceToSquared(u.pos);
-          if (b.target.vel.lengthSq() > 1.0 && dist2 < 16.0 && dist2 > 0.05) {
-            b.target.pos.lerp(u.pos, 0.40);
+          
+          // Handle ball removal (goes in pocket) - immediately hide and stop velocity
+          if (u.removed) {
+            b.mesh.visible = false;
+            // Stop the ball immediately (no coasting animation)
+            b.target.vel.set(0, 0, 0);
+            return;
           } else {
-            b.target.pos.set(u.pos.x, u.pos.y, u.pos.z);
+            b.mesh.visible = true;
           }
-          b.target.vel.set(u.vel.x, u.vel.y, u.vel.z);
+          
+          if (!u.pos || typeof u.pos.x !== 'number') return;
+          
+          // Validate position values
+          const posX = Math.max(Math.min(u.pos.x, ROOM.halfW), -ROOM.halfW);
+          const posY = Math.max(u.pos.y, 0);
+          const posZ = Math.max(Math.min(u.pos.z, ROOM.halfD), -ROOM.halfD);
+          
+          const dist2 = b.target.pos.distanceToSquared(u.pos);
+          if (b.target.vel.lengthSq() > 1.0 && dist2 < 16.0) {
+            b.target.pos.lerp(u.pos, 0.35);
+          } else {
+            b.target.pos.set(posX, posY, posZ);
+          }
+          if (u.vel && typeof u.vel.x === 'number' && typeof u.vel.z === 'number') {
+            b.target.vel.set(u.vel.x, u.vel.y || 0, u.vel.z);
+          }
         });
         break;
       case 'toast':
@@ -3507,6 +3919,16 @@ function connect(name) {
       case 'kicked':
         playKickSfx(msg.x, msg.y, msg.z, msg.p);
         break;
+      case 'cuePlacementMode': {
+        cuePlacementMode = msg.enabled || false;
+        if (cueTargetMesh) {
+          cueTargetMesh.visible = cuePlacementMode && currentRoom === 'ball';
+        }
+        if (cuePlacementMode) {
+          toast('📍 Position the cue ball for the break');
+        }
+        break;
+      }
       case 'kuubState': {
         updateKuubBlocks(msg.blocks);
         const alertEl = document.getElementById('shroomDownAlert');
@@ -4049,6 +4471,7 @@ function initApp() {
           const h = img.naturalHeight || 1000;
 
           // Composite UV map sections onto capsule texture canvas
+          // Source texture layout: continuous body section with front/back wrapping, plus separate top and bottom
           ctx.drawImage(img, w * 0.045, h * 0.25, w * 0.73, h * 0.25, 0, 35, 256, 180);
           ctx.drawImage(img, w * 0.045, h * 0.07, w * 0.28, h * 0.17, 0, 0, 256, 35);
           ctx.drawImage(img, w * 0.045, h * 0.65, w * 0.44, h * 0.28, 0, 215, 256, 41);
@@ -4120,8 +4543,23 @@ function initApp() {
   const resetRackBtn = document.getElementById('resetRackBtn');
   if (resetRackBtn) resetRackBtn.onclick = () => {
     wsSend({ t: 'resetRack' });
-    toast('🎱 9-Ball Rack Reset!');
+    const gameLabel = currentGameMode === '8ball' ? '8-Ball' : '9-Ball';
+    toast(`🎱 ${gameLabel} Rack Reset!`);
   };
+  
+  // Update reset rack button text based on game mode
+  const updateResetRackBtnText = () => {
+    const gameLabel = currentGameMode === '8ball' ? '8-Ball' : '9-Ball';
+    if (resetRackBtn) resetRackBtn.textContent = `RE-RACK ${gameLabel.toUpperCase()}`;
+  };
+  
+  // Hook into game mode changes
+  const originalCreateBalls = createBalls;
+  window.createBalls = function() {
+    updateResetRackBtnText();
+    return originalCreateBalls.call(this);
+  };
+  
   refreshSplashAvatar();
 }
 
@@ -4146,20 +4584,6 @@ function join() {
   try {
     renderer.domElement.requestPointerLock?.().catch(() => {});
   } catch {}
-
-  joined = true;
-  document.body.classList.add('joined');
-  const overlayEl = document.getElementById('overlay');
-  if (overlayEl) overlayEl.style.display = 'none';
-  document.activeElement?.blur();
-  renderer.domElement.focus();
-
-  for (const id of ['hud', 'status', 'crosshair', 'micBtn', 'exitBtn', 'camBtn']) {
-    const el = document.getElementById(id);
-    if (el) el.style.display = 'block';
-  }
-  const kickBtn = document.getElementById('kickBtn');
-  if (kickBtn) kickBtn.style.display = 'block';
 
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -4216,6 +4640,10 @@ let lastMoveSent = 0;
 let lastDrawSent = 0;
 let lastSentPos = new THREE.Vector3();
 let lastSentYaw = 0;
+let lastSentCueX = 0;
+let lastSentCueZ = 0;
+let lastCuePosSent = 0;
+let lastKickTime = 0;
 
 // ---------- Adaptive Performance & FPS Optimization Engine ----------
 let frameCount = 0;
@@ -4259,8 +4687,8 @@ function downgradeGraphicsQuality() {
   } else if (graphicsQuality === 'medium') {
     graphicsQuality = 'low';
     renderer.setPixelRatio(0.75); // Drop resolution scale to 0.75x for mobile/low-end GPU
-    pink.intensity = 22;
-    cyan.intensity = 22;
+    pink.intensity = 30;
+    cyan.intensity = 30;
     toast('⚡ Low Graphics Mode engaged to eliminate lag!');
   }
 }
@@ -4296,9 +4724,16 @@ function animate() {
       if (keys.KeyA) moveDir.sub(right);
 
       if (IS_TOUCH && paintPanel.hidden) {
-        if (joyVec.x) yaw -= joyVec.x * dt * 2.4;
-        fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
-        if (joyVec.y) moveDir.addScaledVector(fwd, -joyVec.y);
+        // Strict joystick control: LEFT-RIGHT only rotates, UP-DOWN only moves
+        if (joyVec.x) {
+          // Only rotation, no movement
+          yaw -= joyVec.x * dt * 2.4;
+        }
+        if (joyVec.y) {
+          // Only forward/backward movement, no rotation
+          fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+          moveDir.addScaledVector(fwd, -joyVec.y);
+        }
       }
 
       if (moveDir.lengthSq() > 0) {
@@ -4317,39 +4752,29 @@ function animate() {
       currentVel.set(0, 0, 0);
 
       const targetSpeedScale = 18.0 * dt;
-      let moveTargetX = 0;
-      let moveTargetZ = 0;
+      
+      // In cue placement mode, control the cue ball position instead of target ring
+      if (cuePlacementMode) {
+        const cueSpeedScale = 15.0 * dt;
+        if (keys.KeyW) topViewTargetZ -= cueSpeedScale;
+        if (keys.KeyS) topViewTargetZ += cueSpeedScale;
+        if (keys.KeyD) topViewTargetX += cueSpeedScale;
+        if (keys.KeyA) topViewTargetX -= cueSpeedScale;
 
-      if (keys.KeyW) moveTargetZ -= targetSpeedScale;
-      if (keys.KeyS) moveTargetZ += targetSpeedScale;
-      if (keys.KeyD) moveTargetX += targetSpeedScale;
-      if (keys.KeyA) moveTargetX -= targetSpeedScale;
+        if (IS_TOUCH && paintPanel.hidden) {
+          topViewTargetX += joyVec.x * cueSpeedScale * 1.5;
+          topViewTargetZ += joyVec.y * cueSpeedScale * 1.5;
+        }
+      } else {
+        // Normal top view: move target ring with keyboard/joystick
+        if (keys.KeyW) topViewTargetZ -= targetSpeedScale;
+        if (keys.KeyS) topViewTargetZ += targetSpeedScale;
+        if (keys.KeyD) topViewTargetX += targetSpeedScale;
+        if (keys.KeyA) topViewTargetX -= targetSpeedScale;
 
-      if (IS_TOUCH && paintPanel.hidden) {
-        moveTargetX += joyVec.x * targetSpeedScale * 1.5;
-        moveTargetZ += joyVec.y * targetSpeedScale * 1.5;
-      }
-
-      if (moveTargetX !== 0 || moveTargetZ !== 0) {
-        if (currentRoom === 'ball') {
-          const cueBall = balls.find(b => b.num === 0 && !b.removed);
-          if (cueBall) {
-            cueBall.target.vel.set(0, 0, 0);
-            cueBall.target.pos.x += moveTargetX;
-            cueBall.target.pos.z += moveTargetZ;
-
-            const maxBx = ROOM.halfW - BALL_RADIUS - 0.70;
-            const maxBz = ROOM.halfD - BALL_RADIUS - 0.70;
-            cueBall.target.pos.x = Math.max(-maxBx, Math.min(maxBx, cueBall.target.pos.x));
-            cueBall.target.pos.z = Math.max(-maxBz, Math.min(maxBz, cueBall.target.pos.z));
-            cueBall.mesh.position.x = cueBall.target.pos.x;
-            cueBall.mesh.position.z = cueBall.target.pos.z;
-
-            wsSend({ t: 'moveCueBall', x: cueBall.target.pos.x, z: cueBall.target.pos.z });
-          }
-        } else {
-          topViewTargetX += moveTargetX;
-          topViewTargetZ += moveTargetZ;
+        if (IS_TOUCH && paintPanel.hidden) {
+          topViewTargetX += joyVec.x * targetSpeedScale * 1.5;
+          topViewTargetZ += joyVec.y * targetSpeedScale * 1.5;
         }
       }
 
@@ -4460,12 +4885,39 @@ function animate() {
       lastDrawSent = now;
     }
 
+    // Sync cueball position when in cue placement mode (only if ball is stationary)
+    // Skip for 300ms after a kick to prevent blinking back to old position
+    if (cuePlacementMode && currentRoom === 'ball' && (viewMode === 2 || cameraMode === 3) && (now - lastKickTime > 300)) {
+      const cueBall = balls.find(b => b.num === 0 && b.mesh.position.y >= 0);
+      if (cueBall && cueBall.target.vel.lengthSq() < 0.01) {  // Only sync when ball is nearly stationary
+        cueBall.target.pos.x = topViewTargetX;
+        cueBall.target.pos.z = topViewTargetZ;
+        cueBall.target.vel.set(0, 0, 0);
+        
+        // Send position update to server if position has changed significantly
+        const dist = Math.hypot(topViewTargetX - lastSentCueX, topViewTargetZ - lastSentCueZ);
+        if (dist > 0.1 && now - lastCuePosSent > 50) {  // Throttle to 50ms
+          wsSend({ t: 'repositionCue', x: topViewTargetX, z: topViewTargetZ });
+          lastSentCueX = topViewTargetX;
+          lastSentCueZ = topViewTargetZ;
+          lastCuePosSent = now;
+        }
+      }
+    }
+
     // Ball interpolation + displacement-based rolling spin (never spins in place)
     for (const b of balls) {
       const prevX = b.mesh.position.x;
       const prevZ = b.mesh.position.z;
 
-      b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 16));
+      // Predict velocity advancement locally for 100% instant cue motion
+      if (b.target.vel.lengthSq() > 0.001) {
+        b.target.pos.x += b.target.vel.x * dt;
+        b.target.pos.z += b.target.vel.z * dt;
+      }
+
+      // Use smooth interpolation for all balls
+      b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 24));
       b.target.vel.multiplyScalar(Math.exp(-4.0 * dt));
 
       if (b.target.pos.y > 0) {
@@ -4661,8 +5113,8 @@ function animate() {
 
   // Pulse the neon lights slightly
   const pulse = 1 + Math.sin(now * 0.002) * 0.12;
-  pink.intensity = 40 * pulse;
-  cyan.intensity = 40 * (2 - pulse) * 0.5 + 20;
+  pink.intensity = 55 * pulse;
+  cyan.intensity = 55 * (2 - pulse) * 0.5 + 27;
 
   // Brighten table lighting in Top View
   if (viewMode === 2 || cameraMode === 3) {
@@ -4670,7 +5122,7 @@ function animate() {
     ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 3.2, dt * 10);
   } else {
     topViewLight.intensity = THREE.MathUtils.lerp(topViewLight.intensity, 0.0, dt * 10);
-    ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 1.4, dt * 10);
+    ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 2.2, dt * 10);
   }
 
   updateBursts(dt);
