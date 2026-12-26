@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.310";
+    content: "v1.0.311";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -4876,8 +4876,8 @@ function animate() {
     }
 
     // Sync cueball position when in cue placement mode
-    // Always allow free cue positioning without restrictions
-    if (cuePlacementMode && currentRoom === 'ball' && (viewMode === 2 || cameraMode === 3)) {
+    // Only allow placement via click handler, not constant repositioning
+    if (false && cuePlacementMode && currentRoom === 'ball' && (viewMode === 2 || cameraMode === 3)) {
       const cueBall = balls.find(b => b.num === 0);
       if (cueBall) {
         cueBall.target.pos.x = topViewTargetX;
