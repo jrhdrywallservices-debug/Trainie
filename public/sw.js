@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rumpus-v1.0.207';
+const CACHE_NAME = 'rumpus-v1.0.265';
 const ASSETS = [
   '/',
   '/manifest.json',
@@ -25,8 +25,12 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || !event.request.url.startsWith('http')) return;
 
+  const request = event.request.mode === 'navigate'
+    ? new Request(event.request, { cache: 'no-store' })
+    : event.request;
+
   event.respondWith(
-    fetch(event.request)
+    fetch(request)
       .then((networkResponse) => {
         if (networkResponse && networkResponse.status === 200) {
           const responseClone = networkResponse.clone();

@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.264";
+    content: "v1.0.265";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -780,16 +780,13 @@ scene.add(billiardRailsGroup);
 
 let balls = [];
 
-function createBalls() {
-  // Clean up old balls from scene (but only after initialization)
-  if (balls && balls.length > 0) {
-    balls.forEach(ball => {
-      scene.remove(ball.mesh);
-      if (ball.mesh.material) ball.mesh.material.dispose();
-      if (ball.mesh.material.map) ball.mesh.material.map.dispose();
-      if (ball.mesh.geometry) ball.mesh.geometry.dispose();
-    });
-  }
+function createBalls(previousBalls = []) {
+  previousBalls.forEach(ball => {
+    scene.remove(ball.mesh);
+    if (ball.mesh.material) ball.mesh.material.dispose();
+    if (ball.mesh.material.map) ball.mesh.material.map.dispose();
+    if (ball.mesh.geometry) ball.mesh.geometry.dispose();
+  });
   
   const ballDefs = BALL_DEFS[currentGameMode];
   
@@ -3521,7 +3518,7 @@ function setupGameModeButtons() {
       
       // Reinitialize balls
       try {
-        balls = createBalls();
+        balls = createBalls(balls);
         console.log('[GameMode] Reinitialized', balls.length, 'balls');
       } catch (e) {
         console.error('[GameMode] Ball creation failed:', e);
@@ -3648,10 +3645,8 @@ function connect(name) {
           // Handle game mode switch
           if (msg.gameMode && msg.gameMode !== currentGameMode) {
             currentGameMode = msg.gameMode;
-            // Remove old balls from scene
-            balls.forEach(b => scene.remove(b.mesh));
             // Create new balls for the game mode
-            balls = createBalls();
+            balls = createBalls(balls);
           }
           
           if (currentRoom === 'kuub') {
