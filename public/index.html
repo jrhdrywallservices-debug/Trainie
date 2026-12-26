@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.276";
+    content: "v1.0.277";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1700,6 +1700,11 @@ function getMusicAudio() {
     musicAudio.volume = 0.32;
     musicAudio.playsInline = true;
     musicAudio.addEventListener('ended', playNextMusicTrack);
+    musicAudio.addEventListener('canplay', () => {
+      if (musicPlaybackRequested && !musicMuted && musicAudio.paused) {
+        musicAudio.play().catch(() => {});
+      }
+    });
     musicAudio.addEventListener('error', () => {
       if (musicPlaybackRequested && !musicMuted) playNextMusicTrack();
     });
@@ -1760,7 +1765,7 @@ function toggleMusic() {
   if (btn) btn.textContent = musicMuted ? '🔇' : '🔊';
   const checkbox = document.getElementById('ambientMusicCheckbox');
   if (checkbox) checkbox.checked = !musicMuted;
-  try { localStorage.setItem('ambientMusicEnabled', String(!musicMuted)); } catch {}
+  try { localStorage.setItem('ambientMusicEnabledV276', String(!musicMuted)); } catch {}
 }
 document.getElementById('musicBtn').addEventListener('click', e => {
   e.stopPropagation();
@@ -3507,7 +3512,7 @@ if (autoAssignCheckbox) {
 const ambientMusicCheckbox = document.getElementById('ambientMusicCheckbox');
 if (ambientMusicCheckbox) {
   try {
-    const saved = localStorage.getItem('ambientMusicEnabled');
+    const saved = localStorage.getItem('ambientMusicEnabledV276');
     if (saved !== null) musicMuted = saved !== 'true';
     ambientMusicCheckbox.checked = !musicMuted;
   } catch {}
