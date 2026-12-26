@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rumpus-v1.0.317';
+const CACHE_NAME = 'rumpus-v1.0.318';
 const ASSETS = [
   '/',
   '/manifest.json',

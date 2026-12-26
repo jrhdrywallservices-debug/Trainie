@@ -1105,7 +1105,7 @@ wss.on('connection', (ws) => {
       }
       case 'placeCue':
       case 'repositionCue': {
-        if (p.room !== 'ball' || (cuePlacementOwner !== null && cuePlacementOwner !== p.id)) break;
+        if (p.room !== 'ball') break;
         const cueBall = balls.find(b => b.num === 0 && !b.removed);
         if (!cueBall) break;
         const x = Number(msg.pos?.x ?? msg.x);
@@ -1260,7 +1260,6 @@ wss.on('connection', (ws) => {
 
       case 'kickCue': {
         if (p.room !== 'ball') break;
-        if (cuePlacementOwner !== null && cuePlacementOwner !== p.id) break;
         const cueBall = balls.find(b => b.num === 0 && !b.removed);
         if (cueBall) {
           const parsedTargetX = Number(msg.target?.x);
