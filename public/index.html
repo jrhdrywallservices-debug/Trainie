@@ -2947,12 +2947,9 @@ let cuePlacementMode = true; // Always enabled - no conditions
 function toggleCuePlacement() {
   if (currentRoom !== 'ball') return;
   
-  // Release from cue placement and switch to free player mode
-  cuePlacementMode = false;
-  if (cueTargetMesh) cueTargetMesh.visible = false;
-  
-  toast('⚪ Cue released - Free player mode active');
-  wsSend({ t: 'cuePlacementMode', enabled: false });
+  // Just show that player is ready - don't actually disable placement mode
+  // The server will handle enabling/disabling based on turn order
+  toast('⚪ Cue placement confirmed - Ready to shoot');
 }
 
 function tryKick() {
