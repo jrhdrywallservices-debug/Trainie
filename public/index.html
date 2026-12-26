@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.312";
+    content: "v1.0.313";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1753,60 +1753,8 @@ addEventListener('pointerdown', () => {
 let currentTurnCategory = 'open'; // 'solids', 'stripes', 'open'
 
 function updateBallHighlights() {
-  if (currentRoom !== 'ball' || !balls || balls.length === 0) return;
-
-  if (currentGameMode === '9ball') {
-    // 9-Ball: Find remaining non-removed lowest ball (num 1..9)
-    const activeObjBalls = balls.filter(b => b.num > 0 && !b.removed).sort((a, b) => a.num - b.num);
-    const lowest = activeObjBalls[0];
-
-    balls.forEach(b => {
-      if (b.num === 0 || b.removed) return;
-      if (lowest && b.num === lowest.num) {
-        b.mesh.material.emissiveIntensity = 0.90; // Slight golden gamma highlight!
-        b.mesh.material.emissive.setHex(0xffe900);
-      } else {
-        b.mesh.material.emissiveIntensity = 0.35;
-        const def = BALL_DEFS[currentGameMode]?.find(d => d.num === b.num);
-        if (def) b.mesh.material.emissive.setHex(def.lightColor || 0xffffff);
-      }
-    });
-  } else if (currentGameMode === '8ball') {
-    // 8-Ball: Slight gamma highlight for assigned category
-    const activeSolids = balls.filter(b => b.num >= 1 && b.num <= 7 && !b.removed);
-    const activeStripes = balls.filter(b => b.num >= 9 && b.num <= 15 && !b.removed);
-
-    balls.forEach(b => {
-      if (b.num === 0 || b.removed) return;
-
-      let highlight = false;
-      if (!currentTurnCategory || currentTurnCategory === 'open') {
-        // Open table: slight highlight on all object balls
-        highlight = (b.num >= 1 && b.num <= 15 && b.num !== 8);
-      } else if (currentTurnCategory === 'solids') {
-        if (activeSolids.length > 0) {
-          highlight = (b.num >= 1 && b.num <= 7);
-        } else {
-          highlight = (b.num === 8); // On 8-ball phase!
-        }
-      } else if (currentTurnCategory === 'stripes') {
-        if (activeStripes.length > 0) {
-          highlight = (b.num >= 9 && b.num <= 15);
-        } else {
-          highlight = (b.num === 8); // On 8-ball phase!
-        }
-      }
-
-      if (highlight) {
-        b.mesh.material.emissiveIntensity = 0.85; // Slight gamma highlight
-        b.mesh.material.emissive.setHex(0xffe900);
-      } else {
-        b.mesh.material.emissiveIntensity = 0.30;
-        const def = BALL_DEFS[currentGameMode]?.find(d => d.num === b.num);
-        if (def) b.mesh.material.emissive.setHex(def.lightColor || 0xffffff);
-      }
-    });
-  }
+  // Ball highlights disabled - all balls render with normal appearance
+  return;
 }
 
 // ---------- WebRTC Voice & 3D Spatial Audio Engine ----------
