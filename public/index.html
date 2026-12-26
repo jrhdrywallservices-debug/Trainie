@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.280";
+    content: "v1.0.281";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -887,17 +887,17 @@ targetCircleMesh.add(centerDot);
 
 scene.add(targetCircleMesh);
 
-// Real-Time Aim Trajectory Guideline (Thin Pink Aim Line & Impact Ring)
-const aimLineGeo = new THREE.BufferGeometry();
-aimLineGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.03, 0, 0, 0.03, 0], 3));
-const aimLineMat = new THREE.LineBasicMaterial({ color: 0xff2d95, linewidth: 3, transparent: true, opacity: 0.95 });
-const aimLineMesh = new THREE.Line(aimLineGeo, aimLineMat);
+// Real-Time Aim Trajectory Guideline (Thick Glowing Pink Aim Strip & Impact Ring - TOP VIEW ONLY)
+const aimLineGeo = new THREE.PlaneGeometry(0.14, 1);
+const aimLineMat = new THREE.MeshBasicMaterial({ color: 0xff2d95, side: THREE.DoubleSide, transparent: true, opacity: 0.95 });
+const aimLineMesh = new THREE.Mesh(aimLineGeo, aimLineMat);
+aimLineMesh.rotation.x = -Math.PI / 2;
 aimLineMesh.visible = false;
 scene.add(aimLineMesh);
 
 const aimImpactRing = new THREE.Mesh(
-  new THREE.RingGeometry(0.38, 0.45, 32),
-  new THREE.MeshBasicMaterial({ color: 0xff2d95, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+  new THREE.RingGeometry(0.38, 0.48, 32),
+  new THREE.MeshBasicMaterial({ color: 0xff2d95, side: THREE.DoubleSide, transparent: true, opacity: 0.95 })
 );
 aimImpactRing.rotation.x = -Math.PI / 2;
 aimImpactRing.position.y = 0.03;
@@ -5186,8 +5186,9 @@ function animate() {
       targetCircleMesh.position.y = 0.02;
     }
 
-    // Real-time Thin Pink Aim Trajectory Guideline in Billiard Room
-    if (isBallRoom) {
+    // Real-time Thick Glowing Pink Aim Trajectory Guideline in Billiard Room (TOP VIEW ONLY)
+    const isTopView = (viewMode === 2 || cameraMode === 3);
+    if (isBallRoom && isTopView) {
       const cueBall = balls.find(b => b.num === 0 && !b.removed);
       if (cueBall) {
         const cueX = cueBall.mesh.position.x;
@@ -5242,11 +5243,15 @@ function animate() {
           const endX = cueX + nx * minHitDist;
           const endZ = cueZ + nz * minHitDist;
 
-          // Update thin pink line geometry
-          const positions = aimLineGeo.attributes.position.array;
-          positions[0] = cueX;  positions[1] = 0.03; positions[2] = cueZ;
-          positions[3] = endX;  positions[4] = 0.03; positions[5] = endZ;
-          aimLineGeo.attributes.position.needsUpdate = true;
+          // Position, scale, and rotate thick pink aim strip
+          const midX = (cueX + endX) / 2;
+          const midZ = (cueZ + endZ) / 2;
+          const lineLength = Math.hypot(endX - cueX, endZ - cueZ);
+          const angle = Math.atan2(endX - cueX, endZ - cueZ);
+
+          aimLineMesh.position.set(midX, 0.025, midZ);
+          aimLineMesh.scale.set(1.0, lineLength, 1.0);
+          aimLineMesh.rotation.set(-Math.PI / 2, 0, -angle);
 
           aimImpactRing.position.set(endX, 0.03, endZ);
 
