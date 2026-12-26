@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.268";
+    content: "v1.0.269";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1687,25 +1687,43 @@ function startDubstepMusic() {
   dubstepGain.connect(ctx.destination);
 
   let step = 0;
-  const chordProgression = [
-    [130.81, 164.81, 196.00, 233.08],
-    [110.00, 130.81, 164.81, 220.00],
-    [98.00, 123.47, 146.83, 196.00],
-    [116.54, 146.83, 174.61, 233.08]
+  const arrangements = [
+    [
+      [130.81, 164.81, 196.00, 233.08],
+      [110.00, 130.81, 164.81, 220.00],
+      [98.00, 123.47, 146.83, 196.00],
+      [116.54, 146.83, 174.61, 233.08]
+    ],
+    [
+      [146.83, 174.61, 220.00, 261.63],
+      [123.47, 146.83, 196.00, 246.94],
+      [110.00, 138.59, 164.81, 220.00],
+      [130.81, 164.81, 196.00, 261.63]
+    ],
+    [
+      [164.81, 196.00, 246.94, 293.66],
+      [138.59, 164.81, 220.00, 277.18],
+      [146.83, 185.00, 220.00, 293.66],
+      [123.47, 164.81, 207.65, 246.94]
+    ]
   ];
   dubstepInterval = setInterval(() => {
     if (musicMuted || !joined) return;
     const t = ctx.currentTime;
     const barStep = step % 16;
+    const section = Math.floor(step / 64) % arrangements.length;
+    const chordProgression = arrangements[section];
+    const chord = chordProgression[Math.floor(step / 16) % chordProgression.length];
 
-    // Sub-bass wobble
-    if (barStep === 0 || barStep === 4 || barStep === 8 || barStep === 12) {
+    // The arrangements alternate between ambient, downtempo, and bright synthwave.
+    const bassSteps = section === 0 ? [0, 8] : (section === 1 ? [0, 6, 10] : [0, 4, 8, 12]);
+    if (bassSteps.includes(barStep)) {
       const osc = ctx.createOscillator();
       const filter = ctx.createBiquadFilter();
       const gain = ctx.createGain();
 
-      osc.type = 'sawtooth';
-      const rootFreq = barStep === 8 ? 43.65 : 32.7; // F1 or C1
+      osc.type = section === 0 ? 'sine' : (section === 1 ? 'triangle' : 'sawtooth');
+      const rootFreq = chord[0] / (section === 2 ? 2 : 4);
       osc.frequency.setValueAtTime(rootFreq, t);
 
       filter.type = 'lowpass';
@@ -1723,7 +1741,7 @@ function startDubstepMusic() {
     }
 
     // Soft kick drum
-    if (barStep === 0) {
+    if ((section === 1 && (barStep === 0 || barStep === 10)) || (section === 2 && (barStep === 0 || barStep === 8))) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
@@ -1736,7 +1754,7 @@ function startDubstepMusic() {
     }
 
     // Snare / Clap on halftime beats
-    if (barStep === 4 || barStep === 12) {
+    if ((section === 1 && (barStep === 4 || barStep === 12)) || (section === 2 && barStep === 12)) {
       const bufferSize = ctx.sampleRate * 0.2;
       const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
       const data = buffer.getChannelData(0);
@@ -1759,13 +1777,12 @@ function startDubstepMusic() {
     }
 
     // Warm evolving pad chords.
-    if (barStep === 0 && step % 32 === 0) {
-      const chord = chordProgression[Math.floor(step / 32) % chordProgression.length];
+    if (barStep === 0 && step % 16 === 0) {
       chord.forEach((freq, index) => {
         const osc = ctx.createOscillator();
         const filter = ctx.createBiquadFilter();
         const gain = ctx.createGain();
-        osc.type = index % 2 === 0 ? 'sine' : 'triangle';
+        osc.type = section === 2 && index % 2 ? 'triangle' : 'sine';
         osc.frequency.setValueAtTime(freq, t);
         osc.detune.setValueAtTime(index % 2 === 0 ? -4 : 4, t);
         filter.type = 'lowpass';
@@ -1773,25 +1790,24 @@ function startDubstepMusic() {
         filter.frequency.linearRampToValueAtTime(1050, t + 3.0);
         filter.Q.value = 0.7;
         gain.gain.setValueAtTime(0.001, t);
-        gain.gain.linearRampToValueAtTime(0.055, t + 1.5);
-        gain.gain.setValueAtTime(0.055, t + 4.1);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 6.0);
+        gain.gain.linearRampToValueAtTime(section === 0 ? 0.07 : 0.05, t + 1.0);
+        gain.gain.setValueAtTime(section === 0 ? 0.07 : 0.05, t + 4.1);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 5.8);
         osc.connect(filter).connect(gain).connect(dubstepGain);
         osc.start(t);
-        osc.stop(t + 6.1);
+        osc.stop(t + 5.9);
       });
     }
 
     // Soft arpeggiated notes above the pad.
-    if (barStep % 2 === 0) {
-      const chord = chordProgression[(Math.floor(step / 32)) % chordProgression.length];
+    if ((section === 0 && barStep % 4 === 0) || (section !== 0 && barStep % 2 === 0)) {
       const note = chord[(barStep / 2 + Math.floor(step / 16)) % chord.length];
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       const delay = ctx.createDelay(0.8);
       const echoGain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(note * 2, t);
+      osc.type = section === 1 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(note * (section === 2 ? 4 : 2), t);
       gain.gain.setValueAtTime(0.001, t);
       gain.gain.linearRampToValueAtTime(0.035, t + 0.08);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
@@ -1805,7 +1821,7 @@ function startDubstepMusic() {
     }
 
     // Airy filtered hi-hats add movement without overwhelming the atmosphere.
-    if (barStep % 2 === 1) {
+    if (section > 0 && barStep % (section === 1 ? 4 : 2) === 1) {
       const noiseFrames = Math.floor(ctx.sampleRate * 0.035);
       const buffer = ctx.createBuffer(1, noiseFrames, ctx.sampleRate);
       const data = buffer.getChannelData(0);
@@ -1826,7 +1842,7 @@ function startDubstepMusic() {
     }
 
     step++;
-  }, 180);
+  }, 220);
 }
 
 function stopDubstepMusic() {

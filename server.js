@@ -342,10 +342,12 @@ function broadcastContestStatus() {
 }
 
 const GRAVITY = -22;
-const BOUNCE = 0.90;
+const CUSHION_RESTITUTION = 0.84;
+const CUSHION_TANGENTIAL_RETENTION = 0.965;
 const AIR_FRICTION = 0.998;
-const GROUND_FRICTION = 0.988;
-const DT = 1 / 30;
+const GROUND_FRICTION_PER_TICK = 0.988;
+const PHYSICS_SUBSTEPS = 3;
+const DT = 1 / 30 / PHYSICS_SUBSTEPS;
 
 function isInPocketOpening(b) {
   const radius2 = CUSHION.pocketOpeningRadius ** 2;
@@ -366,42 +368,46 @@ function resolveCushionCollision(b, events) {
     if (b.pos.x > limX) {
       b.pos.x = limX;
       impact = Math.max(impact, Math.abs(b.vel.x));
-      b.vel.x = -Math.abs(b.vel.x) * BOUNCE;
+      b.vel.x = -Math.abs(b.vel.x) * CUSHION_RESTITUTION;
+      b.vel.z *= CUSHION_TANGENTIAL_RETENTION;
     } else if (b.pos.x < -limX) {
       b.pos.x = -limX;
       impact = Math.max(impact, Math.abs(b.vel.x));
-      b.vel.x = Math.abs(b.vel.x) * BOUNCE;
+      b.vel.x = Math.abs(b.vel.x) * CUSHION_RESTITUTION;
+      b.vel.z *= CUSHION_TANGENTIAL_RETENTION;
     }
 
     if (b.pos.z > limZ) {
       b.pos.z = limZ;
       impact = Math.max(impact, Math.abs(b.vel.z));
-      b.vel.z = -Math.abs(b.vel.z) * BOUNCE;
+      b.vel.z = -Math.abs(b.vel.z) * CUSHION_RESTITUTION;
+      b.vel.x *= CUSHION_TANGENTIAL_RETENTION;
     } else if (b.pos.z < -limZ) {
       b.pos.z = -limZ;
       impact = Math.max(impact, Math.abs(b.vel.z));
-      b.vel.z = Math.abs(b.vel.z) * BOUNCE;
+      b.vel.z = Math.abs(b.vel.z) * CUSHION_RESTITUTION;
+      b.vel.x *= CUSHION_TANGENTIAL_RETENTION;
     }
   } else {
     // A missed pocket still must not escape through the room boundary.
     if (b.pos.x > CUSHION.outerHalfW) {
       b.pos.x = CUSHION.outerHalfW;
       impact = Math.max(impact, Math.abs(b.vel.x));
-      b.vel.x = -Math.abs(b.vel.x) * BOUNCE;
+      b.vel.x = -Math.abs(b.vel.x) * CUSHION_RESTITUTION;
     } else if (b.pos.x < -CUSHION.outerHalfW) {
       b.pos.x = -CUSHION.outerHalfW;
       impact = Math.max(impact, Math.abs(b.vel.x));
-      b.vel.x = Math.abs(b.vel.x) * BOUNCE;
+      b.vel.x = Math.abs(b.vel.x) * CUSHION_RESTITUTION;
     }
 
     if (b.pos.z > CUSHION.outerHalfD) {
       b.pos.z = CUSHION.outerHalfD;
       impact = Math.max(impact, Math.abs(b.vel.z));
-      b.vel.z = -Math.abs(b.vel.z) * BOUNCE;
+      b.vel.z = -Math.abs(b.vel.z) * CUSHION_RESTITUTION;
     } else if (b.pos.z < -CUSHION.outerHalfD) {
       b.pos.z = -CUSHION.outerHalfD;
       impact = Math.max(impact, Math.abs(b.vel.z));
-      b.vel.z = Math.abs(b.vel.z) * BOUNCE;
+      b.vel.z = Math.abs(b.vel.z) * CUSHION_RESTITUTION;
     }
   }
 
@@ -419,8 +425,9 @@ function stepBall(b, events) {
   b.vel.y = 0;
 
   // Realistic felt friction drag & English sidespin curve throw math
-  b.vel.x *= GROUND_FRICTION;
-  b.vel.z *= GROUND_FRICTION;
+  const friction = Math.pow(GROUND_FRICTION_PER_TICK, 1 / PHYSICS_SUBSTEPS);
+  b.vel.x *= friction;
+  b.vel.z *= friction;
 
   if (b.spinY && Math.abs(b.spinY) > 0.05) {
     const speed = Math.hypot(b.vel.x, b.vel.z);
@@ -440,10 +447,11 @@ function stepBall(b, events) {
     const d2 = dx * dx + dz * dz;
 
     // Gentle suction pull near pockets
-    if (d2 < 1.4 * 1.4 && d2 > 0.01) {
+    if (d2 < 1.35 * 1.35 && d2 > 0.01) {
       const d = Math.sqrt(d2);
-      b.vel.x += (dx / d) * 4.0 * DT;
-      b.vel.z += (dz / d) * 4.0 * DT;
+      const suction = Math.min(6.5, 2.5 + (1.35 - d) * 4);
+      b.vel.x += (dx / d) * suction * DT;
+      b.vel.z += (dz / d) * suction * DT;
     }
 
     if (d2 < 0.95 * 0.95 && !b.removed) {
@@ -488,7 +496,7 @@ function stepBall(b, events) {
   resolveCushionCollision(b, events);
 
   const speed2 = b.vel.x ** 2 + b.vel.z ** 2;
-  if (speed2 < 0.001) {
+  if (speed2 < 0.0036) {
     b.vel.x = b.vel.y = b.vel.z = 0;
     b.awake = false;
   }
@@ -497,22 +505,22 @@ function stepBall(b, events) {
 function collideBalls(a, b, events) {
   if (a.removed || b.removed) return false;
 
-  const R2 = BALL_RADIUS * 2.0; // 0.90m (full ball diameter)
+  const R2 = BALL_RADIUS * 2.0;
   const rx = b.pos.x - a.pos.x;
   const rz = b.pos.z - a.pos.z;
   const dist2 = rx * rx + rz * rz;
 
-  // Ultra-sensitive touch threshold: 0.902m (detects any micro-touch across outer hemisphere!)
-  const touchThreshold = R2 + 0.002;
+  const touchThreshold = R2 + 0.001;
   if (dist2 >= touchThreshold * touchThreshold) return false;
 
-  const d = Math.sqrt(dist2) || 0.0001;
-  const nx = rx / d, nz = rz / d; // Exact normal vector
-  const tx = -nz, tz = nx;       // 90-degree tangent vector along contact hemisphere
+  const d = Math.sqrt(dist2);
+  const nx = d > 0.00001 ? rx / d : 1;
+  const nz = d > 0.00001 ? rz / d : 0;
+  const tx = -nz, tz = nx;
 
-  // Position separation (prevent interpenetration)
-  if (d < R2) {
-    const overlap = (R2 - d) * 0.505;
+  const separation = d < R2;
+  if (separation) {
+    const overlap = (R2 - d) * 0.5 + 0.0001;
     a.pos.x -= nx * overlap; a.pos.z -= nz * overlap;
     b.pos.x += nx * overlap; b.pos.z += nz * overlap;
   }
@@ -520,20 +528,20 @@ function collideBalls(a, b, events) {
   // Relative velocity components along normal & tangent
   const relVx = a.vel.x - b.vel.x;
   const relVz = a.vel.z - b.vel.z;
-  const vn = relVx * nx + relVz * nz; // Normal approach velocity
-  const vt = relVx * tx + relVz * tz; // Tangential cut-shot velocity
+  const vn = relVx * nx + relVz * nz;
+  const vt = relVx * tx + relVz * tz;
 
-  if (vn > 0) {
+  if (vn > 0.002) {
     if (a.lastShooterName && !b.lastShooterName) b.lastShooterName = a.lastShooterName;
     if (b.lastShooterName && !a.lastShooterName) a.lastShooterName = b.lastShooterName;
     if (a.lastShooterId != null && b.lastShooterId == null) b.lastShooterId = a.lastShooterId;
     if (b.lastShooterId != null && a.lastShooterId == null) a.lastShooterId = b.lastShooterId;
 
-    const e = 0.985; // Phenolic resin elasticity
+    const e = 0.965;
     const Jn = vn * (1 + e) * 0.5;
 
     // Phenolic surface friction (cut-shot throw across entire hemisphere width!)
-    const mu = 0.18;
+    const mu = 0.08;
     const Jt = Math.max(-mu * Jn, Math.min(mu * Jn, vt * 0.25));
 
     // Instant angled trajectory velocity reconstruction
@@ -547,8 +555,10 @@ function collideBalls(a, b, events) {
     }
   }
 
-  a.awake = true;
-  b.awake = true;
+  if (vn > 0.002 || separation) {
+    a.awake = true;
+    b.awake = true;
+  }
   return true;
 }
 
@@ -579,23 +589,24 @@ setInterval(() => {
   const events = [];
   const moved = new Set();
 
-  // Main room ball physics
-  for (const b of balls) {
-    if (!b.awake) continue;
-    stepBall(b, events);
-    moved.add(b);
-  }
-  for (let i = 0; i < balls.length; i++) {
-    for (let j = i + 1; j < balls.length; j++) {
-      if (!balls[i].awake && !balls[j].awake) continue;
-      if (collideBalls(balls[i], balls[j], events)) {
-        moved.add(balls[i]);
-        moved.add(balls[j]);
+  for (let substep = 0; substep < PHYSICS_SUBSTEPS; substep++) {
+    for (const b of balls) {
+      if (!b.awake) continue;
+      stepBall(b, events);
+      moved.add(b);
+    }
+    for (let i = 0; i < balls.length; i++) {
+      for (let j = i + 1; j < balls.length; j++) {
+        if (!balls[i].awake && !balls[j].awake) continue;
+        if (collideBalls(balls[i], balls[j], events)) {
+          moved.add(balls[i]);
+          moved.add(balls[j]);
+        }
       }
     }
-  }
-  for (const b of moved) {
-    if (b.awake && !b.removed) resolveCushionCollision(b, events);
+    for (const b of moved) {
+      if (b.awake && !b.removed) resolveCushionCollision(b, events);
+    }
   }
 
   for (const p of players.values()) {
