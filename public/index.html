@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.266";
+    content: "v1.0.267";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -347,7 +347,7 @@
   </label>
 
   <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:#b9b3e0; cursor:pointer; margin-bottom:12px;">
-    <input type="checkbox" id="ambientMusicCheckbox" style="accent-color:#00f0ff; width:16px; height:16px; cursor:pointer;" /> 🎵 Ambient Music (Coming Soon)
+    <input type="checkbox" id="ambientMusicCheckbox" checked style="accent-color:#00f0ff; width:16px; height:16px; cursor:pointer;" /> 🎵 Ambient Music
   </label>
   
   <!-- PAINT OPTIONS SECTION -->
@@ -1673,12 +1673,14 @@ let musicMuted = false;
 let musicListener = null;
 let dubstepInterval = null;
 let dubstepGain = null;
+let dubstepContext = null;
 
 function startDubstepMusic() {
   if (dubstepInterval) return;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
-  const ctx = new AC();
+  const ctx = dubstepContext || (dubstepContext = new AC());
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
 
   dubstepGain = ctx.createGain();
   dubstepGain.gain.setValueAtTime(musicMuted ? 0 : 0.4, ctx.currentTime);
@@ -1782,7 +1784,7 @@ function stopDubstepMusic() {
 }
 
 function startMusic(music) {
-  startDubstepMusic();
+  if (!musicMuted) startDubstepMusic();
 }
 
 function stopMusic() {
@@ -1792,12 +1794,16 @@ function stopMusic() {
 function toggleMusic() {
   musicMuted = !musicMuted;
   if (dubstepGain) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    const ctx = AC ? new AC() : null;
-    if (ctx) dubstepGain.gain.setValueAtTime(musicMuted ? 0 : 0.4, ctx.currentTime);
+    dubstepGain.gain.setValueAtTime(musicMuted ? 0 : 0.4, dubstepContext.currentTime);
+    if (!musicMuted && dubstepContext.state === 'suspended') dubstepContext.resume().catch(() => {});
+  } else if (!musicMuted) {
+    startDubstepMusic();
   }
   const btn = document.getElementById('musicBtn');
   if (btn) btn.textContent = musicMuted ? '🔇' : '🔊';
+  const checkbox = document.getElementById('ambientMusicCheckbox');
+  if (checkbox) checkbox.checked = !musicMuted;
+  try { localStorage.setItem('ambientMusicEnabled', String(!musicMuted)); } catch {}
 }
 document.getElementById('musicBtn').addEventListener('click', e => {
   e.stopPropagation();
@@ -1825,6 +1831,10 @@ function getVoiceAudioContext() {
 ['click', 'touchstart', 'keydown'].forEach(evt => {
   window.addEventListener(evt, () => {
     getVoiceAudioContext();
+    if (joined && !musicMuted) {
+      startDubstepMusic();
+      if (dubstepContext?.state === 'suspended') dubstepContext.resume().catch(() => {});
+    }
   }, { passive: true, once: false });
 });
 
@@ -3519,6 +3529,7 @@ function setupGameModeButtons() {
       // Reinitialize balls
       try {
         balls = createBalls(balls);
+        if (joined) wsSend({ t: 'setGameMode', mode: currentGameMode });
         console.log('[GameMode] Reinitialized', balls.length, 'balls');
       } catch (e) {
         console.error('[GameMode] Ball creation failed:', e);
@@ -3546,11 +3557,16 @@ if (autoAssignCheckbox) {
 
 // Ambient music toggle
 const ambientMusicCheckbox = document.getElementById('ambientMusicCheckbox');
-// Music feature coming soon - disabled for now
 if (ambientMusicCheckbox) {
-  ambientMusicCheckbox.disabled = true;
-  ambientMusicCheckbox.style.opacity = '0.5';
-  ambientMusicCheckbox.style.cursor = 'not-allowed';
+  try {
+    const saved = localStorage.getItem('ambientMusicEnabled');
+    if (saved !== null) musicMuted = saved !== 'true';
+    ambientMusicCheckbox.checked = !musicMuted;
+  } catch {}
+  ambientMusicCheckbox.onchange = () => {
+    const shouldEnable = ambientMusicCheckbox.checked;
+    if (musicMuted === shouldEnable) toggleMusic();
+  };
 }
 
 function connect(name) {
@@ -3645,8 +3661,10 @@ function connect(name) {
           // Handle game mode switch
           if (msg.gameMode && msg.gameMode !== currentGameMode) {
             currentGameMode = msg.gameMode;
-            // Create new balls for the game mode
             balls = createBalls(balls);
+            document.querySelectorAll('.gameMode-btn').forEach(btn => {
+              btn.classList.toggle('sel', btn.dataset.mode === currentGameMode);
+            });
           }
           
           if (currentRoom === 'kuub') {
@@ -3707,15 +3725,22 @@ function connect(name) {
             });
           }
 
-          if (msg.music) {
-            document.getElementById('musicBtn').style.display = 'block';
-            startMusic(msg.music);
-          }
+          document.getElementById('musicBtn').style.display = 'block';
+          document.getElementById('musicBtn').textContent = musicMuted ? '🔇' : '🔊';
+          startMusic(msg.music);
           
           // Enable cue ball placement mode if indicated
           if (msg.cuePlacementMode) {
-            cuePlacementMode = true;
-            if (cueTargetMesh) cueTargetMesh.visible = true;
+            cuePlacementMode = msg.cuePlacementOwner === null || msg.cuePlacementOwner === myId;
+            const cueBall = balls.find(b => b.num === 0);
+            if (cuePlacementMode && cueBall) {
+              topViewTargetX = cueBall.target.pos.x;
+              topViewTargetZ = cueBall.target.pos.z;
+              lastSentCueX = topViewTargetX;
+              lastSentCueZ = topViewTargetZ;
+            }
+            if (cueTargetMesh) cueTargetMesh.visible = cuePlacementMode;
+            if (cuePlacementMode) toast('📍 Ball in hand - position the cue ball');
           }
           
           updateBrushHud(); updateStatus(); updateSwatches();
@@ -3883,11 +3908,18 @@ function connect(name) {
           }
           
           if (!u.pos || typeof u.pos.x !== 'number') return;
-          
+
           // Validate position values
           const posX = Math.max(Math.min(u.pos.x, ROOM.halfW), -ROOM.halfW);
           const posY = Math.max(u.pos.y, 0);
           const posZ = Math.max(Math.min(u.pos.z, ROOM.halfD), -ROOM.halfD);
+
+          if (b.num === 0 && cuePlacementMode && b.target.vel.lengthSq() < 0.01) {
+            topViewTargetX = posX;
+            topViewTargetZ = posZ;
+            lastSentCueX = topViewTargetX;
+            lastSentCueZ = topViewTargetZ;
+          }
           
           const dist2 = b.target.pos.distanceToSquared(u.pos);
           if (b.target.vel.lengthSq() > 1.0 && dist2 < 16.0) {
@@ -3915,15 +3947,37 @@ function connect(name) {
         playKickSfx(msg.x, msg.y, msg.z, msg.p);
         break;
       case 'cuePlacementMode': {
-        cuePlacementMode = msg.enabled || false;
+        cuePlacementMode = !!msg.enabled && (msg.ownerId == null || msg.ownerId === myId);
         if (cueTargetMesh) {
           cueTargetMesh.visible = cuePlacementMode && currentRoom === 'ball';
         }
         if (cuePlacementMode) {
-          toast('📍 Position the cue ball for the break');
+          toast(msg.ownerId === myId ? '📍 Ball in hand - position the cue ball' : '📍 Cue ball is being placed');
         }
         break;
       }
+      case 'gameMode':
+        if (!['9ball', '8ball'].includes(msg.mode)) break;
+        if (currentGameMode !== msg.mode || balls.length !== msg.balls?.length) {
+          currentGameMode = msg.mode;
+          balls = createBalls(balls);
+        }
+        document.querySelectorAll('.gameMode-btn').forEach(btn => {
+          btn.classList.toggle('sel', btn.dataset.mode === currentGameMode);
+        });
+        const rackButton = document.getElementById('resetRackBtn');
+        if (rackButton) rackButton.textContent = `RE-RACK ${currentGameMode === '8ball' ? '8-BALL' : '9-BALL'}`;
+        if (Array.isArray(msg.balls)) {
+          msg.balls.forEach(u => {
+            const b = balls[u.i];
+            if (!b || !u.pos) return;
+            b.target.pos.set(u.pos.x, u.pos.y, u.pos.z);
+            b.target.vel.set(u.vel?.x || 0, u.vel?.y || 0, u.vel?.z || 0);
+            b.mesh.position.copy(b.target.pos);
+            b.mesh.visible = currentRoom === 'ball' && !u.removed;
+          });
+        }
+        break;
       case 'kuubState': {
         updateKuubBlocks(msg.blocks);
         const alertEl = document.getElementById('shroomDownAlert');
@@ -4548,12 +4602,7 @@ function initApp() {
     if (resetRackBtn) resetRackBtn.textContent = `RE-RACK ${gameLabel.toUpperCase()}`;
   };
   
-  // Hook into game mode changes
-  const originalCreateBalls = createBalls;
-  window.createBalls = function() {
-    updateResetRackBtnText();
-    return originalCreateBalls.call(this);
-  };
+  updateResetRackBtnText();
   
   refreshSplashAvatar();
 }

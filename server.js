@@ -52,7 +52,7 @@ const paintFd = fs.openSync(paintFile, 'a');
 
 
 
-const NINE_BALL_CONFIG = [
+const BALL_CONFIG = [
   { num: 0, color: '#ffffff', cue: true },
   { num: 1, color: '#ffe900' },
   { num: 2, color: '#0066ff' },
@@ -63,9 +63,41 @@ const NINE_BALL_CONFIG = [
   { num: 7, color: '#880000' },
   { num: 8, color: '#171717', stripe: true },
   { num: 9, color: '#ffe900', stripe: true },
+  { num: 10, color: '#0066ff', stripe: true },
+  { num: 11, color: '#ff3131', stripe: true },
+  { num: 12, color: '#9933ff', stripe: true },
+  { num: 13, color: '#ff6600', stripe: true },
+  { num: 14, color: '#00cc44', stripe: true },
+  { num: 15, color: '#880000', stripe: true },
 ];
 
 let balls = [];
+let currentGameMode = '9ball';
+let cuePlacementOwner = null;
+
+function resetBallRack() {
+  if (currentGameMode === '8ball') {
+    reset8BallRack();
+  } else {
+    reset9BallRack();
+  }
+  cuePlacementOwner = null;
+}
+
+function createServerBall(num, i, x, z) {
+  const cfg = BALL_CONFIG.find(c => c.num === num);
+  return {
+    i,
+    num: cfg.num,
+    color: cfg.color,
+    stripe: !!cfg.stripe,
+    cue: !!cfg.cue,
+    pos: { x, y: BALL_RADIUS, z },
+    vel: { x: 0, y: 0, z: 0 },
+    awake: false,
+    removed: false
+  };
+}
 
 function reset9BallRack() {
   const D = BALL_RADIUS * Math.sqrt(3) * 1.002; // Tighter, mathematically precise interlocking row spacing
@@ -89,22 +121,40 @@ function reset9BallRack() {
   // Number map maps array index -> physical ball number
   // Index 5 is Row 3 Center. That must be the 9-ball.
   const nums = [0, 1, 2, 3, 4, 9, 5, 6, 7, 8];
-  balls = nums.map((num, i) => {
-    const cfg = NINE_BALL_CONFIG.find(c => c.num === num);
-    return {
-      i,
-      num: cfg.num,
-      color: cfg.color,
-      stripe: !!cfg.stripe,
-      cue: !!cfg.cue,
-      pos: { x: cluster[i].x, y: BALL_RADIUS, z: cluster[i].z },
-      vel: { x: 0, y: 0, z: 0 },
-      awake: false,
-      removed: false
-    };
-  });
+  balls = nums.map((num, i) => createServerBall(num, i, cluster[i].x, cluster[i].z));
 }
-reset9BallRack();
+
+function reset8BallRack() {
+  const spacingX = BALL_RADIUS * 2.004;
+  const spacingZ = BALL_RADIUS * Math.sqrt(3) * 1.002;
+  const apexZ = -1.12;
+  const rows = [];
+
+  for (let row = 0; row < 5; row++) {
+    for (let col = 0; col <= row; col++) {
+      rows.push({
+        x: (col - row / 2) * spacingX,
+        z: apexZ + row * spacingZ
+      });
+    }
+  }
+
+  const rackNumbers = [1, 9, 2, 10, 8, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15];
+  balls = [
+    createServerBall(0, 0, 0, -12.4),
+    ...rows.map((position, i) => createServerBall(rackNumbers[i], i + 1, position.x, position.z))
+  ];
+}
+resetBallRack();
+
+function serializeBalls() {
+  return balls.map(b => ({
+    i: b.i,
+    pos: b.pos,
+    vel: b.vel,
+    removed: b.removed
+  }));
+}
 
 const ANNEX = { minX: -ROOM.halfW - 3.4, minZ: ROOM.halfD - 3.4, maxZ: ROOM.halfD };
 
@@ -408,20 +458,25 @@ function stepBall(b, events) {
       if (b.num === 0) {
         broadcast({ t: 'toast', message: `⚠️ ${shooter} Scratched! Cue Ball pocketed!` }, null, 'ball');
         setTimeout(() => {
+          if (!balls.includes(b) || b.num !== 0) return;
           b.pos.x = 0;
           b.pos.z = -12.4;
           b.pos.y = BALL_RADIUS;
           b.vel.x = b.vel.y = b.vel.z = 0;
           b.removed = false;
           b.awake = false;
+          cuePlacementOwner = b.lastShooterId ?? null;
           b.lastShooterName = null;
+          b.lastShooterId = null;
+          broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: cuePlacementOwner }, null, 'ball');
           broadcast({ t: 'balls', b: [{ i: b.i, pos: b.pos, vel: b.vel, removed: b.removed }] }, null, 'ball');
         }, 1500);
-      } else if (b.num === 9) {
-        broadcast({ t: 'toast', message: `🎉 ${shooter} SUNK THE 9-BALL! GAME OVER - RACK COMPLETE!` }, null, 'ball');
+      } else if ((currentGameMode === '9ball' && b.num === 9) || (currentGameMode === '8ball' && b.num === 8)) {
+        const ballLabel = currentGameMode === '8ball' ? '8-BALL' : '9-BALL';
+        broadcast({ t: 'toast', message: `🎉 ${shooter} SUNK THE ${ballLabel}! GAME OVER - RACK COMPLETE!` }, null, 'ball');
         setTimeout(() => {
-          reset9BallRack();
-          broadcast({ t: 'balls', b: balls.map(b => ({ i: b.i, pos: b.pos, vel: b.vel, removed: b.removed })) }, null, 'ball');
+          resetBallRack();
+          broadcast({ t: 'gameMode', mode: currentGameMode, balls: serializeBalls() }, null, 'ball');
         }, 4000);
       } else {
         broadcast({ t: 'toast', message: `🎱 ${shooter} pocketed the ${b.num}-ball!` }, null, 'ball');
@@ -471,6 +526,8 @@ function collideBalls(a, b, events) {
   if (vn > 0) {
     if (a.lastShooterName && !b.lastShooterName) b.lastShooterName = a.lastShooterName;
     if (b.lastShooterName && !a.lastShooterName) a.lastShooterName = b.lastShooterName;
+    if (a.lastShooterId != null && b.lastShooterId == null) b.lastShooterId = a.lastShooterId;
+    if (b.lastShooterId != null && a.lastShooterId == null) a.lastShooterId = b.lastShooterId;
 
     const e = 0.985; // Phenolic resin elasticity
     const Jn = vn * (1 + e) * 0.5;
@@ -601,7 +658,7 @@ setInterval(() => {
   }
 
   if (moved.size) {
-    broadcast({ t: 'balls', b: [...moved].map(b => ({ i: b.i, pos: b.pos, vel: b.vel })) }, null, 'ball');
+    broadcast({ t: 'balls', b: [...moved].map(b => ({ i: b.i, pos: b.pos, vel: b.vel, removed: b.removed })) }, null, 'ball');
   }
   if (events.length) broadcast({ t: 'bounce', e: events.slice(0, 10) });
 
@@ -844,6 +901,10 @@ wss.on('connection', (ws) => {
       const color = NEON_COLORS[id % NEON_COLORS.length];
       const angle = Math.random() * Math.PI * 2;
       const roomName = msg.room === 'kuub' ? 'kuub' : 'ball';
+      if (players.size === 0 && ['9ball', '8ball'].includes(msg.gameMode) && currentGameMode !== msg.gameMode) {
+        currentGameMode = msg.gameMode;
+        resetBallRack();
+      }
       const player = {
         id, name, color, ws,
         room: roomName,
@@ -871,6 +932,10 @@ wss.on('connection', (ws) => {
         music: musicUrl ? { url: musicUrl, elapsed: (Date.now() - musicStart) / 1000 } : null,
         room: ROOM,
         frog: frog,
+        gameMode: currentGameMode,
+        balls: roomName === 'ball' ? serializeBalls() : undefined,
+        cuePlacementMode: cuePlacementOwner !== null,
+        cuePlacementOwner,
         kuubBlocks: roomName === 'kuub' ? kuubBlocks : undefined,
       });
       broadcast({ t: 'playerJoined', id, name, color, hat: player.hat, pos: player.pos, ry: player.ry, avatar: player.avatar, room: roomName }, id, roomName);
@@ -953,6 +1018,10 @@ wss.on('connection', (ws) => {
           music: musicUrl ? { url: musicUrl, elapsed: (Date.now() - musicStart) / 1000 } : null,
           room: ROOM,
           frog: frog,
+          gameMode: currentGameMode,
+          balls: targetRoom === 'ball' ? serializeBalls() : undefined,
+          cuePlacementMode: cuePlacementOwner !== null,
+          cuePlacementOwner,
           kuubBlocks: targetRoom === 'kuub' ? kuubBlocks : undefined,
         });
         broadcast({ t: 'playerJoined', id, name: p.name, color: p.color, pos: p.pos, ry: p.ry, avatar: p.avatar, room: targetRoom }, id, targetRoom);
@@ -980,9 +1049,57 @@ wss.on('connection', (ws) => {
       }
       case 'resetRack': {
         if (p.room !== 'ball') break;
-        reset9BallRack();
-        broadcast({ t: 'balls', b: balls.map(b => ({ i: b.i, pos: b.pos, vel: b.vel, removed: b.removed })) }, null, 'ball');
-        broadcast({ t: 'toast', message: '🎱 9-Ball Rack Reset!' }, null, 'ball');
+        resetBallRack();
+        broadcast({ t: 'gameMode', mode: currentGameMode, balls: serializeBalls() }, null, 'ball');
+        broadcast({ t: 'toast', message: `🎱 ${currentGameMode === '8ball' ? '8-Ball' : '9-Ball'} Rack Reset!` }, null, 'ball');
+        break;
+      }
+      case 'setGameMode': {
+        if (p.room !== 'ball' || !['9ball', '8ball'].includes(msg.mode)) break;
+        currentGameMode = msg.mode;
+        resetBallRack();
+        broadcast({ t: 'gameMode', mode: currentGameMode, balls: serializeBalls() }, null, 'ball');
+        broadcast({ t: 'toast', message: `🎱 ${currentGameMode === '8ball' ? '8-Ball' : '9-Ball'} selected` }, null, 'ball');
+        break;
+      }
+      case 'placeCue':
+      case 'repositionCue': {
+        if (p.room !== 'ball' || (cuePlacementOwner !== null && cuePlacementOwner !== p.id)) break;
+        const cueBall = balls.find(b => b.num === 0 && !b.removed);
+        if (!cueBall) break;
+        const x = Number(msg.pos?.x ?? msg.x);
+        const z = Number(msg.pos?.z ?? msg.z);
+        if (!Number.isFinite(x) || !Number.isFinite(z)) break;
+        const previousX = cueBall.pos.x;
+        const previousZ = cueBall.pos.z;
+        cueBall.pos.x = Math.max(-8.625, Math.min(8.625, x));
+        cueBall.pos.z = Math.max(-14.625, Math.min(14.625, z));
+        const overlapsBall = balls.some(other => {
+          if (other === cueBall || other.removed) return false;
+          const dx = other.pos.x - cueBall.pos.x;
+          const dz = other.pos.z - cueBall.pos.z;
+          return dx * dx + dz * dz < (BALL_RADIUS * 2.05) ** 2;
+        });
+        const overlapsPocket = POCKETS.some(pocket => {
+          const dx = pocket.x - cueBall.pos.x;
+          const dz = pocket.z - cueBall.pos.z;
+          return dx * dx + dz * dz < 1.1 ** 2;
+        });
+        if (overlapsBall || overlapsPocket) {
+          cueBall.pos.x = previousX;
+          cueBall.pos.z = previousZ;
+          send(ws, { t: 'toast', message: '⚠️ Choose an open spot on the table' });
+          send(ws, { t: 'balls', b: [{ i: cueBall.i, pos: cueBall.pos, vel: cueBall.vel, removed: false }] });
+          break;
+        }
+        cueBall.pos.y = BALL_RADIUS;
+        cueBall.vel.x = cueBall.vel.y = cueBall.vel.z = 0;
+        cueBall.awake = false;
+        if (msg.t === 'placeCue') {
+          cuePlacementOwner = null;
+          broadcast({ t: 'cuePlacementMode', enabled: false }, null, 'ball');
+        }
+        broadcast({ t: 'balls', b: [{ i: cueBall.i, pos: cueBall.pos, vel: cueBall.vel, removed: false }] }, null, 'ball');
         break;
       }
       case 'toss': {
@@ -1101,10 +1218,15 @@ wss.on('connection', (ws) => {
 
       case 'kickCue': {
         if (p.room !== 'ball') break;
+        if (cuePlacementOwner !== null && cuePlacementOwner !== p.id) break;
         const cueBall = balls.find(b => b.num === 0 && !b.removed);
         if (cueBall) {
-          const targetX = Number(msg.target?.x) || 0;
-          const targetZ = Number(msg.target?.z) || -2.0;
+          cuePlacementOwner = null;
+          broadcast({ t: 'cuePlacementMode', enabled: false }, null, 'ball');
+          const parsedTargetX = Number(msg.target?.x);
+          const parsedTargetZ = Number(msg.target?.z);
+          const targetX = Number.isFinite(parsedTargetX) ? parsedTargetX : 0;
+          const targetZ = Number.isFinite(parsedTargetZ) ? parsedTargetZ : -2.0;
           const dx = targetX - cueBall.pos.x;
           const dz = targetZ - cueBall.pos.z;
           const dist = Math.hypot(dx, dz) || 1;
@@ -1113,6 +1235,8 @@ wss.on('connection', (ws) => {
           cueBall.vel.x = (dx / dist) * speed;
           cueBall.vel.z = (dz / dist) * speed;
           cueBall.lastShooterName = p.name; // Track shooter name!
+          cueBall.lastShooterId = p.id;
+          cuePlacementOwner = null;
           cueBall.awake = true;
 
           broadcast({ t: 'balls', b: [{ i: cueBall.i, pos: cueBall.pos, vel: cueBall.vel }] }, null, 'ball');
