@@ -2709,6 +2709,25 @@ function updateTopViewTargetFromScreen(clientX, clientY) {
   }
 }
 
+function updateCueTargetFromScreen(clientX, clientY) {
+  if ((viewMode !== 2 && cameraMode !== 3) || !joined || !cueTargetMesh) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  const mouse = new THREE.Vector2(
+    ((clientX - rect.left) / rect.width) * 2 - 1,
+    -((clientY - rect.top) / rect.height) * 2 + 1
+  );
+  const raycaster = new THREE.Raycaster();
+  raycaster.setFromCamera(mouse, camera);
+
+  const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const hitPoint = new THREE.Vector3();
+  if (raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
+    const x = Math.max(-ROOM.halfW, Math.min(ROOM.halfW, hitPoint.x));
+    const z = Math.max(-ROOM.halfD, Math.min(ROOM.halfD, hitPoint.z));
+    cueTargetMesh.position.set(x, 0.02, z);
+  }
+}
+
 function handleCuePlacementClick(clientX, clientY) {
   if (!cuePlacementMode || currentRoom !== 'ball') return;
   
@@ -2731,6 +2750,7 @@ function handleCuePlacementClick(clientX, clientY) {
       cueBall.mesh.position.copy(cueBall.target.pos);
       cueBall.target.vel.set(0, 0, 0);
       wsSend({ t: 'placeCue', pos: { x: newX, z: newZ } });
+      if (cueTargetMesh) cueTargetMesh.visible = false;
       toast('✅ Cue ball placed - ready to shoot!');
     }
   }
@@ -2738,8 +2758,10 @@ function handleCuePlacementClick(clientX, clientY) {
 
 addEventListener('mousemove', e => {
   if ((viewMode === 2 || cameraMode === 3) && joined) {
-    if (!cuePlacementMode) {
-      return;
+    if (cuePlacementMode && currentRoom === 'ball') {
+      // Show cue target position as mouse moves
+      updateCueTargetFromScreen(e.clientX, e.clientY);
+      if (cueTargetMesh) cueTargetMesh.visible = true;
     }
     return;
   }
@@ -2763,9 +2785,16 @@ renderer.domElement.addEventListener('touchstart', e => {
   if (!e.touches || !e.touches[0]) return;
   const touch = e.touches[0];
   
-  // Handle top view movement and placement
+  // Handle top view - in cue placement mode, show cue target; otherwise show normal target
   if ((viewMode === 2 || cameraMode === 3) && joined) {
-    updateTopViewTargetFromScreen(touch.clientX, touch.clientY);
+    if (cuePlacementMode && currentRoom === 'ball') {
+      // In cue placement mode: update cue ball target position
+      updateCueTargetFromScreen(touch.clientX, touch.clientY);
+      if (cueTargetMesh) cueTargetMesh.visible = true;
+    } else {
+      // Normal aim mode: update player aim target
+      updateTopViewTargetFromScreen(touch.clientX, touch.clientY);
+    }
   }
 }, { passive: false });
 
@@ -2775,28 +2804,37 @@ renderer.domElement.addEventListener('touchmove', e => {
   
   // Handle top view movement and placement dragging
   if ((viewMode === 2 || cameraMode === 3) && joined) {
-    // Cue placement always enabled - no auto-enable logic needed
-    if (currentRoom === 'ball') {
-      cuePlacementMode = true;
+    if (cuePlacementMode && currentRoom === 'ball') {
+      // In cue placement mode: drag shows where cue ball will be placed
+      e.preventDefault();
+      updateCueTargetFromScreen(touch.clientX, touch.clientY);
       if (cueTargetMesh) cueTargetMesh.visible = true;
+    } else {
+      // Normal aim mode: drag updates player aim direction
+      e.preventDefault();
+      updateTopViewTargetFromScreen(touch.clientX, touch.clientY);
     }
-    
-    e.preventDefault();
-    updateTopViewTargetFromScreen(touch.clientX, touch.clientY);
   }
 }, { passive: false });
 
 renderer.domElement.addEventListener('touchend', e => {
   // Handle cue placement on touch end in top view
-  if (cuePlacementMode && (viewMode === 2 || cameraMode === 3) && e.changedTouches && e.changedTouches[0]) {
+  if (!touchStartedOnButton && cuePlacementMode && (viewMode === 2 || cameraMode === 3) && e.changedTouches && e.changedTouches[0]) {
     const touch = e.changedTouches[0];
     handleCuePlacementClick(touch.clientX, touch.clientY);
-    return;
   }
+  touchStartedOnButton = false; // Reset flag for next touch
 }, { passive: true });
 
 renderer.domElement.addEventListener('mousedown', e => {
-  if ((viewMode === 2 || cameraMode === 3) && joined) updateTopViewTargetFromScreen(e.clientX, e.clientY);
+  if ((viewMode === 2 || cameraMode === 3) && joined) {
+    if (cuePlacementMode && currentRoom === 'ball') {
+      updateCueTargetFromScreen(e.clientX, e.clientY);
+      if (cueTargetMesh) cueTargetMesh.visible = true;
+    } else {
+      updateTopViewTargetFromScreen(e.clientX, e.clientY);
+    }
+  }
 });
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 renderer.domElement.addEventListener('mousedown', e => {
@@ -2943,6 +2981,7 @@ function releaseThrow() {
 }
 
 let cuePlacementMode = true; // Always enabled - no conditions
+let touchStartedOnButton = false; // Track if touch started on a UI button
 
 function toggleCuePlacement() {
   if (currentRoom !== 'ball') return;
@@ -3155,11 +3194,15 @@ function setupTouch() {
 
   document.getElementById('kickBtn')?.addEventListener('touchstart', e => {
     e.preventDefault();
+    e.stopPropagation();
+    touchStartedOnButton = true;
     tryKick();
   }, { passive: false });
 
   document.getElementById('cuePlacementBtn')?.addEventListener('touchstart', e => {
     e.preventDefault();
+    e.stopPropagation();
+    touchStartedOnButton = true;
     toggleCuePlacement();
   }, { passive: false });
 
@@ -3167,6 +3210,8 @@ function setupTouch() {
   if (jumpBtn) {
     jumpBtn.addEventListener('touchstart', e => {
       e.preventDefault();
+      e.stopPropagation();
+      touchStartedOnButton = true;
       cycleViewMode();
       jumpBtn.blur();
       renderer.domElement.focus();
@@ -3181,11 +3226,15 @@ function setupTouch() {
 
   document.getElementById('grabBtn')?.addEventListener('touchstart', e => {
     e.preventDefault();
+    e.stopPropagation();
+    touchStartedOnButton = true;
     handleGrabBtnClick();
   }, { passive: false });
 
   document.getElementById('dropAudioBtn')?.addEventListener('touchstart', e => {
     e.preventDefault();
+    e.stopPropagation();
+    touchStartedOnButton = true;
     dropAudioBubble();
   }, { passive: false });
 
