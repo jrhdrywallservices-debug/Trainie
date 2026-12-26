@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.272";
+    content: "v1.0.273";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1681,6 +1681,14 @@ function getMusicAudio() {
     musicAudio.volume = 0.32;
   }
   return musicAudio;
+}
+
+function primeBackgroundMusic() {
+  if (musicMuted) return;
+  const audio = getMusicAudio();
+  audio.play().catch(error => {
+    console.warn('Background music could not be unlocked:', error);
+  });
 }
 
 function startBackgroundMusic() {
@@ -4469,12 +4477,7 @@ function initApp() {
 
   const joinBtn = document.getElementById('joinBtn');
   if (joinBtn) {
-    joinBtn.onclick = join;
     joinBtn.addEventListener('click', join);
-    joinBtn.addEventListener('touchend', e => {
-      e.preventDefault();
-      join();
-    });
   }
   const nameInput = document.getElementById('nameInput');
   if (nameInput) nameInput.onkeydown = e => { if (e.key === 'Enter') join(); };
@@ -4533,15 +4536,7 @@ function join() {
     renderer.domElement.requestPointerLock?.().catch(() => {});
   } catch {}
 
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (AC) {
-      const ctx = new AC();
-      if (ctx.state === 'suspended') ctx.resume();
-    }
-  } catch (e) {
-    console.warn('[Rumpus] AudioContext warning:', e);
-  }
+  primeBackgroundMusic();
   connect(name);
 }
 

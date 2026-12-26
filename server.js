@@ -12,8 +12,8 @@ const BALL_RADIUS = 0.45;
 const CUSHION = {
   innerHalfW: 9.075,
   innerHalfD: 15.075,
-  pocketOpeningRadius: 1.8,
-  cornerPocketOpeningRadius: 2.15,
+  pocketOpeningRadius: 1.2,
+  cornerPocketOpeningRadius: 1.5,
   outerHalfW: ROOM.halfW + BALL_RADIUS + 0.5,
   outerHalfD: ROOM.halfD + BALL_RADIUS + 0.5
 };
@@ -103,7 +103,7 @@ function createServerBall(num, i, x, z) {
 function reset9BallRack() {
   const D = BALL_RADIUS * Math.sqrt(3) * 1.002; // Tighter, mathematically precise interlocking row spacing
   const R = BALL_RADIUS * 1.002;                // Minimal horizontal clearance for skin-tight racking
-  const Z0 = 8;
+  const Z0 = 7.2;
 
   // Diamond-shaped 9-Ball rack setup
   const cluster = [
@@ -128,7 +128,7 @@ function reset9BallRack() {
 function reset8BallRack() {
   const spacingX = BALL_RADIUS * 2.004;
   const spacingZ = BALL_RADIUS * Math.sqrt(3) * 1.002;
-  const apexZ = 8;
+  const apexZ = 7.2;
   const rows = [];
 
   for (let row = 0; row < 5; row++) {
@@ -350,23 +350,23 @@ const GROUND_FRICTION_PER_TICK = 0.988;
 const PHYSICS_SUBSTEPS = 3;
 const DT = 1 / 30 / PHYSICS_SUBSTEPS;
 
-function isInPocketOpening(b) {
+function isInPocketOpening(b, axis) {
   return POCKETS.some(p => {
-    const dx = b.pos.x - p.x;
-    const dz = b.pos.z - p.z;
     const radius = p.corner ? CUSHION.cornerPocketOpeningRadius : CUSHION.pocketOpeningRadius;
-    const radius2 = radius ** 2;
-    return dx * dx + dz * dz < radius2;
+    if (axis === 'x') {
+      if (!p.corner && p.x === 0) return false;
+      return Math.abs(b.pos.z - p.z) < radius;
+    }
+    return p.corner && Math.abs(b.pos.x - p.x) < radius;
   });
 }
 
 function resolveCushionCollision(b, events) {
   const limX = CUSHION.innerHalfW - BALL_RADIUS;
   const limZ = CUSHION.innerHalfD - BALL_RADIUS;
-  const pocketOpening = isInPocketOpening(b);
   let impact = 0;
 
-  if (!pocketOpening) {
+  if (!isInPocketOpening(b, 'x')) {
     if (b.pos.x > limX) {
       b.pos.x = limX;
       impact = Math.max(impact, Math.abs(b.vel.x));
@@ -378,7 +378,17 @@ function resolveCushionCollision(b, events) {
       b.vel.x = Math.abs(b.vel.x) * CUSHION_RESTITUTION;
       b.vel.z *= CUSHION_TANGENTIAL_RETENTION;
     }
+  } else if (b.pos.x > CUSHION.outerHalfW) {
+    b.pos.x = CUSHION.outerHalfW;
+    impact = Math.max(impact, Math.abs(b.vel.x));
+    b.vel.x = -Math.abs(b.vel.x) * CUSHION_RESTITUTION;
+  } else if (b.pos.x < -CUSHION.outerHalfW) {
+    b.pos.x = -CUSHION.outerHalfW;
+    impact = Math.max(impact, Math.abs(b.vel.x));
+    b.vel.x = Math.abs(b.vel.x) * CUSHION_RESTITUTION;
+  }
 
+  if (!isInPocketOpening(b, 'z')) {
     if (b.pos.z > limZ) {
       b.pos.z = limZ;
       impact = Math.max(impact, Math.abs(b.vel.z));
@@ -390,27 +400,14 @@ function resolveCushionCollision(b, events) {
       b.vel.z = Math.abs(b.vel.z) * CUSHION_RESTITUTION;
       b.vel.x *= CUSHION_TANGENTIAL_RETENTION;
     }
-  } else {
-    // A missed pocket still must not escape through the room boundary.
-    if (b.pos.x > CUSHION.outerHalfW) {
-      b.pos.x = CUSHION.outerHalfW;
-      impact = Math.max(impact, Math.abs(b.vel.x));
-      b.vel.x = -Math.abs(b.vel.x) * CUSHION_RESTITUTION;
-    } else if (b.pos.x < -CUSHION.outerHalfW) {
-      b.pos.x = -CUSHION.outerHalfW;
-      impact = Math.max(impact, Math.abs(b.vel.x));
-      b.vel.x = Math.abs(b.vel.x) * CUSHION_RESTITUTION;
-    }
-
-    if (b.pos.z > CUSHION.outerHalfD) {
-      b.pos.z = CUSHION.outerHalfD;
-      impact = Math.max(impact, Math.abs(b.vel.z));
-      b.vel.z = -Math.abs(b.vel.z) * CUSHION_RESTITUTION;
-    } else if (b.pos.z < -CUSHION.outerHalfD) {
-      b.pos.z = -CUSHION.outerHalfD;
-      impact = Math.max(impact, Math.abs(b.vel.z));
-      b.vel.z = Math.abs(b.vel.z) * CUSHION_RESTITUTION;
-    }
+  } else if (b.pos.z > CUSHION.outerHalfD) {
+    b.pos.z = CUSHION.outerHalfD;
+    impact = Math.max(impact, Math.abs(b.vel.z));
+    b.vel.z = -Math.abs(b.vel.z) * CUSHION_RESTITUTION;
+  } else if (b.pos.z < -CUSHION.outerHalfD) {
+    b.pos.z = -CUSHION.outerHalfD;
+    impact = Math.max(impact, Math.abs(b.vel.z));
+    b.vel.z = Math.abs(b.vel.z) * CUSHION_RESTITUTION;
   }
 
   if (impact > 2.0) {
