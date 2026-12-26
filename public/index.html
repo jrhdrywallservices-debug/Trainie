@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.275";
+    content: "v1.0.276";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1678,11 +1678,15 @@ const MUSIC_TRACKS = [
 let musicAudio = null;
 let musicMuted = false;
 let musicTrackIndex = 0;
+let musicPlaybackRequested = false;
 
 function playNextMusicTrack() {
+  if (musicMuted || !musicPlaybackRequested) return;
   musicTrackIndex = (musicTrackIndex + 1) % MUSIC_TRACKS.length;
   const audio = getMusicAudio();
   audio.src = MUSIC_TRACKS[musicTrackIndex];
+  audio.load();
+  audio.muted = false;
   audio.play().catch(error => {
     console.warn('Next background track could not start:', error);
   });
@@ -1694,22 +1698,34 @@ function getMusicAudio() {
     musicAudio.loop = false;
     musicAudio.preload = 'metadata';
     musicAudio.volume = 0.32;
+    musicAudio.playsInline = true;
     musicAudio.addEventListener('ended', playNextMusicTrack);
+    musicAudio.addEventListener('error', () => {
+      if (musicPlaybackRequested && !musicMuted) playNextMusicTrack();
+    });
   }
   return musicAudio;
 }
 
 function primeBackgroundMusic() {
   if (musicMuted) return;
+  musicPlaybackRequested = true;
   const audio = getMusicAudio();
-  audio.play().catch(error => {
+  audio.muted = true;
+  audio.play().then(() => {
+    audio.muted = false;
+    audio.volume = 0.32;
+  }).catch(error => {
+    audio.muted = false;
     console.warn('Background music could not be unlocked:', error);
   });
 }
 
 function startBackgroundMusic() {
-  if (musicMuted || !joined) return;
+  if (musicMuted) return;
+  musicPlaybackRequested = true;
   const audio = getMusicAudio();
+  audio.muted = false;
   audio.play().catch(error => {
     console.warn('Background music could not start:', error);
   });
@@ -1719,6 +1735,7 @@ function stopBackgroundMusic() {
   if (!musicAudio) return;
   musicAudio.pause();
   musicAudio.currentTime = 0;
+  musicPlaybackRequested = false;
   musicTrackIndex = 0;
   musicAudio.src = MUSIC_TRACKS[musicTrackIndex];
 }
@@ -1734,9 +1751,10 @@ function stopMusic() {
 function toggleMusic() {
   musicMuted = !musicMuted;
   if (musicMuted) {
+    musicPlaybackRequested = false;
     if (musicAudio) musicAudio.pause();
   } else {
-    startBackgroundMusic();
+    primeBackgroundMusic();
   }
   const btn = document.getElementById('musicBtn');
   if (btn) btn.textContent = musicMuted ? '🔇' : '🔊';
@@ -4495,10 +4513,16 @@ function initApp() {
 
   const joinBtn = document.getElementById('joinBtn');
   if (joinBtn) {
+    joinBtn.addEventListener('pointerdown', primeBackgroundMusic);
     joinBtn.addEventListener('click', join);
   }
   const nameInput = document.getElementById('nameInput');
-  if (nameInput) nameInput.onkeydown = e => { if (e.key === 'Enter') join(); };
+  if (nameInput) nameInput.onkeydown = e => {
+    if (e.key === 'Enter') {
+      primeBackgroundMusic();
+      join();
+    }
+  };
   const startContestBtn = document.getElementById('startContestBtn');
   if (startContestBtn) startContestBtn.onclick = () => {
     wsSend({ t: 'startContest' });
