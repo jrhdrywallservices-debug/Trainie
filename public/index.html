@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.296";
+    content: "v1.0.297";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2751,6 +2751,7 @@ function handleCuePlacementClick(clientX, clientY) {
       cueBall.target.vel.set(0, 0, 0);
       wsSend({ t: 'placeCue', pos: { x: newX, z: newZ } });
       if (cueTargetMesh) cueTargetMesh.visible = false;
+      cuePlacementMode = false; // Exit placement mode after placing
       toast('✅ Cue ball placed - ready to shoot!');
     }
   }
@@ -2980,20 +2981,27 @@ function releaseThrow() {
   playKickSfx(pos.x, pos.y, pos.z, 15);
 }
 
-let cuePlacementMode = true; // Always enabled - no conditions
+let cuePlacementMode = false; // Starts disabled, toggled by button
 let touchStartedOnButton = false; // Track if touch started on a UI button
 
 function toggleCuePlacement() {
   if (currentRoom !== 'ball') return;
   
-  // Initialize cue target at current cue ball position
-  const cueBall = balls.find(b => b.num === 0);
-  if (cueBall && cueTargetMesh) {
-    cueTargetMesh.position.copy(cueBall.mesh.position);
-    cueTargetMesh.visible = true;
-  }
+  cuePlacementMode = !cuePlacementMode;
   
-  toast('⚪ Cue placement - tap to place');
+  if (cuePlacementMode) {
+    // Entering placement mode - initialize target at current cue ball position
+    const cueBall = balls.find(b => b.num === 0);
+    if (cueBall && cueTargetMesh) {
+      cueTargetMesh.position.copy(cueBall.mesh.position);
+      cueTargetMesh.visible = true;
+    }
+    toast('⚪ Placement mode - drag to position, tap to place');
+  } else {
+    // Exiting placement mode
+    if (cueTargetMesh) cueTargetMesh.visible = false;
+    toast('✅ Placement done - ready to shoot!');
+  }
 }
 
 function tryKick() {
