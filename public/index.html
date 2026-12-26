@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.303";
+    content: "v1.0.304";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2774,13 +2774,7 @@ renderer.domElement.addEventListener('touchmove', e => {
   const touch = e.touches[0];
   
   // Handle top view movement and placement dragging
-  if ((viewMode === 2 || cameraMode === 3) && joined) {
-    // Cue placement always enabled - no auto-enable logic needed
-    if (currentRoom === 'ball') {
-      cuePlacementMode = true;
-      if (cueTargetMesh) cueTargetMesh.visible = true;
-    }
-    
+  if ((viewMode === 2 || cameraMode === 3) && joined && currentRoom === 'ball' && cuePlacementMode) {
     e.preventDefault();
     updateTopViewTargetFromScreen(touch.clientX, touch.clientY);
   }
@@ -2942,7 +2936,7 @@ function releaseThrow() {
   playKickSfx(pos.x, pos.y, pos.z, 15);
 }
 
-let cuePlacementMode = true; // Always enabled - no conditions
+let cuePlacementMode = false; // Will be set by server on init
 
 function toggleCuePlacement() {
   if (currentRoom !== 'ball') return;
@@ -3703,9 +3697,9 @@ function connect(name) {
           document.getElementById('musicBtn').style.display = 'none';
           
           // Enable cue ball placement mode if indicated
-          if (msg.cuePlacementMode) {
-            cuePlacementMode = true;
-            if (cueTargetMesh) cueTargetMesh.visible = true;
+          cuePlacementMode = msg.cuePlacementMode !== false;
+          if (cueTargetMesh) {
+            cueTargetMesh.visible = cuePlacementMode && currentRoom === 'ball';
           }
           
           updateBrushHud(); updateStatus(); updateSwatches();
