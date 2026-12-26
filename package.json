@@ -1,11 +1,12 @@
 {
   "name": "trainie",
-  "version": "1.0.292",
+  "version": "1.0.293",
   "description": "Shared multiplayer neon 3D room with whiteboard and kickable ball",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/paint.test.js"
+    "test": "node --test test/paint.test.js",
+    "version": "node scripts/version.js"
   },
   "repository": {
     "type": "git",
