@@ -98,8 +98,8 @@
   body.touch #toast { top: 14px; }
   body.joined .touch-ui { display: block; }
   
-  /* Hide joystick in top/overhead view (pro view) */
-  body.top-view #joy { display: none !important; }
+  /* Hide joystick in top/overhead view (pro view) - more specific to override body.joined .touch-ui */
+  body.joined.top-view #joy { display: none !important; }
   
   #joy {
     position: fixed; left: 48px; bottom: 20px; width: 92px; height: 92px;
@@ -2945,9 +2945,14 @@ function releaseThrow() {
 let cuePlacementMode = true; // Always enabled - no conditions
 
 function toggleCuePlacement() {
-  // Cue placement always allowed - kept for compatibility
   if (currentRoom !== 'ball') return;
-  toast('📍 Free placement mode active');
+  
+  // Release from cue placement and switch to free player mode
+  cuePlacementMode = false;
+  if (cueTargetMesh) cueTargetMesh.visible = false;
+  
+  toast('⚪ Cue released - Free player mode active');
+  wsSend({ t: 'cuePlacementMode', enabled: false });
 }
 
 function tryKick() {
