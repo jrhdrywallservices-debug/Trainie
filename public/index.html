@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.290";
+    content: "v1.0.291";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -98,11 +98,11 @@
   body.touch #toast { top: 14px; }
   body.joined .touch-ui { display: block; }
   #joy {
-    position: fixed; left: 32px; bottom: 20px; width: 92px; height: 92px;
+    position: fixed; left: 48px; bottom: 20px; width: 92px; height: 92px;
     border-radius: 50%; border: 2px solid #00f0ff55; background: #0a051455;
     z-index: 5; touch-action: none;
   }
-  body.swap-touch #joy { left: auto; right: 32px; }
+  body.swap-touch #joy { left: auto; right: 48px; }
 
   #joyKnob {
     position: absolute; left: 50%; top: 50%; width: 42px; height: 42px; margin: -21px;
@@ -305,6 +305,11 @@
 <div id="overlay">
   <h1>Rumpus</h1>
   <input id="nameInput" maxlength="20" placeholder="Your name" autocomplete="off" />
+
+  <div style="display:flex; gap:10px; margin:4px 0;">
+    <button id="splash9ballBtn" class="gameMode-btn sel" data-mode="9ball" style="background:#00f0ff; color:#050208; font-weight:bold; border:2px solid #fff; padding:8px 16px; border-radius:6px; cursor:pointer;">🎱 9-Ball</button>
+    <button id="splash8ballBtn" class="gameMode-btn" data-mode="8ball" style="background:#ff2d95; color:#fff; font-weight:bold; border:2px solid transparent; padding:8px 16px; border-radius:6px; cursor:pointer;">🎱 8-Ball</button>
+  </div>
 
   <button id="joinBtn">Enter Room</button>
   <button id="avatarBtn">🎨 Edit Avatar</button>
@@ -1697,7 +1702,7 @@ function getMusicAudio() {
   if (!musicAudio) {
     musicAudio = new Audio();
     musicAudio.preload = 'auto';
-    musicAudio.volume = 0.18; // Low internal volume
+    musicAudio.volume = 0.06; // Soft low internal volume (6%)
     musicAudio.playsInline = true;
 
     musicAudio.addEventListener('ended', () => {
@@ -1719,7 +1724,7 @@ function playCurrentTrack() {
   const audio = getMusicAudio();
   const track = MUSIC_TRACKS[currentTrackIdx];
   audio.src = track.url;
-  audio.volume = 0.18; // Low volume setting
+  audio.volume = 0.06; // Soft low volume setting (6%)
   audio.play().then(() => {
     toast(`🎵 Playing: ${track.name}`);
   }).catch(err => {
@@ -4880,15 +4885,21 @@ function animate() {
       const prevX = b.mesh.position.x;
       const prevZ = b.mesh.position.z;
 
-      // Predict velocity advancement locally for 100% instant cue motion
-      if (b.target.vel.lengthSq() > 0.001) {
+      // Predict velocity advancement locally matching real server physics friction (1.2 m/s^2)
+      const curSpeed = Math.hypot(b.target.vel.x, b.target.vel.z);
+      if (curSpeed > 0.01) {
         b.target.pos.x += b.target.vel.x * dt;
         b.target.pos.z += b.target.vel.z * dt;
+        const newSpeed = Math.max(0, curSpeed - 1.2 * dt);
+        const scale = newSpeed / curSpeed;
+        b.target.vel.x *= scale;
+        b.target.vel.z *= scale;
+      } else {
+        b.target.vel.set(0, 0, 0);
       }
 
       // Use smooth interpolation for all balls
-      b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 24));
-      b.target.vel.multiplyScalar(Math.exp(-4.0 * dt));
+      b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 18));
 
       if (b.target.pos.y > 0) {
         b.mesh.position.y = BALL_RADIUS; // Sticky to felt floor!

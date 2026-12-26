@@ -500,7 +500,7 @@ function stepBall(b, events) {
   resolveCushionCollision(b, events);
 
   const speed2 = b.vel.x ** 2 + b.vel.z ** 2;
-  if (speed2 < 0.0036) {
+  if (speed2 < 0.0004) {
     b.vel.x = b.vel.y = b.vel.z = 0;
     b.awake = false;
   }
