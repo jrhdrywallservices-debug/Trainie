@@ -700,71 +700,7 @@ setInterval(() => {
   const allStopped = balls.every(b => (b.vel.x ** 2 + b.vel.z ** 2) < 0.0004);
   if (allStopped && !shotEvaluated && shotShooterId !== null) {
     shotEvaluated = true;
-
-    const cueBall = balls.find(b => b.num === 0);
-    const cueScratched = cueBall && cueBall.removed;
-
-    if (currentGameMode === '9ball') {
-      const activeObjBalls = balls.filter(b => b.num > 0 && !b.removed).sort((a, b) => a.num - b.num);
-      const lowestNum = activeObjBalls[0] ? activeObjBalls[0].num : 1;
-
-      if (cueScratched || shotFirstContact === null || shotFirstContact !== lowestNum) {
-        const ballPlayers = [...players.values()].filter(p => p.room === 'ball');
-        const nextPlayer = ballPlayers.find(p => p.id !== shotShooterId) || ballPlayers[0];
-        cuePlacementOwner = nextPlayer ? nextPlayer.id : shotShooterId;
-
-        let foulReason = 'No ball hit';
-        if (cueScratched) foulReason = 'Scratch';
-        else if (shotFirstContact !== null) foulReason = `Hit #${shotFirstContact} instead of lowest #${lowestNum}`;
-
-        broadcast({ t: 'toast', message: `⚠️ FOUL by ${shotShooterName}! (${foulReason}) Next player gets Ball-in-Hand!` }, null, 'ball');
-        broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: cuePlacementOwner }, null, 'ball');
-      }
-    } else if (currentGameMode === '8ball') {
-      const shooterCategory = eightBallAssignments[shotShooterId] || 'open';
-      const activeSolids = balls.filter(b => b.num >= 1 && b.num <= 7 && !b.removed);
-      const activeStripes = balls.filter(b => b.num >= 9 && b.num <= 15 && !b.removed);
-
-      let foul = false;
-      let foulReason = '';
-
-      if (cueScratched) {
-        foul = true;
-        foulReason = 'Scratch';
-      } else if (shotFirstContact === null) {
-        foul = true;
-        foulReason = 'No ball hit';
-      } else if (shooterCategory === 'solids') {
-        if (activeSolids.length > 0) {
-          if (shotFirstContact < 1 || shotFirstContact > 7) {
-            foul = true;
-            foulReason = `Hit #${shotFirstContact} instead of Solids`;
-          }
-        } else if (shotFirstContact !== 8) {
-          foul = true;
-          foulReason = `Hit #${shotFirstContact} instead of 8-Ball`;
-        }
-      } else if (shooterCategory === 'stripes') {
-        if (activeStripes.length > 0) {
-          if (shotFirstContact < 9 || shotFirstContact > 15) {
-            foul = true;
-            foulReason = `Hit #${shotFirstContact} instead of Stripes`;
-          }
-        } else if (shotFirstContact !== 8) {
-          foul = true;
-          foulReason = `Hit #${shotFirstContact} instead of 8-Ball`;
-        }
-      }
-
-      if (foul) {
-        const ballPlayers = [...players.values()].filter(p => p.room === 'ball');
-        const nextPlayer = ballPlayers.find(p => p.id !== shotShooterId) || ballPlayers[0];
-        cuePlacementOwner = nextPlayer ? nextPlayer.id : shotShooterId;
-
-        broadcast({ t: 'toast', message: `⚠️ FOUL by ${shotShooterName}! (${foulReason}) Next player gets Ball-in-Hand!` }, null, 'ball');
-        broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: cuePlacementOwner }, null, 'ball');
-      }
-    }
+    // No rule enforcement - just track shots for future use if needed
   }
 
   // Kuub room sticks physics & block collisions
