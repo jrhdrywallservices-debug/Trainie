@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.267";
+    content: "v1.0.268";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1666,7 +1666,7 @@ function drawSeg(segment) {
   texture.needsUpdate = true;
 }
 
-// ---------- Music (Soft Low Dubstep Instrumental) ----------
+// ---------- Music (Ambient Electronic Soundtrack) ----------
 let musicAudio = null;
 let musicAnalyser = null;
 let musicMuted = false;
@@ -1683,10 +1683,16 @@ function startDubstepMusic() {
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
 
   dubstepGain = ctx.createGain();
-  dubstepGain.gain.setValueAtTime(musicMuted ? 0 : 0.4, ctx.currentTime);
+  dubstepGain.gain.setValueAtTime(musicMuted ? 0 : 0.45, ctx.currentTime);
   dubstepGain.connect(ctx.destination);
 
   let step = 0;
+  const chordProgression = [
+    [130.81, 164.81, 196.00, 233.08],
+    [110.00, 130.81, 164.81, 220.00],
+    [98.00, 123.47, 146.83, 196.00],
+    [116.54, 146.83, 174.61, 233.08]
+  ];
   dubstepInterval = setInterval(() => {
     if (musicMuted || !joined) return;
     const t = ctx.currentTime;
@@ -1708,7 +1714,7 @@ function startDubstepMusic() {
       filter.frequency.exponentialRampToValueAtTime(100, t + 0.35);
       filter.Q.value = 6;
 
-      gain.gain.setValueAtTime(0.5, t);
+      gain.gain.setValueAtTime(0.38, t);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
 
       osc.connect(filter).connect(gain).connect(dubstepGain);
@@ -1723,7 +1729,7 @@ function startDubstepMusic() {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(120, t);
       osc.frequency.exponentialRampToValueAtTime(40, t + 0.1);
-      gain.gain.setValueAtTime(0.7, t);
+      gain.gain.setValueAtTime(0.48, t);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
       osc.connect(gain).connect(dubstepGain);
       osc.start(t); osc.stop(t + 0.16);
@@ -1752,20 +1758,71 @@ function startDubstepMusic() {
       noise.stop(t + 0.2);
     }
 
-    // Atmospheric pad chords
-    if (barStep === 0 && (step % 32 === 0)) {
-      [130.81, 164.81, 196.00, 233.08].forEach(freq => {
+    // Warm evolving pad chords.
+    if (barStep === 0 && step % 32 === 0) {
+      const chord = chordProgression[Math.floor(step / 32) % chordProgression.length];
+      chord.forEach((freq, index) => {
         const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
         const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = freq;
+        osc.type = index % 2 === 0 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        osc.detune.setValueAtTime(index % 2 === 0 ? -4 : 4, t);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(520, t);
+        filter.frequency.linearRampToValueAtTime(1050, t + 3.0);
+        filter.Q.value = 0.7;
         gain.gain.setValueAtTime(0.001, t);
-        gain.gain.linearRampToValueAtTime(0.08, t + 1.0);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 3.5);
-        osc.connect(gain).connect(dubstepGain);
+        gain.gain.linearRampToValueAtTime(0.055, t + 1.5);
+        gain.gain.setValueAtTime(0.055, t + 4.1);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 6.0);
+        osc.connect(filter).connect(gain).connect(dubstepGain);
         osc.start(t);
-        osc.stop(t + 3.6);
+        osc.stop(t + 6.1);
       });
+    }
+
+    // Soft arpeggiated notes above the pad.
+    if (barStep % 2 === 0) {
+      const chord = chordProgression[(Math.floor(step / 32)) % chordProgression.length];
+      const note = chord[(barStep / 2 + Math.floor(step / 16)) % chord.length];
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const delay = ctx.createDelay(0.8);
+      const echoGain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(note * 2, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.035, t + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+      delay.delayTime.value = 0.28;
+      echoGain.gain.value = 0.22;
+      osc.connect(gain);
+      gain.connect(dubstepGain);
+      gain.connect(delay).connect(echoGain).connect(dubstepGain);
+      osc.start(t);
+      osc.stop(t + 0.75);
+    }
+
+    // Airy filtered hi-hats add movement without overwhelming the atmosphere.
+    if (barStep % 2 === 1) {
+      const noiseFrames = Math.floor(ctx.sampleRate * 0.035);
+      const buffer = ctx.createBuffer(1, noiseFrames, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < noiseFrames; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / noiseFrames);
+      }
+      const noise = ctx.createBufferSource();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      noise.buffer = buffer;
+      filter.type = 'highpass';
+      filter.frequency.value = 5200;
+      gain.gain.setValueAtTime(0.055, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+      noise.connect(filter).connect(gain).connect(dubstepGain);
+      noise.start(t);
+      noise.stop(t + 0.04);
     }
 
     step++;
@@ -1794,7 +1851,7 @@ function stopMusic() {
 function toggleMusic() {
   musicMuted = !musicMuted;
   if (dubstepGain) {
-    dubstepGain.gain.setValueAtTime(musicMuted ? 0 : 0.4, dubstepContext.currentTime);
+    dubstepGain.gain.setValueAtTime(musicMuted ? 0 : 0.45, dubstepContext.currentTime);
     if (!musicMuted && dubstepContext.state === 'suspended') dubstepContext.resume().catch(() => {});
   } else if (!musicMuted) {
     startDubstepMusic();
