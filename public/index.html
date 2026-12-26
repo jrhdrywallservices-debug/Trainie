@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.291";
+    content: "v1.0.292";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1702,7 +1702,7 @@ function getMusicAudio() {
   if (!musicAudio) {
     musicAudio = new Audio();
     musicAudio.preload = 'auto';
-    musicAudio.volume = 0.06; // Soft low internal volume (6%)
+    musicAudio.volume = 0.04; // Soft low internal volume (4%)
     musicAudio.playsInline = true;
 
     musicAudio.addEventListener('ended', () => {
@@ -1724,7 +1724,7 @@ function playCurrentTrack() {
   const audio = getMusicAudio();
   const track = MUSIC_TRACKS[currentTrackIdx];
   audio.src = track.url;
-  audio.volume = 0.06; // Soft low volume setting (6%)
+  audio.volume = 0.04; // Soft low volume setting (4%)
   audio.play().then(() => {
     toast(`🎵 Playing: ${track.name}`);
   }).catch(err => {
@@ -1780,6 +1780,65 @@ addEventListener('pointerdown', () => {
     musicAudio.play().catch(() => {});
   }
 });
+
+let currentTurnCategory = 'open'; // 'solids', 'stripes', 'open'
+
+function updateBallHighlights() {
+  if (currentRoom !== 'ball' || !balls || balls.length === 0) return;
+
+  if (currentGameMode === '9ball') {
+    // 9-Ball: Find remaining non-removed lowest ball (num 1..9)
+    const activeObjBalls = balls.filter(b => b.num > 0 && !b.removed).sort((a, b) => a.num - b.num);
+    const lowest = activeObjBalls[0];
+
+    balls.forEach(b => {
+      if (b.num === 0 || b.removed) return;
+      if (lowest && b.num === lowest.num) {
+        b.mesh.material.emissiveIntensity = 0.90; // Slight golden gamma highlight!
+        b.mesh.material.emissive.setHex(0xffe900);
+      } else {
+        b.mesh.material.emissiveIntensity = 0.35;
+        const def = BALL_DEFS[currentGameMode]?.find(d => d.num === b.num);
+        if (def) b.mesh.material.emissive.setHex(def.lightColor || 0xffffff);
+      }
+    });
+  } else if (currentGameMode === '8ball') {
+    // 8-Ball: Slight gamma highlight for assigned category
+    const activeSolids = balls.filter(b => b.num >= 1 && b.num <= 7 && !b.removed);
+    const activeStripes = balls.filter(b => b.num >= 9 && b.num <= 15 && !b.removed);
+
+    balls.forEach(b => {
+      if (b.num === 0 || b.removed) return;
+
+      let highlight = false;
+      if (!currentTurnCategory || currentTurnCategory === 'open') {
+        // Open table: slight highlight on all object balls
+        highlight = (b.num >= 1 && b.num <= 15 && b.num !== 8);
+      } else if (currentTurnCategory === 'solids') {
+        if (activeSolids.length > 0) {
+          highlight = (b.num >= 1 && b.num <= 7);
+        } else {
+          highlight = (b.num === 8); // On 8-ball phase!
+        }
+      } else if (currentTurnCategory === 'stripes') {
+        if (activeStripes.length > 0) {
+          highlight = (b.num >= 9 && b.num <= 15);
+        } else {
+          highlight = (b.num === 8); // On 8-ball phase!
+        }
+      }
+
+      if (highlight) {
+        b.mesh.material.emissiveIntensity = 0.85; // Slight gamma highlight
+        b.mesh.material.emissive.setHex(0xffe900);
+      } else {
+        b.mesh.material.emissiveIntensity = 0.30;
+        const def = BALL_DEFS[currentGameMode]?.find(d => d.num === b.num);
+        if (def) b.mesh.material.emissive.setHex(def.lightColor || 0xffffff);
+      }
+    });
+  }
+}
 
 // ---------- WebRTC Voice & 3D Spatial Audio Engine ----------
 let localStream = null;
@@ -3754,6 +3813,10 @@ function connect(name) {
         }
         break;
       }
+      case 'billiardsRules': {
+        if (msg.category) currentTurnCategory = msg.category;
+        break;
+      }
       case 'signal': handleSignalMessage(msg.from, msg.signal); break;
       case 'speaking': {
         const r = remotes.get(msg.id);
@@ -5109,6 +5172,7 @@ function animate() {
   if (currentRoom === 'ball') {
     tableSpot.intensity = THREE.MathUtils.lerp(tableSpot.intensity, 90, dt * 6);
     kuubFlood.intensity = THREE.MathUtils.lerp(kuubFlood.intensity, 0, dt * 6);
+    updateBallHighlights();
   } else if (currentRoom === 'kuub') {
     tableSpot.intensity = THREE.MathUtils.lerp(tableSpot.intensity, 0, dt * 6);
     kuubFlood.intensity = THREE.MathUtils.lerp(kuubFlood.intensity, 70 + Math.sin(tSec * 1.5) * 20, dt * 6);

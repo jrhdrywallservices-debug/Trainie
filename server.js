@@ -75,8 +75,19 @@ const BALL_CONFIG = [
 let balls = [];
 let currentGameMode = '9ball';
 let cuePlacementOwner = null;
+let eightBallAssignments = {}; // { [playerId]: 'solids' | 'stripes' }
+let shotShooterId = null;
+let shotShooterName = null;
+let shotFirstContact = null;
+let shotEvaluated = true;
 
 function resetBallRack() {
+  eightBallAssignments = {};
+  shotShooterId = null;
+  shotShooterName = null;
+  shotFirstContact = null;
+  shotEvaluated = true;
+
   if (currentGameMode === '8ball') {
     reset8BallRack();
   } else {
@@ -491,6 +502,20 @@ function stepBall(b, events) {
           broadcast({ t: 'gameMode', mode: currentGameMode, balls: serializeBalls() }, null, 'ball');
         }, 4000);
       } else {
+        if (currentGameMode === '8ball' && b.num !== 0 && b.num !== 8) {
+          const currentCat = eightBallAssignments[shotShooterId] || 'open';
+          if (currentCat === 'open' && shotShooterId) {
+            const pocketedCat = (b.num >= 1 && b.num <= 7) ? 'solids' : 'stripes';
+            const otherCat = pocketedCat === 'solids' ? 'stripes' : 'solids';
+
+            eightBallAssignments[shotShooterId] = pocketedCat;
+            const otherPlayer = [...players.values()].find(p => p.room === 'ball' && p.id !== shotShooterId);
+            if (otherPlayer) eightBallAssignments[otherPlayer.id] = otherCat;
+
+            broadcast({ t: 'toast', message: `🎱 Category Assigned! ${shooter} is ${pocketedCat.toUpperCase()}!` }, null, 'ball');
+            broadcast({ t: 'billiardsRules', category: pocketedCat }, null, 'ball');
+          }
+        }
         broadcast({ t: 'toast', message: `🎱 ${shooter} pocketed the ${b.num}-ball!` }, null, 'ball');
       }
       return;
@@ -536,6 +561,9 @@ function collideBalls(a, b, events) {
   const vt = relVx * tx + relVz * tz;
 
   if (vn > 0.002) {
+    if (a.num === 0 && shotFirstContact === null && !b.removed) shotFirstContact = b.num;
+    if (b.num === 0 && shotFirstContact === null && !a.removed) shotFirstContact = a.num;
+
     if (a.lastShooterName && !b.lastShooterName) b.lastShooterName = a.lastShooterName;
     if (b.lastShooterName && !a.lastShooterName) a.lastShooterName = b.lastShooterName;
     if (a.lastShooterId != null && b.lastShooterId == null) b.lastShooterId = a.lastShooterId;
@@ -614,27 +642,6 @@ setInterval(() => {
   }
 
   for (const p of players.values()) {
-    // Only nudge balls when player is walking on the ground (pos.y <= 0.8)!
-    if (p.room === 'ball' && (!p.pos.y || p.pos.y <= 0.8)) {
-      for (const b of balls) {
-        if (b.removed) continue;
-        const dx = b.pos.x - p.pos.x;
-        const dz = b.pos.z - p.pos.z;
-        const d2 = dx * dx + dz * dz;
-        const minD = 0.85;
-        if (d2 < minD * minD && d2 > 0) {
-          const d = Math.sqrt(d2);
-          const nx = dx / d, nz = dz / d;
-
-          // Gently nudge ball when player walks into it (ground level only)
-          const push = 2.5;
-          b.vel.x = nx * push;
-          b.vel.z = nz * push;
-          b.awake = true;
-          moved.add(b);
-        }
-      }
-    }
 
     // player grabs the frog hat by walking over it (ground level only!)
     if (!frog.wearer && frog.y < 1.6 && (!p.pos.y || p.pos.y <= 0.8)) {
@@ -676,6 +683,77 @@ setInterval(() => {
     broadcast({ t: 'balls', b: [...moved].map(b => ({ i: b.i, pos: b.pos, vel: b.vel, removed: b.removed })) }, null, 'ball');
   }
   if (events.length) broadcast({ t: 'bounce', e: events.slice(0, 10) });
+
+  // Evaluate 9-Ball & 8-Ball Shot Rules on Ball Stop
+  const allStopped = balls.every(b => (b.vel.x ** 2 + b.vel.z ** 2) < 0.0004);
+  if (allStopped && !shotEvaluated && shotShooterId !== null) {
+    shotEvaluated = true;
+
+    const cueBall = balls.find(b => b.num === 0);
+    const cueScratched = cueBall && cueBall.removed;
+
+    if (currentGameMode === '9ball') {
+      const activeObjBalls = balls.filter(b => b.num > 0 && !b.removed).sort((a, b) => a.num - b.num);
+      const lowestNum = activeObjBalls[0] ? activeObjBalls[0].num : 1;
+
+      if (cueScratched || shotFirstContact === null || shotFirstContact !== lowestNum) {
+        const ballPlayers = [...players.values()].filter(p => p.room === 'ball');
+        const nextPlayer = ballPlayers.find(p => p.id !== shotShooterId) || ballPlayers[0];
+        cuePlacementOwner = nextPlayer ? nextPlayer.id : shotShooterId;
+
+        let foulReason = 'No ball hit';
+        if (cueScratched) foulReason = 'Scratch';
+        else if (shotFirstContact !== null) foulReason = `Hit #${shotFirstContact} instead of lowest #${lowestNum}`;
+
+        broadcast({ t: 'toast', message: `⚠️ FOUL by ${shotShooterName}! (${foulReason}) Next player gets Ball-in-Hand!` }, null, 'ball');
+        broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: cuePlacementOwner }, null, 'ball');
+      }
+    } else if (currentGameMode === '8ball') {
+      const shooterCategory = eightBallAssignments[shotShooterId] || 'open';
+      const activeSolids = balls.filter(b => b.num >= 1 && b.num <= 7 && !b.removed);
+      const activeStripes = balls.filter(b => b.num >= 9 && b.num <= 15 && !b.removed);
+
+      let foul = false;
+      let foulReason = '';
+
+      if (cueScratched) {
+        foul = true;
+        foulReason = 'Scratch';
+      } else if (shotFirstContact === null) {
+        foul = true;
+        foulReason = 'No ball hit';
+      } else if (shooterCategory === 'solids') {
+        if (activeSolids.length > 0) {
+          if (shotFirstContact < 1 || shotFirstContact > 7) {
+            foul = true;
+            foulReason = `Hit #${shotFirstContact} instead of Solids`;
+          }
+        } else if (shotFirstContact !== 8) {
+          foul = true;
+          foulReason = `Hit #${shotFirstContact} instead of 8-Ball`;
+        }
+      } else if (shooterCategory === 'stripes') {
+        if (activeStripes.length > 0) {
+          if (shotFirstContact < 9 || shotFirstContact > 15) {
+            foul = true;
+            foulReason = `Hit #${shotFirstContact} instead of Stripes`;
+          }
+        } else if (shotFirstContact !== 8) {
+          foul = true;
+          foulReason = `Hit #${shotFirstContact} instead of 8-Ball`;
+        }
+      }
+
+      if (foul) {
+        const ballPlayers = [...players.values()].filter(p => p.room === 'ball');
+        const nextPlayer = ballPlayers.find(p => p.id !== shotShooterId) || ballPlayers[0];
+        cuePlacementOwner = nextPlayer ? nextPlayer.id : shotShooterId;
+
+        broadcast({ t: 'toast', message: `⚠️ FOUL by ${shotShooterName}! (${foulReason}) Next player gets Ball-in-Hand!` }, null, 'ball');
+        broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: cuePlacementOwner }, null, 'ball');
+      }
+    }
+  }
 
   // Kuub room sticks physics & block collisions
   for (const s of kuubSticks) {
@@ -1262,6 +1340,11 @@ wss.on('connection', (ws) => {
           cueBall.lastShooterId = p.id;
           cuePlacementOwner = null;
           cueBall.awake = true;
+
+          shotShooterId = p.id;
+          shotShooterName = p.name;
+          shotFirstContact = null;
+          shotEvaluated = false;
 
           broadcast({ t: 'balls', b: [{ i: cueBall.i, pos: cueBall.pos, vel: cueBall.vel }] }, null, 'ball');
         }
