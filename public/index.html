@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.288";
+    content: "v1.0.289";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -567,6 +567,17 @@ scene.add(topViewLight);
 const pink = new THREE.PointLight(0xff2d95, 55, 32); pink.position.set(-6, 4.4, -6); scene.add(pink);
 const cyan = new THREE.PointLight(0x00f0ff, 55, 32); cyan.position.set(6, 4.4, 6); scene.add(cyan);
 const purple = new THREE.PointLight(0xb026ff, 40, 28); purple.position.set(0, 5, 0); scene.add(purple);
+
+// Dedicated Billiards Table Spotlight & Kuub Arena Floodlight
+const tableSpot = new THREE.SpotLight(0x00f0ff, 0, 25, Math.PI / 3, 0.4);
+tableSpot.position.set(0, 5.2, 0);
+tableSpot.target.position.set(0, 0, 0);
+scene.add(tableSpot);
+scene.add(tableSpot.target);
+
+const kuubFlood = new THREE.PointLight(0x39ff14, 0, 28);
+kuubFlood.position.set(0, 4.8, 0);
+scene.add(kuubFlood);
 
 // Floor
 const floor = new THREE.Mesh(
@@ -5067,10 +5078,30 @@ function animate() {
     targetCircleMesh.visible = false;
   }
 
-  // Pulse the neon lights slightly
-  const pulse = 1 + Math.sin(now * 0.002) * 0.12;
-  pink.intensity = 55 * pulse;
-  cyan.intensity = 55 * (2 - pulse) * 0.5 + 27;
+  // Dynamic Animated 3D Light Sweeps & Room Mood Lighting
+  const tSec = now / 1000;
+  pink.position.x = -6 + Math.sin(tSec * 0.8) * 3.5;
+  pink.position.z = -6 + Math.cos(tSec * 0.9) * 3.5;
+  cyan.position.x = 6 + Math.cos(tSec * 0.7) * 3.5;
+  cyan.position.z = 6 + Math.sin(tSec * 1.1) * 3.5;
+  purple.position.x = Math.sin(tSec * 0.5) * 3.0;
+  purple.position.z = Math.cos(tSec * 0.6) * 3.0;
+
+  const pulse = 1 + Math.sin(now * 0.0025) * 0.22;
+  pink.intensity = 65 * pulse;
+  cyan.intensity = 65 * (2.2 - pulse);
+  purple.intensity = 45 + Math.cos(now * 0.002) * 18;
+
+  if (currentRoom === 'ball') {
+    tableSpot.intensity = THREE.MathUtils.lerp(tableSpot.intensity, 90, dt * 6);
+    kuubFlood.intensity = THREE.MathUtils.lerp(kuubFlood.intensity, 0, dt * 6);
+  } else if (currentRoom === 'kuub') {
+    tableSpot.intensity = THREE.MathUtils.lerp(tableSpot.intensity, 0, dt * 6);
+    kuubFlood.intensity = THREE.MathUtils.lerp(kuubFlood.intensity, 70 + Math.sin(tSec * 1.5) * 20, dt * 6);
+  } else {
+    tableSpot.intensity = THREE.MathUtils.lerp(tableSpot.intensity, 0, dt * 6);
+    kuubFlood.intensity = THREE.MathUtils.lerp(kuubFlood.intensity, 0, dt * 6);
+  }
 
   // Brighten table lighting in Top View
   if (viewMode === 2 || cameraMode === 3) {
