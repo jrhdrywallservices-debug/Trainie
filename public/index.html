@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.321";
+    content: "v1.0.322";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -5189,12 +5189,12 @@ function animate() {
   purple.position.z = Math.cos(tSec * 0.6) * 3.0;
 
   const pulse = 1 + Math.sin(now * 0.0025) * 0.22;
-  pink.intensity = 65 * pulse;
-  cyan.intensity = 65 * (2.2 - pulse);
-  purple.intensity = 45 + Math.cos(now * 0.002) * 18;
+  pink.intensity = 35 * pulse;  // Reduced from 65 for softer ambient lighting
+  cyan.intensity = 35 * (2.2 - pulse);  // Reduced from 65
+  purple.intensity = 22 + Math.cos(now * 0.002) * 10;  // Reduced from 45
 
   if (currentRoom === 'ball') {
-    tableSpot.intensity = THREE.MathUtils.lerp(tableSpot.intensity, 90, dt * 6);
+    tableSpot.intensity = THREE.MathUtils.lerp(tableSpot.intensity, 55, dt * 6);  // Reduced from 90
     kuubFlood.intensity = THREE.MathUtils.lerp(kuubFlood.intensity, 0, dt * 6);
     updateBallHighlights();
   } else if (currentRoom === 'kuub') {
@@ -5211,7 +5211,7 @@ function animate() {
     ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 4.0, dt * 10);
   } else {
     topViewLight.intensity = THREE.MathUtils.lerp(topViewLight.intensity, 0.0, dt * 10);
-    ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 2.2, dt * 10);
+    ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 1.9, dt * 10);  // Slightly reduced from 2.2
   }
 
   updateBursts(dt);
