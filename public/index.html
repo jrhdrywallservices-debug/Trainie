@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.279";
+    content: "v1.0.280";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -886,6 +886,23 @@ centerDot.position.y = 0.001;
 targetCircleMesh.add(centerDot);
 
 scene.add(targetCircleMesh);
+
+// Real-Time Aim Trajectory Guideline (Thin Pink Aim Line & Impact Ring)
+const aimLineGeo = new THREE.BufferGeometry();
+aimLineGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.03, 0, 0, 0.03, 0], 3));
+const aimLineMat = new THREE.LineBasicMaterial({ color: 0xff2d95, linewidth: 3, transparent: true, opacity: 0.95 });
+const aimLineMesh = new THREE.Line(aimLineGeo, aimLineMat);
+aimLineMesh.visible = false;
+scene.add(aimLineMesh);
+
+const aimImpactRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.38, 0.45, 32),
+  new THREE.MeshBasicMaterial({ color: 0xff2d95, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+);
+aimImpactRing.rotation.x = -Math.PI / 2;
+aimImpactRing.position.y = 0.03;
+aimImpactRing.visible = false;
+scene.add(aimImpactRing);
 
 const ballSignCanvas = document.createElement('canvas');
 ballSignCanvas.width = 512; ballSignCanvas.height = 128;
@@ -5167,6 +5184,85 @@ function animate() {
       }
       targetCircleMesh.position.copy(camera.position).addScaledVector(dir, dist);
       targetCircleMesh.position.y = 0.02;
+    }
+
+    // Real-time Thin Pink Aim Trajectory Guideline in Billiard Room
+    if (isBallRoom) {
+      const cueBall = balls.find(b => b.num === 0 && !b.removed);
+      if (cueBall) {
+        const cueX = cueBall.mesh.position.x;
+        const cueZ = cueBall.mesh.position.z;
+        const targetX = targetCircleMesh.position.x;
+        const targetZ = targetCircleMesh.position.z;
+
+        let dx = targetX - cueX;
+        let dz = targetZ - cueZ;
+        let dist = Math.hypot(dx, dz);
+
+        if (dist > 0.05) {
+          const nx = dx / dist;
+          const nz = dz / dist;
+
+          // Find first object ball intersection
+          let minHitDist = 30.0;
+          let hitBall = null;
+
+          for (const b of balls) {
+            if (b.num === 0 || b.removed) continue;
+            const bx = b.mesh.position.x - cueX;
+            const bz = b.mesh.position.z - cueZ;
+
+            // Project object ball onto cue direction ray
+            const proj = bx * nx + bz * nz;
+            if (proj > 0.05) { // Must be in front of cue ball
+              const perpDistSq = (bx * bx + bz * bz) - (proj * proj);
+              const hitRadius = BALL_RADIUS * 2.0; // 0.90m contact distance
+              if (perpDistSq < hitRadius * hitRadius) {
+                const hitDist = proj - Math.sqrt(Math.max(0, hitRadius * hitRadius - perpDistSq));
+                if (hitDist > 0 && hitDist < minHitDist) {
+                  minHitDist = hitDist;
+                  hitBall = b;
+                }
+              }
+            }
+          }
+
+          // Also check cushion rail boundaries (X = ±9.075, Z = ±15.075)
+          const maxRailX = 9.075 - BALL_RADIUS;
+          const maxRailZ = 15.075 - BALL_RADIUS;
+
+          if (nx > 0.0001) minHitDist = Math.min(minHitDist, (maxRailX - cueX) / nx);
+          else if (nx < -0.0001) minHitDist = Math.min(minHitDist, (-maxRailX - cueX) / nx);
+
+          if (nz > 0.0001) minHitDist = Math.min(minHitDist, (maxRailZ - cueZ) / nz);
+          else if (nz < -0.0001) minHitDist = Math.min(minHitDist, (-maxRailZ - cueZ) / nz);
+
+          minHitDist = Math.max(0.1, minHitDist);
+
+          const endX = cueX + nx * minHitDist;
+          const endZ = cueZ + nz * minHitDist;
+
+          // Update thin pink line geometry
+          const positions = aimLineGeo.attributes.position.array;
+          positions[0] = cueX;  positions[1] = 0.03; positions[2] = cueZ;
+          positions[3] = endX;  positions[4] = 0.03; positions[5] = endZ;
+          aimLineGeo.attributes.position.needsUpdate = true;
+
+          aimImpactRing.position.set(endX, 0.03, endZ);
+
+          aimLineMesh.visible = true;
+          aimImpactRing.visible = true;
+        } else {
+          aimLineMesh.visible = false;
+          aimImpactRing.visible = false;
+        }
+      } else {
+        aimLineMesh.visible = false;
+        aimImpactRing.visible = false;
+      }
+    } else {
+      aimLineMesh.visible = false;
+      aimImpactRing.visible = false;
     }
 
     const cuePowerContainer = document.getElementById('cuePowerContainer');
