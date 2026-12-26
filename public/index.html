@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.317";
+    content: "v1.0.318";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2022,23 +2022,53 @@ function closePeer(remoteId) {
 }
 
 let vadAnalyser = null;
+let vadAnalyserSource = null;
 let vadCheckInterval = null;
 let isSpeaking = false;
 let vadEnergyBuffer = new Array(5).fill(0);
 let vadSilenceCounter = 0;
 let vadSpeechCounter = 0;
 
+// Audio configuration constants
+const AUDIO_CONFIG = {
+  VAD_INTERVAL_MS: 100,  // Check VAD less frequently (was 50ms)
+  SPEECH_THRESHOLD: 12,
+  SILENCE_THRESHOLD: 8,
+  SPEECH_CONFIRM_FRAMES: 2,
+  SILENCE_CONFIRM_FRAMES: 3,
+  ENERGY_BUFFER_SIZE: 5,
+  VAD_FFT_SIZE: 512,
+  SPEECH_FREQ_MIN: 2,    // FFT bin for ~300Hz
+  SPEECH_FREQ_MAX: 24    // FFT bin for ~3000Hz
+};
+
+function cleanupVAD() {
+  if (vadCheckInterval) clearInterval(vadCheckInterval);
+  vadCheckInterval = null;
+  if (vadAnalyserSource) {
+    try { vadAnalyserSource.disconnect(); } catch (e) {}
+    vadAnalyserSource = null;
+  }
+  if (vadAnalyser) {
+    try { vadAnalyser.disconnect(); } catch (e) {}
+    vadAnalyser = null;
+  }
+}
+
 function setupVoiceVAD(stream) {
+  cleanupVAD(); // Cleanup any existing VAD first
   try {
     const actx = getVoiceAudioContext();
     if (!actx) return;
-    const source = actx.createMediaStreamSource(stream);
+    
+    // Create analyser only for VAD (separate from main audio route)
+    vadAnalyserSource = actx.createMediaStreamSource(stream);
     vadAnalyser = actx.createAnalyser();
-    vadAnalyser.fftSize = 512;
-    source.connect(vadAnalyser);
+    vadAnalyser.fftSize = AUDIO_CONFIG.VAD_FFT_SIZE;
+    vadAnalyserSource.connect(vadAnalyser);
+    
     const dataArray = new Uint8Array(vadAnalyser.frequencyBinCount);
 
-    if (vadCheckInterval) clearInterval(vadCheckInterval);
     vadCheckInterval = setInterval(() => {
       if (!micEnabled || !joined) {
         if (isSpeaking) {
@@ -2049,59 +2079,61 @@ function setupVoiceVAD(stream) {
         }
         return;
       }
-      vadAnalyser.getByteFrequencyData(dataArray);
       
-      // Analyze full spectrum and focus on speech frequencies (300-3000 Hz range)
-      let sum = 0;
-      let speechSum = 0;
-      let speechBins = 0;
-      
-      for (let i = 0; i < dataArray.length; i++) {
-        sum += dataArray[i];
-        // Focus on mid-range speech frequencies
-        if (i >= 2 && i <= 24) {
-          speechSum += dataArray[i];
-          speechBins++;
+      try {
+        vadAnalyser.getByteFrequencyData(dataArray);
+        
+        // Analyze spectrum with focus on speech frequencies
+        let sum = 0;
+        let speechSum = 0;
+        
+        for (let i = 0; i < dataArray.length; i++) {
+          sum += dataArray[i];
+          if (i >= AUDIO_CONFIG.SPEECH_FREQ_MIN && i <= AUDIO_CONFIG.SPEECH_FREQ_MAX) {
+            speechSum += dataArray[i];
+          }
         }
-      }
-      
-      const avg = sum / dataArray.length;
-      const speechAvg = speechBins > 0 ? speechSum / speechBins : 0;
-      
-      // Weight speech frequencies more heavily
-      const energy = avg * 0.4 + speechAvg * 0.6;
+        
+        const avg = sum / dataArray.length;
+        const speechAvg = (AUDIO_CONFIG.SPEECH_FREQ_MAX - AUDIO_CONFIG.SPEECH_FREQ_MIN + 1) > 0 
+          ? speechSum / (AUDIO_CONFIG.SPEECH_FREQ_MAX - AUDIO_CONFIG.SPEECH_FREQ_MIN + 1) 
+          : 0;
+        
+        // Weight speech frequencies more heavily for better detection
+        const energy = avg * 0.4 + speechAvg * 0.6;
 
-      vadEnergyBuffer.shift();
-      vadEnergyBuffer.push(energy);
-      const smoothedAvg = vadEnergyBuffer.reduce((a, b) => a + b, 0) / vadEnergyBuffer.length;
+        vadEnergyBuffer.shift();
+        vadEnergyBuffer.push(energy);
+        const smoothedAvg = vadEnergyBuffer.reduce((a, b) => a + b, 0) / vadEnergyBuffer.length;
 
-      // Hysteresis-based threshold for consistent detection
-      const SPEECH_THRESHOLD = 12;
-      const SILENCE_THRESHOLD = 8;
-      
-      let speakingNow = isSpeaking;
-      if (!isSpeaking && smoothedAvg > SPEECH_THRESHOLD) {
-        vadSpeechCounter++;
-        if (vadSpeechCounter >= 2) {
-          speakingNow = true;
+        // Hysteresis-based threshold for stable state transitions
+        let speakingNow = isSpeaking;
+        if (!isSpeaking && smoothedAvg > AUDIO_CONFIG.SPEECH_THRESHOLD) {
+          vadSpeechCounter++;
+          if (vadSpeechCounter >= AUDIO_CONFIG.SPEECH_CONFIRM_FRAMES) {
+            speakingNow = true;
+            vadSpeechCounter = 0;
+          }
+        } else if (isSpeaking && smoothedAvg < AUDIO_CONFIG.SILENCE_THRESHOLD) {
+          vadSilenceCounter++;
+          if (vadSilenceCounter >= AUDIO_CONFIG.SILENCE_CONFIRM_FRAMES) {
+            speakingNow = false;
+            vadSilenceCounter = 0;
+          }
+        } else {
+          vadSilenceCounter = 0;
           vadSpeechCounter = 0;
         }
-      } else if (isSpeaking && smoothedAvg < SILENCE_THRESHOLD) {
-        vadSilenceCounter++;
-        if (vadSilenceCounter >= 3) {
-          speakingNow = false;
-          vadSilenceCounter = 0;
+        
+        // Send state change to server
+        if (speakingNow !== isSpeaking) {
+          isSpeaking = speakingNow;
+          wsSend({ t: 'speaking', speaking: isSpeaking });
         }
-      } else {
-        vadSilenceCounter = 0;
-        vadSpeechCounter = 0;
+      } catch (err) {
+        console.warn('VAD analysis error:', err);
       }
-      
-      if (speakingNow !== isSpeaking) {
-        isSpeaking = speakingNow;
-        wsSend({ t: 'speaking', speaking: isSpeaking });
-      }
-    }, 50);
+    }, AUDIO_CONFIG.VAD_INTERVAL_MS);
   } catch (err) {
     console.warn('VAD setup error:', err);
   }
@@ -3884,6 +3916,33 @@ function connect(name) {
           try {
             balls = createBalls(balls);
             console.log('[GameMode] Reinitialized', balls.length, 'balls for', currentGameMode);
+            
+            // Apply initial ball positions from server
+            if (msg.balls && Array.isArray(msg.balls)) {
+              msg.balls.forEach(u => {
+                if (!u || typeof u.i !== 'number') return;
+                const b = balls[u.i];
+                if (!b) return;
+                
+                // Set visibility
+                b.mesh.visible = !u.removed;
+                
+                // Set position
+                if (u.pos && typeof u.pos.x === 'number') {
+                  const posX = Math.max(Math.min(u.pos.x, ROOM.halfW), -ROOM.halfW);
+                  const posY = Math.max(u.pos.y, 0);
+                  const posZ = Math.max(Math.min(u.pos.z, ROOM.halfD), -ROOM.halfD);
+                  b.target.pos.set(posX, posY, posZ);
+                  b.mesh.position.copy(b.target.pos);
+                }
+                
+                // Set velocity
+                if (u.vel && typeof u.vel.x === 'number') {
+                  b.target.vel.set(u.vel.x, u.vel.y || 0, u.vel.z);
+                }
+              });
+              console.log('[GameMode] Applied ball positions');
+            }
           } catch (e) {
             console.error('[GameMode] Ball reinitialization failed:', e);
           }
