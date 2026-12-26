@@ -766,11 +766,11 @@ const feltCushionSideGeo = new THREE.BoxGeometry(0.45, 0.22, 13.7);
   const signX = Math.sign(x);
   [-7.70, 7.70].forEach(z => {
     const woodRail = new THREE.Mesh(sideRailGeo, railWoodMat);
-    woodRail.position.set(x, 0.16, z);
+    woodRail.position.set(x, 0.21, z);
     billiardRailsGroup.add(woodRail);
 
     const feltCushion = new THREE.Mesh(feltCushionSideGeo, railFeltMat);
-    feltCushion.position.set(x - signX * 0.40, 0.16, z);
+    feltCushion.position.set(x - signX * 0.40, 0.21, z);
     billiardRailsGroup.add(feltCushion);
   });
 });
@@ -782,11 +782,11 @@ const feltCushionEndGeo = new THREE.BoxGeometry(17.3, 0.22, 0.45);
 [-15.70, 15.70].forEach(z => {
   const signZ = Math.sign(z);
   const woodRail = new THREE.Mesh(endRailGeo, railWoodMat);
-  woodRail.position.set(0, 0.16, z);
+  woodRail.position.set(0, 0.21, z);
   billiardRailsGroup.add(woodRail);
 
   const feltCushion = new THREE.Mesh(feltCushionEndGeo, railFeltMat);
-  feltCushion.position.set(0, 0.16, z - signZ * 0.40);
+  feltCushion.position.set(0, 0.21, z - signZ * 0.40);
   billiardRailsGroup.add(feltCushion);
 });
 
@@ -796,7 +796,7 @@ POCKET_POSITIONS.forEach(p => {
     new THREE.CylinderGeometry(0.82, 0.82, 0.10, 20),
     railBrassMat
   );
-  brassCap.position.set(p.x, 0.26, p.z);
+  brassCap.position.set(p.x, 0.31, p.z);
   billiardRailsGroup.add(brassCap);
 });
 
