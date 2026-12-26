@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.271";
+    content: "v1.0.272";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2918,17 +2918,9 @@ function tryKick() {
       dist = 1.0;
     }
 
-    const nx = dx / dist;
-    const nz = dz / dist;
-
-    // Read Cue Power Slider (10 to 50 m/s)
     const slider = document.getElementById('cuePowerSlider');
-    let speed = slider ? Number(slider.value) : 35.0;
-    speed = Math.max(10, Math.min(50, speed)); // Clamp to valid range
-
-    // Launch local Cue Ball towards target ring position
-    cueBall.target.vel.set(nx * speed, 0, nz * speed);
-    // Don't advance position locally - let server physics + lerp handle motion smoothly
+    const sliderSpeed = Number(slider?.value);
+    const speed = Number.isFinite(sliderSpeed) ? Math.max(10, Math.min(50, sliderSpeed)) : 35;
 
     playKickSfx(cueBall.mesh.position.x, cueBall.mesh.position.y, cueBall.mesh.position.z, speed);
     wsSend({ t: 'kickCue', target: { x: targetX, z: targetZ }, speed });
@@ -4866,15 +4858,8 @@ function animate() {
       const prevX = b.mesh.position.x;
       const prevZ = b.mesh.position.z;
 
-      // Predict velocity advancement locally for 100% instant cue motion
-      if (b.target.vel.lengthSq() > 0.001) {
-        b.target.pos.x += b.target.vel.x * dt;
-        b.target.pos.z += b.target.vel.z * dt;
-      }
-
-      // Use smooth interpolation for all balls
+      // Server snapshots are authoritative; interpolating them avoids double movement and snaps.
       b.mesh.position.lerp(b.target.pos, Math.min(1, dt * 24));
-      b.target.vel.multiplyScalar(Math.exp(-4.0 * dt));
 
       if (b.target.pos.y > 0) {
         b.mesh.position.y = BALL_RADIUS; // Sticky to felt floor!

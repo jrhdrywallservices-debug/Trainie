@@ -103,7 +103,7 @@ function createServerBall(num, i, x, z) {
 function reset9BallRack() {
   const D = BALL_RADIUS * Math.sqrt(3) * 1.002; // Tighter, mathematically precise interlocking row spacing
   const R = BALL_RADIUS * 1.002;                // Minimal horizontal clearance for skin-tight racking
-  const Z0 = -1.12;
+  const Z0 = 8;
 
   // Diamond-shaped 9-Ball rack setup
   const cluster = [
@@ -128,7 +128,7 @@ function reset9BallRack() {
 function reset8BallRack() {
   const spacingX = BALL_RADIUS * 2.004;
   const spacingZ = BALL_RADIUS * Math.sqrt(3) * 1.002;
-  const apexZ = -1.12;
+  const apexZ = 8;
   const rows = [];
 
   for (let row = 0; row < 5; row++) {
@@ -1237,8 +1237,6 @@ wss.on('connection', (ws) => {
         if (cuePlacementOwner !== null && cuePlacementOwner !== p.id) break;
         const cueBall = balls.find(b => b.num === 0 && !b.removed);
         if (cueBall) {
-          cuePlacementOwner = null;
-          broadcast({ t: 'cuePlacementMode', enabled: false }, null, 'ball');
           const parsedTargetX = Number(msg.target?.x);
           const parsedTargetZ = Number(msg.target?.z);
           const targetX = Number.isFinite(parsedTargetX) ? parsedTargetX : 0;
@@ -1246,8 +1244,18 @@ wss.on('connection', (ws) => {
           const dx = targetX - cueBall.pos.x;
           const dz = targetZ - cueBall.pos.z;
           const dist = Math.hypot(dx, dz) || 1;
-          const speed = Math.max(20, Math.min(50, Number(msg.speed) || 42.0));
+          const requestedSpeed = Number(msg.speed);
+          const speed = Number.isFinite(requestedSpeed)
+            ? Math.max(10, Math.min(50, requestedSpeed))
+            : 35;
 
+          if (Math.hypot(cueBall.vel.x, cueBall.vel.z) > 0.15) {
+            send(ws, { t: 'toast', message: '⚠️ Wait for the cue ball to stop' });
+            break;
+          }
+
+          cuePlacementOwner = null;
+          broadcast({ t: 'cuePlacementMode', enabled: false }, null, 'ball');
           cueBall.vel.x = (dx / dist) * speed;
           cueBall.vel.z = (dz / dist) * speed;
           cueBall.lastShooterName = p.name; // Track shooter name!
