@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.313";
+    content: "v1.0.314";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -146,7 +146,7 @@
   body.swap-touch #chatBtn { right: auto; left: 14px; }
 
   #cuePowerContainer {
-    position: fixed; left: 6px; bottom: 26px; height: 124px; z-index: 5;
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: 26px; height: 124px; z-index: 5;
     background: rgba(10, 5, 20, 0.75); border: 1px solid #00f0ff88; border-radius: 10px;
     padding: 6px 3px; display: none; align-items: center; justify-content: center;
     box-shadow: 0 0 10px rgba(0, 240, 255, 0.25); touch-action: none;
@@ -156,7 +156,7 @@
     direction: rtl;
     width: 12px; height: 112px; accent-color: #00f0ff; cursor: pointer;
   }
-  body.swap-touch #cuePowerContainer { left: auto; right: 6px; }
+  body.swap-touch #cuePowerContainer { transform: translateX(50%); }
 
   #chatInputOverlay {
     position: fixed; inset: 0; background: rgba(10,5,20,0.85); z-index: 150;

@@ -506,7 +506,7 @@ function stepBall(b, events) {
           broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: cuePlacementOwner }, null, 'ball');
           broadcast({ t: 'balls', b: [{ i: b.i, pos: b.pos, vel: b.vel, removed: b.removed }] }, null, 'ball');
         }, 1500);
-      } else if ((currentGameMode === '9ball' && b.num === 9) || (currentGameMode === '8ball' && b.num === 8)) {
+      } else if (false && ((currentGameMode === '9ball' && b.num === 9) || (currentGameMode === '8ball' && b.num === 8))) {
         const ballLabel = currentGameMode === '8ball' ? '8-BALL' : '9-BALL';
         broadcast({ t: 'toast', message: `🎉 ${shooter} SUNK THE ${ballLabel}! GAME OVER - RACK COMPLETE!` }, null, 'ball');
         setTimeout(() => {
@@ -514,7 +514,7 @@ function stepBall(b, events) {
           broadcast({ t: 'gameMode', mode: currentGameMode, balls: serializeBalls() }, null, 'ball');
         }, 4000);
       } else {
-        if (currentGameMode === '8ball' && b.num !== 0 && b.num !== 8) {
+        if (false && currentGameMode === '8ball' && b.num !== 0 && b.num !== 8) {
           const currentCat = eightBallAssignments[shotShooterId] || 'open';
           if (currentCat === 'open' && shotShooterId) {
             const pocketedCat = (b.num >= 1 && b.num <= 7) ? 'solids' : 'stripes';
