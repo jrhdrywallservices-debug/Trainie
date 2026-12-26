@@ -97,6 +97,11 @@
   body.touch #hud { display: none !important; }
   body.touch #toast { top: 14px; }
   body.joined .touch-ui { display: block; }
+  
+  /* Hide joystick and jump button in top/overhead view (pro view) */
+  body.top-view #joy,
+  body.top-view #jumpBtn { display: none !important; }
+  
   #joy {
     position: fixed; left: 48px; bottom: 20px; width: 92px; height: 92px;
     border-radius: 50%; border: 2px solid #00f0ff55; background: #0a051455;
@@ -379,9 +384,9 @@
   <button id="eraseBoardBtn" class="ed-btn" style="background:#ff3131; border-color:#ff3131; color:#fff; font-weight:bold; margin-top:8px; width:100%; cursor:pointer;">🧹 Erase Board</button>
 </section>
 <div id="joy" class="touch-ui"><div id="joyKnob"></div></div>
-<button id="kickBtn" class="touch-ui">KICK</button>
+<button id="kickBtn" class="touch-ui">SHOOT</button>
 <button id="jumpBtn" class="touch-ui">JUMP</button>
-<button id="cuePlacementBtn" class="touch-ui" title="Cue placement (P)">📍</button>
+<button id="cuePlacementBtn" class="touch-ui" title="Cue placement (P)">⚪⬌</button>
 <button id="chatBtn" class="touch-ui" title="Chat">💬</button>
 
 <div id="cuePowerContainer" title="Cue Power">
@@ -2493,6 +2498,12 @@ function cycleCameraMode() {
     const icons = ['📷', '🎥', '🤳', '🛸'];
     camBtn.textContent = icons[cameraMode];
     camBtn.blur();
+  }
+  // Toggle top-view class for overhead/pro view mode
+  if (cameraMode === 3) {
+    document.body.classList.add('top-view');
+  } else {
+    document.body.classList.remove('top-view');
   }
   document.activeElement?.blur();
   renderer.domElement?.focus();
