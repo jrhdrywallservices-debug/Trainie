@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.283";
+    content: "v1.0.284";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -327,7 +327,6 @@
 <button id="mirrorBtn" class="touch-ui" title="Use mirror" hidden>🪞</button>
 <div id="crosshair"></div>
 <div id="toast"></div>
-<canvas id="aimCanvas" style="position:fixed; inset:0; width:100vw; height:100vh; pointer-events:none; z-index:4; display:none;"></canvas>
 <button id="startContestBtn" class="touch-ui" style="display:none; position:fixed; top:20px; right:20px; z-index:6; background:#39ff14; color:#050208; font-weight:bold; padding:10px 18px; border-radius:8px; border:none; cursor:pointer; box-shadow:0 0 14px #39ff14;">START CONTEST</button>
 <button id="resetFieldBtn" class="touch-ui" style="display:none; position:fixed; top:20px; right:175px; z-index:6; background:#00f0ff; color:#050208; font-weight:bold; padding:10px 18px; border-radius:8px; border:none; cursor:pointer; box-shadow:0 0 14px #00f0ff;">RESET FIELD</button>
 <button id="resetRackBtn" class="touch-ui" style="display:none; position:fixed; top:20px; right:20px; z-index:6; background:#ffe900; color:#050208; font-weight:bold; padding:10px 18px; border-radius:8px; border:none; cursor:pointer; box-shadow:0 0 14px #ffe900;">RE-RACK 9-BALL</button>
@@ -887,145 +886,6 @@ centerDot.position.y = 0.001;
 targetCircleMesh.add(centerDot);
 
 scene.add(targetCircleMesh);
-
-// ---------- 2D Screen Overlay Aim Trajectory Guideline (TOP VIEW ONLY) ----------
-const aimCanvas = document.getElementById('aimCanvas');
-const aimCtx = aimCanvas ? aimCanvas.getContext('2d') : null;
-let isDraggingTarget = false;
-
-function updateAimCanvasSize() {
-  if (!aimCanvas) return;
-  if (aimCanvas.width !== window.innerWidth || aimCanvas.height !== window.innerHeight) {
-    aimCanvas.width = window.innerWidth;
-    aimCanvas.height = window.innerHeight;
-  }
-}
-
-function projectToScreen(x, z) {
-  camera.updateMatrixWorld(true);
-  const vec = new THREE.Vector3(x, 0.02, z);
-  vec.project(camera);
-  return {
-    x: (vec.x * 0.5 + 0.5) * window.innerWidth,
-    y: (-vec.y * 0.5 + 0.5) * window.innerHeight
-  };
-}
-
-function draw2DAimLine() {
-  if (!aimCanvas || !aimCtx) return;
-
-  const isTopView = (viewMode === 2 || cameraMode === 3);
-  if (!joined || currentRoom !== 'ball' || !isTopView) {
-    aimCanvas.style.display = 'none';
-    return;
-  }
-
-  // Hide aim line while finger/mouse is actively dragging the target ring (finger blocks view anyway)
-  if (isDraggingTarget) {
-    aimCanvas.style.display = 'none';
-    return;
-  }
-
-  const cueBall = balls.find(b => b.num === 0 && !b.removed);
-  if (!cueBall) {
-    aimCanvas.style.display = 'none';
-    return;
-  }
-
-  updateAimCanvasSize();
-  aimCanvas.style.display = 'block';
-  aimCtx.clearRect(0, 0, aimCanvas.width, aimCanvas.height);
-
-  const cueX = cueBall.mesh.position.x;
-  const cueZ = cueBall.mesh.position.z;
-  const targetX = targetCircleMesh.position.x;
-  const targetZ = targetCircleMesh.position.z;
-
-  let dx = targetX - cueX;
-  let dz = targetZ - cueZ;
-  let dist = Math.hypot(dx, dz);
-  let nx = 0, nz = 1;
-
-  if (dist > 0.08) {
-    nx = dx / dist;
-    nz = dz / dist;
-  } else {
-    // Default forward vector down table (+Z)
-    nx = 0;
-    nz = 1;
-  }
-
-  // Find first object ball intersection
-  let minHitDist = 30.0;
-  let hitBall = null;
-
-  for (const b of balls) {
-    if (b.num === 0 || b.removed) continue;
-    const bx = b.mesh.position.x - cueX;
-    const bz = b.mesh.position.z - cueZ;
-
-    const proj = bx * nx + bz * nz;
-    if (proj > 0.05) {
-      const perpDistSq = (bx * bx + bz * bz) - (proj * proj);
-      const hitRadius = BALL_RADIUS * 2.0; // 0.90m contact distance
-      if (perpDistSq < hitRadius * hitRadius) {
-        const hitDist = proj - Math.sqrt(Math.max(0, hitRadius * hitRadius - perpDistSq));
-        if (hitDist > 0 && hitDist < minHitDist) {
-          minHitDist = hitDist;
-          hitBall = b;
-        }
-      }
-    }
-  }
-
-  // Cushion rail boundaries (X = ±9.075, Z = ±15.075)
-  const maxRailX = 9.075 - BALL_RADIUS;
-  const maxRailZ = 15.075 - BALL_RADIUS;
-
-  if (nx > 0.0001) minHitDist = Math.min(minHitDist, (maxRailX - cueX) / nx);
-  else if (nx < -0.0001) minHitDist = Math.min(minHitDist, (-maxRailX - cueX) / nx);
-
-  if (nz > 0.0001) minHitDist = Math.min(minHitDist, (maxRailZ - cueZ) / nz);
-  else if (nz < -0.0001) minHitDist = Math.min(minHitDist, (-maxRailZ - cueZ) / nz);
-
-  minHitDist = Math.max(0.2, minHitDist);
-
-  const endX = cueX + nx * minHitDist;
-  const endZ = cueZ + nz * minHitDist;
-
-  // Project 3D room coordinates to 2D screen pixels
-  const p1 = projectToScreen(cueX, cueZ);
-  const p2 = projectToScreen(endX, endZ);
-
-  // Draw Vibrant Neon Pink 2D Aim Line
-  aimCtx.save();
-  aimCtx.beginPath();
-  aimCtx.moveTo(p1.x, p1.y);
-  aimCtx.lineTo(p2.x, p2.y);
-  aimCtx.strokeStyle = '#ff2d95';
-  aimCtx.lineWidth = 5.5;
-  aimCtx.shadowColor = '#ff2d95';
-  aimCtx.shadowBlur = 14;
-  aimCtx.lineCap = 'round';
-  aimCtx.stroke();
-
-  // Draw Glowing Contact Point Ring at Hit Position
-  aimCtx.beginPath();
-  aimCtx.arc(p2.x, p2.y, 16, 0, Math.PI * 2);
-  aimCtx.strokeStyle = '#ff2d95';
-  aimCtx.lineWidth = 3.5;
-  aimCtx.shadowColor = '#ff2d95';
-  aimCtx.shadowBlur = 16;
-  aimCtx.stroke();
-
-  // Inner white contact dot
-  aimCtx.beginPath();
-  aimCtx.arc(p2.x, p2.y, 4, 0, Math.PI * 2);
-  aimCtx.fillStyle = '#ffffff';
-  aimCtx.fill();
-
-  aimCtx.restore();
-}
 
 const ballSignCanvas = document.createElement('canvas');
 ballSignCanvas.width = 512; ballSignCanvas.height = 128;
@@ -5310,9 +5170,6 @@ function animate() {
       targetCircleMesh.position.copy(camera.position).addScaledVector(dir, dist);
       targetCircleMesh.position.y = 0.02;
     }
-
-    // Draw 2D Screen Overlay Aim Trajectory Line (TOP VIEW ONLY)
-    draw2DAimLine();
 
     const cuePowerContainer = document.getElementById('cuePowerContainer');
     if (cuePowerContainer) {
