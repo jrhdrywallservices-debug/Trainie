@@ -103,7 +103,7 @@ function createServerBall(num, i, x, z) {
 function reset9BallRack() {
   const D = BALL_RADIUS * Math.sqrt(3) * 1.002; // Tighter, mathematically precise interlocking row spacing
   const R = BALL_RADIUS * 1.002;                // Minimal horizontal clearance for skin-tight racking
-  const Z0 = 7.2;
+  const Z0 = 6.48;
 
   // Diamond-shaped 9-Ball rack setup
   const cluster = [
@@ -128,7 +128,7 @@ function reset9BallRack() {
 function reset8BallRack() {
   const spacingX = BALL_RADIUS * 2.004;
   const spacingZ = BALL_RADIUS * Math.sqrt(3) * 1.002;
-  const apexZ = 7.2;
+  const apexZ = 6.48;
   const rows = [];
 
   for (let row = 0; row < 5; row++) {
@@ -346,7 +346,7 @@ const GRAVITY = -22;
 const CUSHION_RESTITUTION = 0.84;
 const CUSHION_TANGENTIAL_RETENTION = 0.965;
 const AIR_FRICTION = 0.998;
-const ROLLING_DECELERATION = 0.8;
+const ROLLING_DECELERATION = 1.2;
 const PHYSICS_SUBSTEPS = 3;
 const DT = 1 / 30 / PHYSICS_SUBSTEPS;
 
