@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.297";
+    content: "v1.0.298";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2751,8 +2751,13 @@ function handleCuePlacementClick(clientX, clientY) {
       cueBall.target.vel.set(0, 0, 0);
       wsSend({ t: 'placeCue', pos: { x: newX, z: newZ } });
       if (cueTargetMesh) cueTargetMesh.visible = false;
-      cuePlacementMode = false; // Exit placement mode after placing
-      toast('✅ Cue ball placed - ready to shoot!');
+      
+      // Exit placement mode and reset target ring to in front of cue ball
+      cuePlacementMode = false;
+      topViewTargetX = newX;
+      topViewTargetZ = newZ - 2.0; // Default aim position: slightly back from cue ball
+      
+      toast('✅ Cue ball placed - ready to aim!');
     }
   }
 }
