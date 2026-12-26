@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.298";
+    content: "v1.0.299";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2679,6 +2679,8 @@ renderer.domElement.addEventListener('click', (e) => {
   
   // Handle cue placement click in top view
   if (cuePlacementMode && (viewMode === 2 || cameraMode === 3)) {
+    e.preventDefault();
+    e.stopPropagation();
     handleCuePlacementClick(e.clientX, e.clientY);
     return;
   }
@@ -3221,6 +3223,12 @@ function setupTouch() {
     e.preventDefault();
     e.stopPropagation();
     touchStartedOnButton = true;
+    toggleCuePlacement();
+  }, { passive: false });
+
+  document.getElementById('cuePlacementBtn')?.addEventListener('click', e => {
+    e.preventDefault();
+    e.stopPropagation();
     toggleCuePlacement();
   }, { passive: false });
 
