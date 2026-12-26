@@ -1,9 +1,11 @@
-const CACHE_NAME = 'rumpus-v1.0.270';
+const CACHE_NAME = 'rumpus-v1.0.271';
 const ASSETS = [
   '/',
   '/manifest.json',
   '/icon-192.png',
-  '/icon-512.png'
+  '/icon-512.png',
+  '/audio/lofi-study.mp3',
+  '/audio/CREDITS.txt'
 ];
 
 self.addEventListener('install', (event) => {

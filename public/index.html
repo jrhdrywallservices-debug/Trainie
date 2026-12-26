@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.270";
+    content: "v1.0.271";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1669,235 +1669,48 @@ function drawSeg(segment) {
   texture.needsUpdate = true;
 }
 
-// ---------- Music (Ambient Electronic Soundtrack) ----------
+// ---------- Music (Pixabay-licensed ambient soundtrack) ----------
 let musicAudio = null;
-let musicAnalyser = null;
 let musicMuted = false;
-let musicListener = null;
-let dubstepInterval = null;
-let dubstepGain = null;
-let dubstepContext = null;
 
-function startDubstepMusic() {
-  if (dubstepInterval) return;
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return;
-  const ctx = dubstepContext || (dubstepContext = new AC());
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-
-  dubstepGain = ctx.createGain();
-  dubstepGain.gain.setValueAtTime(musicMuted ? 0 : 0.34, ctx.currentTime);
-  const compressor = ctx.createDynamicsCompressor();
-  compressor.threshold.value = -20;
-  compressor.knee.value = 18;
-  compressor.ratio.value = 3.5;
-  compressor.attack.value = 0.012;
-  compressor.release.value = 0.28;
-  dubstepGain.connect(compressor).connect(ctx.destination);
-
-  let step = 0;
-  const arrangements = [
-    [
-      [130.81, 164.81, 196.00, 233.08],
-      [110.00, 130.81, 164.81, 220.00],
-      [98.00, 123.47, 146.83, 196.00],
-      [116.54, 146.83, 174.61, 233.08]
-    ],
-    [
-      [146.83, 174.61, 220.00, 261.63],
-      [123.47, 146.83, 196.00, 246.94],
-      [110.00, 138.59, 164.81, 220.00],
-      [130.81, 164.81, 196.00, 261.63]
-    ],
-    [
-      [164.81, 196.00, 246.94, 293.66],
-      [138.59, 164.81, 220.00, 277.18],
-      [146.83, 185.00, 220.00, 293.66],
-      [123.47, 164.81, 207.65, 246.94]
-    ]
-  ];
-  const bpm = 104;
-  const stepLengthMs = 60000 / bpm / 4;
-  const motifs = [
-    [0, 2, 1, 3, 2, 1],
-    [2, 1, 3, 2, 0, 1],
-    [0, 1, 2, 3, 2, 3]
-  ];
-  const noiseBuffer = (duration, decay = true) => {
-    const frames = Math.floor(ctx.sampleRate * duration);
-    const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < frames; i++) {
-      const envelope = decay ? 1 - i / frames : 1;
-      data[i] = (Math.random() * 2 - 1) * envelope;
-    }
-    return buffer;
-  };
-  dubstepInterval = setInterval(() => {
-    if (musicMuted || !joined) return;
-    const t = ctx.currentTime;
-    const barStep = step % 16;
-    const section = Math.floor(step / 64) % arrangements.length;
-    const chordProgression = arrangements[section];
-    const chordIndex = Math.floor(step / 16) % chordProgression.length;
-    const chord = chordProgression[chordIndex];
-    const isSectionStart = step % 64 === 0;
-
-    const bassSteps = section === 0 ? [0, 8] : (section === 1 ? [0, 6, 10] : [0, 4, 8, 12]);
-    if (bassSteps.includes(barStep)) {
-      const osc = ctx.createOscillator();
-      const filter = ctx.createBiquadFilter();
-      const gain = ctx.createGain();
-
-      osc.type = section === 0 ? 'sine' : (section === 1 ? 'triangle' : 'sawtooth');
-      const rootFreq = chord[0] / (section === 2 ? 2 : 4);
-      osc.frequency.setValueAtTime(rootFreq, t);
-
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(110, t);
-      filter.frequency.exponentialRampToValueAtTime(section === 2 ? 680 : 420, t + 0.15);
-      filter.frequency.exponentialRampToValueAtTime(100, t + 0.35);
-      filter.Q.value = 6;
-
-      gain.gain.setValueAtTime(section === 0 ? 0.28 : 0.34, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
-
-      osc.connect(filter).connect(gain).connect(dubstepGain);
-      osc.start(t);
-      osc.stop(t + 0.52);
-    }
-
-    if (section > 0 && (barStep === 0 || barStep === 8 || (section === 2 && barStep === 11))) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(120, t);
-      osc.frequency.exponentialRampToValueAtTime(40, t + 0.1);
-      gain.gain.setValueAtTime(0.48, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-      osc.connect(gain).connect(dubstepGain);
-      osc.start(t); osc.stop(t + 0.16);
-    }
-
-    if (section > 0 && (barStep === 4 || barStep === 12)) {
-      const noise = ctx.createBufferSource();
-      noise.buffer = noiseBuffer(0.18);
-
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = 1450;
-      filter.Q.value = 0.65;
-
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.28, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-
-      noise.connect(filter).connect(gain).connect(dubstepGain);
-      noise.start(t);
-      noise.stop(t + 0.2);
-    }
-
-    if (barStep === 0 && step % 16 === 0) {
-      chord.forEach((freq, index) => {
-        const osc = ctx.createOscillator();
-        const filter = ctx.createBiquadFilter();
-        const gain = ctx.createGain();
-        osc.type = section === 2 && index % 2 ? 'triangle' : 'sine';
-        osc.frequency.setValueAtTime(freq, t);
-        osc.detune.setValueAtTime(index % 2 === 0 ? -4 : 4, t);
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(520, t);
-        filter.frequency.linearRampToValueAtTime(1050, t + 3.0);
-        filter.Q.value = 0.7;
-        gain.gain.setValueAtTime(0.001, t);
-        gain.gain.linearRampToValueAtTime(section === 0 ? 0.065 : 0.045, t + 0.7);
-        gain.gain.setValueAtTime(section === 0 ? 0.065 : 0.045, t + 2.5);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 4.2);
-        osc.connect(filter).connect(gain).connect(dubstepGain);
-        osc.start(t);
-        osc.stop(t + 4.3);
-      });
-    }
-
-    if ((section === 0 && barStep % 4 === 0) || (section !== 0 && barStep % 2 === 0)) {
-      const motif = motifs[(section + chordIndex) % motifs.length];
-      const noteIndex = motif[Math.floor(step / 2) % motif.length];
-      const note = chord[noteIndex];
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      const delay = ctx.createDelay(0.8);
-      const echoGain = ctx.createGain();
-      osc.type = section === 1 ? 'triangle' : 'sine';
-      osc.frequency.setValueAtTime(note * (section === 2 ? 4 : 2), t);
-      gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(0.035, t + 0.08);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.82);
-      delay.delayTime.value = 60 / bpm * 0.75;
-      echoGain.gain.value = 0.18;
-      osc.connect(gain);
-      gain.connect(dubstepGain);
-      gain.connect(delay).connect(echoGain).connect(dubstepGain);
-      osc.start(t);
-      osc.stop(t + 0.86);
-    }
-
-    if (section > 0 && barStep % (section === 1 ? 4 : 2) === 1) {
-      const noise = ctx.createBufferSource();
-      const filter = ctx.createBiquadFilter();
-      const gain = ctx.createGain();
-      noise.buffer = noiseBuffer(0.035);
-      filter.type = 'highpass';
-      filter.frequency.value = 5200;
-      gain.gain.setValueAtTime(0.045, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
-      noise.connect(filter).connect(gain).connect(dubstepGain);
-      noise.start(t);
-      noise.stop(t + 0.04);
-    }
-
-    if (isSectionStart) {
-      const shimmer = ctx.createOscillator();
-      const shimmerGain = ctx.createGain();
-      shimmer.type = 'sine';
-      shimmer.frequency.setValueAtTime(chord[3] * 2, t);
-      shimmerGain.gain.setValueAtTime(0.001, t);
-      shimmerGain.gain.linearRampToValueAtTime(0.06, t + 0.25);
-      shimmerGain.gain.exponentialRampToValueAtTime(0.001, t + 2.4);
-      shimmer.connect(shimmerGain).connect(dubstepGain);
-      shimmer.start(t);
-      shimmer.stop(t + 2.45);
-    }
-
-    step++;
-  }, stepLengthMs);
+function getMusicAudio() {
+  if (!musicAudio) {
+    musicAudio = new Audio('/audio/lofi-study.mp3');
+    musicAudio.loop = true;
+    musicAudio.preload = 'metadata';
+    musicAudio.volume = 0.32;
+  }
+  return musicAudio;
 }
 
-function stopDubstepMusic() {
-  if (dubstepInterval) {
-    clearInterval(dubstepInterval);
-    dubstepInterval = null;
-  }
-  if (dubstepGain) {
-    try { dubstepGain.disconnect(); } catch {}
-    dubstepGain = null;
-  }
+function startBackgroundMusic() {
+  if (musicMuted || !joined) return;
+  const audio = getMusicAudio();
+  audio.play().catch(error => {
+    console.warn('Background music could not start:', error);
+  });
+}
+
+function stopBackgroundMusic() {
+  if (!musicAudio) return;
+  musicAudio.pause();
+  musicAudio.currentTime = 0;
 }
 
 function startMusic(music) {
-  if (!musicMuted) startDubstepMusic();
+  startBackgroundMusic();
 }
 
 function stopMusic() {
-  stopDubstepMusic();
+  stopBackgroundMusic();
 }
 
 function toggleMusic() {
   musicMuted = !musicMuted;
-  if (dubstepGain) {
-    dubstepGain.gain.setTargetAtTime(musicMuted ? 0 : 0.34, dubstepContext.currentTime, 0.04);
-    if (!musicMuted && dubstepContext.state === 'suspended') dubstepContext.resume().catch(() => {});
-  } else if (!musicMuted) {
-    startDubstepMusic();
+  if (musicMuted) {
+    if (musicAudio) musicAudio.pause();
+  } else {
+    startBackgroundMusic();
   }
   const btn = document.getElementById('musicBtn');
   if (btn) btn.textContent = musicMuted ? '🔇' : '🔊';
@@ -1932,8 +1745,7 @@ function getVoiceAudioContext() {
   window.addEventListener(evt, () => {
     getVoiceAudioContext();
     if (joined && !musicMuted) {
-      startDubstepMusic();
-      if (dubstepContext?.state === 'suspended') dubstepContext.resume().catch(() => {});
+      startBackgroundMusic();
     }
   }, { passive: true, once: false });
 });
