@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.299";
+    content: "v1.0.300";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2731,7 +2731,9 @@ function updateCueTargetFromScreen(clientX, clientY) {
 }
 
 function handleCuePlacementClick(clientX, clientY) {
-  if (!cuePlacementMode || currentRoom !== 'ball') return;
+  if (!cuePlacementMode || currentRoom !== 'ball' || placementTransitionLock) return;
+  
+  placementTransitionLock = true;
   
   const rect = renderer.domElement.getBoundingClientRect();
   const mouse = new THREE.Vector2(
@@ -2759,9 +2761,15 @@ function handleCuePlacementClick(clientX, clientY) {
       topViewTargetX = newX;
       topViewTargetZ = newZ - 2.0; // Default aim position: slightly back from cue ball
       
-      toast('✅ Cue ball placed - ready to aim!');
+      const btn = document.getElementById('cuePlacementBtn');
+      if (btn) btn.style.opacity = '1';
+      
+      toast('✅ Cue placed - ready to aim!');
     }
   }
+  
+  // Release transition lock after a brief delay
+  setTimeout(() => { placementTransitionLock = false; }, 100);
 }
 
 addEventListener('mousemove', e => {
@@ -2990,11 +2998,13 @@ function releaseThrow() {
 
 let cuePlacementMode = false; // Starts disabled, toggled by button
 let touchStartedOnButton = false; // Track if touch started on a UI button
+let placementTransitionLock = false; // Prevent re-entry during transitions
 
 function toggleCuePlacement() {
-  if (currentRoom !== 'ball') return;
+  if (currentRoom !== 'ball' || placementTransitionLock) return;
   
   cuePlacementMode = !cuePlacementMode;
+  const btn = document.getElementById('cuePlacementBtn');
   
   if (cuePlacementMode) {
     // Entering placement mode - initialize target at current cue ball position
@@ -3003,11 +3013,13 @@ function toggleCuePlacement() {
       cueTargetMesh.position.copy(cueBall.mesh.position);
       cueTargetMesh.visible = true;
     }
-    toast('⚪ Placement mode - drag to position, tap to place');
+    if (btn) btn.style.opacity = '0.5';
+    toast('⚪ Placement mode - tap to place');
   } else {
     // Exiting placement mode
     if (cueTargetMesh) cueTargetMesh.visible = false;
-    toast('✅ Placement done - ready to shoot!');
+    if (btn) btn.style.opacity = '1';
+    toast('✅ Ready to shoot!');
   }
 }
 
@@ -3220,6 +3232,7 @@ function setupTouch() {
   }, { passive: false });
 
   document.getElementById('cuePlacementBtn')?.addEventListener('touchstart', e => {
+    if (placementTransitionLock) return;
     e.preventDefault();
     e.stopPropagation();
     touchStartedOnButton = true;
@@ -3227,6 +3240,7 @@ function setupTouch() {
   }, { passive: false });
 
   document.getElementById('cuePlacementBtn')?.addEventListener('click', e => {
+    if (placementTransitionLock) return;
     e.preventDefault();
     e.stopPropagation();
     toggleCuePlacement();
