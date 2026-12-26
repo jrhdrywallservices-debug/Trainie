@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.292";
+    content: "v1.0.293";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1699,74 +1699,40 @@ let musicMuted = false;
 let currentTrackIdx = 0;
 
 function getMusicAudio() {
-  if (!musicAudio) {
-    musicAudio = new Audio();
-    musicAudio.preload = 'auto';
-    musicAudio.volume = 0.04; // Soft low internal volume (4%)
-    musicAudio.playsInline = true;
-
-    musicAudio.addEventListener('ended', () => {
-      currentTrackIdx = (currentTrackIdx + 1) % MUSIC_TRACKS.length;
-      playCurrentTrack();
-    });
-
-    musicAudio.addEventListener('error', e => {
-      console.warn('Audio track error, advancing to next:', e);
-      currentTrackIdx = (currentTrackIdx + 1) % MUSIC_TRACKS.length;
-      playCurrentTrack();
-    });
-  }
-  return musicAudio;
+  // Music disabled - all playback is a no-op
+  return null;
 }
 
 function playCurrentTrack() {
-  if (musicMuted) return;
-  const audio = getMusicAudio();
-  const track = MUSIC_TRACKS[currentTrackIdx];
-  audio.src = track.url;
-  audio.volume = 0.04; // Soft low volume setting (4%)
-  audio.play().then(() => {
-    toast(`🎵 Playing: ${track.name}`);
-  }).catch(err => {
-    console.warn('Playback error:', err);
-  });
+  // Music disabled
 }
 
 function startBackgroundMusic() {
-  if (musicMuted) return;
-  const audio = getMusicAudio();
-  if (audio.paused) {
-    playCurrentTrack();
-  }
+  // Music disabled
 }
 
 function stopBackgroundMusic() {
-  if (musicAudio) {
-    musicAudio.pause();
-  }
+  // Music disabled
 }
 
 function startMusic(music) {
-  startBackgroundMusic();
+  // Music disabled
 }
 
 function stopMusic() {
-  stopBackgroundMusic();
+  // Music disabled
 }
 
 function toggleMusic() {
   musicMuted = !musicMuted;
-  const audio = getMusicAudio();
   const btn = document.getElementById('musicBtn');
 
   if (musicMuted) {
-    audio.pause();
     if (btn) btn.textContent = '🔇';
     toast('🔇 Music Muted');
   } else {
-    currentTrackIdx = (currentTrackIdx + 1) % MUSIC_TRACKS.length;
-    playCurrentTrack();
     if (btn) btn.textContent = '🔊';
+    toast('🔊 Music Muted - Feature Disabled');
   }
 }
 
@@ -2747,7 +2713,7 @@ function handleCuePlacementClick(clientX, clientY) {
   const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const hitPoint = new THREE.Vector3();
   if (raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
-    const cueBall = balls.find(b => b.num === 0 && b.mesh.position.y >= 0);
+    const cueBall = balls.find(b => b.num === 0);
     if (cueBall) {
       const newX = Math.max(-ROOM.halfW, Math.min(ROOM.halfW, hitPoint.x));
       const newZ = Math.max(-ROOM.halfD, Math.min(ROOM.halfD, hitPoint.z));
@@ -2799,31 +2765,14 @@ renderer.domElement.addEventListener('touchmove', e => {
   
   // Handle top view movement and placement dragging
   if ((viewMode === 2 || cameraMode === 3) && joined) {
-    // Auto-enable cue placement mode if user is dragging and hasn't enabled it yet
-    if (!cuePlacementMode && currentRoom === 'ball') {
-      // Check if touch is near the cue ball target
-      const raycaster = new THREE.Raycaster();
-      const rect = renderer.domElement.getBoundingClientRect();
-      const mouse = new THREE.Vector2(
-        ((touch.clientX - rect.left) / rect.width) * 2 - 1,
-        -((touch.clientY - rect.top) / rect.height) * 2 + 1
-      );
-      raycaster.setFromCamera(mouse, camera);
-      
-      // Check intersection with cue target mesh or nearby area
-      const intersects = raycaster.intersectObjects([cueTargetMesh]);
-      if (intersects.length > 0 || cueTargetMesh.visible) {
-        // Auto-enable placement mode
-        cuePlacementMode = true;
-        if (cueTargetMesh) cueTargetMesh.visible = true;
-        toast('📍 Cue placement enabled - drag to position');
-      }
+    // Cue placement always enabled - no auto-enable logic needed
+    if (currentRoom === 'ball') {
+      cuePlacementMode = true;
+      if (cueTargetMesh) cueTargetMesh.visible = true;
     }
     
-    if (cuePlacementMode || (viewMode === 2 || cameraMode === 3)) {
-      e.preventDefault();
-      updateTopViewTargetFromScreen(touch.clientX, touch.clientY);
-    }
+    e.preventDefault();
+    updateTopViewTargetFromScreen(touch.clientX, touch.clientY);
   }
 }, { passive: false });
 
@@ -2983,23 +2932,12 @@ function releaseThrow() {
   playKickSfx(pos.x, pos.y, pos.z, 15);
 }
 
-let cuePlacementMode = false;
+let cuePlacementMode = true; // Always enabled - no conditions
 
 function toggleCuePlacement() {
+  // Cue placement always allowed - kept for compatibility
   if (currentRoom !== 'ball') return;
-  const cueBall = balls.find(b => b.num === 0 && b.mesh.position.y >= 0);
-  if (!cueBall) {
-    toast('🎱 Cue Ball is pocketed!');
-    return;
-  }
-  cuePlacementMode = !cuePlacementMode;
-  if (cuePlacementMode) {
-    toast('📍 Cue Ball Placement Mode: Drag to move, Press P or E to finish');
-    targetCircleMat.color.setHex(0xff2d95); // Pink to indicate placement mode
-  } else {
-    toast('✅ Cue Ball placement locked - Ready to shoot!');
-    targetCircleMat.color.setHex(0x00f0ff); // Back to cyan
-  }
+  toast('📍 Free placement mode active');
 }
 
 function tryKick() {
@@ -3008,9 +2946,9 @@ function tryKick() {
     return;
   }
   if (currentRoom === 'ball') {
-    const cueBall = balls.find(b => b.num === 0 && b.mesh.position.y >= 0);
+    const cueBall = balls.find(b => b.num === 0);
     if (!cueBall) {
-      toast('🎱 Cue Ball is currently pocketed!');
+      toast('🎱 No cue ball available!');
       return;
     }
 
@@ -3593,7 +3531,7 @@ if (ambientMusicCheckbox) {
 
 function connect(name) {
   console.log('[NeonRoom] connect called with name:', name);
-  try { startBackgroundMusic(); } catch (e) { console.warn('Music start error:', e); }
+  // Music disabled - no auto start
   const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   const proto = isLocal ? 'ws' : (location.protocol === 'https:' ? 'wss' : 'ws');
   const joinBtn = document.getElementById('joinBtn');
@@ -3746,10 +3684,8 @@ function connect(name) {
             });
           }
 
-          if (msg.music) {
-            document.getElementById('musicBtn').style.display = 'block';
-            startMusic(msg.music);
-          }
+          // Music disabled
+          document.getElementById('musicBtn').style.display = 'none';
           
           // Enable cue ball placement mode if indicated
           if (msg.cuePlacementMode) {
@@ -3958,13 +3894,12 @@ function connect(name) {
         playKickSfx(msg.x, msg.y, msg.z, msg.p);
         break;
       case 'cuePlacementMode': {
-        cuePlacementMode = msg.enabled || false;
+        // Cue placement always enabled - ignore server condition
+        cuePlacementMode = true;
         if (cueTargetMesh) {
-          cueTargetMesh.visible = cuePlacementMode && currentRoom === 'ball';
+          cueTargetMesh.visible = currentRoom === 'ball';
         }
-        if (cuePlacementMode) {
-          toast('📍 Position the cue ball for the break');
-        }
+        toast('📍 Free placement mode active - position the cue ball anywhere');
         break;
       }
       case 'kuubState': {
@@ -4923,11 +4858,11 @@ function animate() {
       lastDrawSent = now;
     }
 
-    // Sync cueball position when in cue placement mode (only if ball is stationary)
-    // Skip for 300ms after a kick to prevent blinking back to old position
-    if (cuePlacementMode && currentRoom === 'ball' && (viewMode === 2 || cameraMode === 3) && (now - lastKickTime > 300)) {
-      const cueBall = balls.find(b => b.num === 0 && b.mesh.position.y >= 0);
-      if (cueBall && cueBall.target.vel.lengthSq() < 0.01) {  // Only sync when ball is nearly stationary
+    // Sync cueball position when in cue placement mode
+    // Always allow free cue positioning without restrictions
+    if (cuePlacementMode && currentRoom === 'ball' && (viewMode === 2 || cameraMode === 3)) {
+      const cueBall = balls.find(b => b.num === 0);
+      if (cueBall) {
         cueBall.target.pos.x = topViewTargetX;
         cueBall.target.pos.z = topViewTargetZ;
         cueBall.target.vel.set(0, 0, 0);
