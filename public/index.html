@@ -25,7 +25,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.282";
+    content: "v1.0.283";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -891,6 +891,7 @@ scene.add(targetCircleMesh);
 // ---------- 2D Screen Overlay Aim Trajectory Guideline (TOP VIEW ONLY) ----------
 const aimCanvas = document.getElementById('aimCanvas');
 const aimCtx = aimCanvas ? aimCanvas.getContext('2d') : null;
+let isDraggingTarget = false;
 
 function updateAimCanvasSize() {
   if (!aimCanvas) return;
@@ -901,6 +902,7 @@ function updateAimCanvasSize() {
 }
 
 function projectToScreen(x, z) {
+  camera.updateMatrixWorld(true);
   const vec = new THREE.Vector3(x, 0.02, z);
   vec.project(camera);
   return {
@@ -914,6 +916,12 @@ function draw2DAimLine() {
 
   const isTopView = (viewMode === 2 || cameraMode === 3);
   if (!joined || currentRoom !== 'ball' || !isTopView) {
+    aimCanvas.style.display = 'none';
+    return;
+  }
+
+  // Hide aim line while finger/mouse is actively dragging the target ring (finger blocks view anyway)
+  if (isDraggingTarget) {
     aimCanvas.style.display = 'none';
     return;
   }
@@ -995,22 +1003,22 @@ function draw2DAimLine() {
   aimCtx.moveTo(p1.x, p1.y);
   aimCtx.lineTo(p2.x, p2.y);
   aimCtx.strokeStyle = '#ff2d95';
-  aimCtx.lineWidth = 5;
+  aimCtx.lineWidth = 5.5;
   aimCtx.shadowColor = '#ff2d95';
-  aimCtx.shadowBlur = 12;
+  aimCtx.shadowBlur = 14;
   aimCtx.lineCap = 'round';
   aimCtx.stroke();
 
   // Draw Glowing Contact Point Ring at Hit Position
   aimCtx.beginPath();
-  aimCtx.arc(p2.x, p2.y, 15, 0, Math.PI * 2);
+  aimCtx.arc(p2.x, p2.y, 16, 0, Math.PI * 2);
   aimCtx.strokeStyle = '#ff2d95';
   aimCtx.lineWidth = 3.5;
   aimCtx.shadowColor = '#ff2d95';
-  aimCtx.shadowBlur = 14;
+  aimCtx.shadowBlur = 16;
   aimCtx.stroke();
 
-  // Inner dot
+  // Inner white contact dot
   aimCtx.beginPath();
   aimCtx.arc(p2.x, p2.y, 4, 0, Math.PI * 2);
   aimCtx.fillStyle = '#ffffff';
@@ -3361,8 +3369,9 @@ function setupTouch() {
     if (!joined || !paintPanel.hidden) return;
     e.preventDefault();
     for (const t of e.changedTouches) {
-      if (cameraMode === 3) {
+      if (viewMode === 2 || cameraMode === 3) {
         roles.set(t.identifier, { role: 'targetDrag' });
+        isDraggingTarget = true;
         updateTopViewTargetFromScreen(t.clientX, t.clientY);
         continue;
       }
@@ -3403,6 +3412,7 @@ function setupTouch() {
       for (const t of e.changedTouches) {
         const s = roles.get(t.identifier);
         if (s?.role === 'joy') resetJoy();
+        if (s?.role === 'targetDrag') isDraggingTarget = false;
         roles.delete(t.identifier);
       }
     });

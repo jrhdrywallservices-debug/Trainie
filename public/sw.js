@@ -1,13 +1,9 @@
-const CACHE_NAME = 'rumpus-v1.0.278';
+const CACHE_NAME = 'rumpus-v1.0.283';
 const ASSETS = [
   '/',
   '/manifest.json',
   '/icon-192.png',
-  '/icon-512.png',
-  '/audio/lofi-study.mp3',
-  '/audio/neon-drive.mp3',
-  '/audio/ambient-loop.mp3',
-  '/audio/CREDITS.txt'
+  '/icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -18,6 +14,30 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) => {
+      return Promise.all(
+        keys.map((key) => {
+          if (key !== CACHE_NAME) {
+            return caches.delete(key);
+          }
+        })
+      );
+    }).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request).catch(() => caches.match(event.request))
+    );
+    return;
+  }
+  event.respondWith(
+    caches.match(event.request).then((response) => response || fetch(event.request))
+  );
+});
   event.waitUntil(
     caches.keys().then((keys) => Promise.all(
       keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
