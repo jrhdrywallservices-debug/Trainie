@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.315";
+    content: "v1.0.316";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -98,8 +98,14 @@
   body.touch #toast { top: 14px; }
   body.joined .touch-ui { display: block; }
   
-  /* Hide joystick in top/overhead view (pro view) - more specific to override body.joined .touch-ui */
+  /* Hide unnecessary UI in top/overhead view (pro view) for cleaner interface */
   body.joined.top-view #joy { display: none !important; }
+  body.joined.top-view #jumpBtn { display: none !important; }
+  body.joined.top-view #chatBtn { display: none !important; }
+  body.joined.top-view #swapControlsBtn { display: none !important; }
+  body.joined.top-view #musicBtn { display: none !important; }
+  body.joined.top-view #micBtn { display: none !important; }
+  body.joined.top-view #camBtn { display: none !important; }
   
   #joy {
     position: fixed; left: 48px; bottom: 20px; width: 92px; height: 92px;
