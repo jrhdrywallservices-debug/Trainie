@@ -13,14 +13,15 @@ const CUSHION = {
   innerHalfW: 9.075,
   innerHalfD: 15.075,
   pocketOpeningRadius: 1.8,
+  cornerPocketOpeningRadius: 2.15,
   outerHalfW: ROOM.halfW + BALL_RADIUS + 0.5,
   outerHalfD: ROOM.halfD + BALL_RADIUS + 0.5
 };
 const POCKETS = [
-  { x: -9.5, z: -15.5 },
-  { x: 9.5, z: -15.5 },
-  { x: -9.5, z: 15.5 },
-  { x: 9.5, z: 15.5 },
+  { x: -9.5, z: -15.5, corner: true },
+  { x: 9.5, z: -15.5, corner: true },
+  { x: -9.5, z: 15.5, corner: true },
+  { x: 9.5, z: 15.5, corner: true },
   { x: -9.85, z: 0 },
   { x: 9.85, z: 0 }
 ];
@@ -350,10 +351,11 @@ const PHYSICS_SUBSTEPS = 3;
 const DT = 1 / 30 / PHYSICS_SUBSTEPS;
 
 function isInPocketOpening(b) {
-  const radius2 = CUSHION.pocketOpeningRadius ** 2;
   return POCKETS.some(p => {
     const dx = b.pos.x - p.x;
     const dz = b.pos.z - p.z;
+    const radius = p.corner ? CUSHION.cornerPocketOpeningRadius : CUSHION.pocketOpeningRadius;
+    const radius2 = radius ** 2;
     return dx * dx + dz * dz < radius2;
   });
 }
@@ -445,16 +447,18 @@ function stepBall(b, events) {
     const dx = p.x - b.pos.x;
     const dz = p.z - b.pos.z;
     const d2 = dx * dx + dz * dz;
+    const suctionRadius = p.corner ? 1.65 : 1.35;
+    const captureRadius = p.corner ? 1.15 : 0.95;
 
     // Gentle suction pull near pockets
-    if (d2 < 1.35 * 1.35 && d2 > 0.01) {
+    if (d2 < suctionRadius * suctionRadius && d2 > 0.01) {
       const d = Math.sqrt(d2);
-      const suction = Math.min(6.5, 2.5 + (1.35 - d) * 4);
+      const suction = Math.min(6.5, 2.5 + (suctionRadius - d) * 4);
       b.vel.x += (dx / d) * suction * DT;
       b.vel.z += (dz / d) * suction * DT;
     }
 
-    if (d2 < 0.95 * 0.95 && !b.removed) {
+    if (d2 < captureRadius * captureRadius && !b.removed) {
       b.removed = true;
       b.awake = false;
       b.vel.x = b.vel.y = b.vel.z = 0;
@@ -1094,7 +1098,8 @@ wss.on('connection', (ws) => {
         const overlapsPocket = POCKETS.some(pocket => {
           const dx = pocket.x - cueBall.pos.x;
           const dz = pocket.z - cueBall.pos.z;
-          return dx * dx + dz * dz < 1.1 ** 2;
+          const clearanceRadius = pocket.corner ? 1.35 : 1.1;
+          return dx * dx + dz * dz < clearanceRadius ** 2;
         });
         if (overlapsBall || overlapsPocket) {
           cueBall.pos.x = previousX;
