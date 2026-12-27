@@ -882,7 +882,8 @@ setInterval(() => {
         console.log(`[GameRules] Opponent index: ${opponentIdx}, opponent ID: ${gameState.players[opponentIdx]?.id}`);
         const opponent = gameState.players[opponentIdx];
         
-        broadcast({ t: 'toast', message: `⚠️ Foul! ${opponent.name} has ball in hand!` }, null, 'ball');
+        const toastMsg = `⚠️ Foul! Hit ${shotFirstContact}-ball instead of ${gameState.nextRequired}-ball. ${opponent.name} has ball in hand!`;
+        broadcast({ t: 'toast', message: toastMsg }, null, 'ball');
         console.log(`[GameRules] Foul in 9-ball: ${shotShooterName} didn't hit ${gameState.nextRequired}-ball first. ${opponent.name} has ball in hand.`);
         
         // Switch turn first
@@ -926,6 +927,20 @@ setInterval(() => {
     if (cuePlacementOwner === null) {
       broadcast({ t: 'cuePlacementMode', enabled: false }, null, 'ball');
     }
+    
+    // Broadcast game state after shot evaluation so client knows whose turn it is
+    const currentPlayerName = gameState.players.find(p => p.id === gameState.currentPlayer)?.name || 'Unknown';
+    const ballInHandPlayerName = gameState.ballInHandPlayer 
+      ? gameState.players.find(p => p.id === gameState.ballInHandPlayer)?.name || 'Unknown'
+      : null;
+    broadcast({ 
+      t: 'shotEvaluated', 
+      currentPlayer: gameState.currentPlayer,
+      currentPlayerName,
+      ballInHandPlayer: gameState.ballInHandPlayer,
+      ballInHandPlayerName,
+      nextRequired: gameState.nextRequired
+    }, null, 'ball');
   }
 
   // Kuub room sticks physics & block collisions
