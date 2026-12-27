@@ -559,7 +559,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.359";
+const APP_VERSION = "v1.0.360";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -3069,8 +3069,8 @@ renderer.domElement.addEventListener('touchmove', e => {
   if (!e.touches || !e.touches[0]) return;
   const touch = e.touches[0];
   
-  // Handle top view movement and placement dragging (players only)
-  if ((viewMode === 2 || cameraMode === 3) && joined && currentRoom === 'ball' && cuePlacementMode && isPlayer) {
+  // Handle top view target ring dragging (players only)
+  if ((viewMode === 2 || cameraMode === 3) && joined && currentRoom === 'ball' && isPlayer) {
     e.preventDefault();
     updateTopViewTargetFromScreen(touch.clientX, touch.clientY);
   }
