@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.331";
+    content: "v1.0.332";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -260,16 +260,6 @@
   body.swap-touch #grabBtn { right: auto; left: 68px; }
 
 
-
-  #swapControlsBtn {
-    position: fixed; left: 50%; bottom: 24px; width: 44px; height: 44px; margin-left: -22px;
-    border-radius: 50%; border: 1px solid #ff2d95; background: #ff2d9522;
-    color: #ff2d95; font-size: 16px; font-weight: bold;
-    z-index: 5; text-shadow: 0 0 4px #ff2d95; touch-action: none; display: none;
-  }
-  body.touch.joined #swapControlsBtn { display: block; }
-  body.editor #swapControlsBtn { display: none !important; }
-
   [hidden] { display: none !important; }
   #mirrorHint {
     position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 6;
@@ -416,7 +406,11 @@
   </label>
 
   <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:#b9b3e0; cursor:pointer; margin-bottom:12px;">
-    <input type="checkbox" id="ambientMusicCheckbox" style="accent-color:#00f0ff; width:16px; height:16px; cursor:pointer;" /> 🎵 Ambient Music (Coming Soon)
+    <input type="checkbox" id="ambientMusicCheckbox" style="accent-color:#00f0ff; width:16px; height:16px; cursor:pointer;" /> 🎵 Ambient Music
+  </label>
+
+  <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:#b9b3e0; cursor:pointer; margin-bottom:12px;">
+    <input type="checkbox" id="reverseUICheckbox" style="accent-color:#00f0ff; width:16px; height:16px; cursor:pointer;" /> ↔️ Reverse UI Layout
   </label>
   
   <!-- PAINT OPTIONS SECTION -->
@@ -448,7 +442,6 @@
   <input type="range" id="cuePowerSlider" min="10" max="50" value="35" step="1" orient="vertical" />
 </div>
 <button id="grabBtn" class="touch-ui" hidden>TOSS</button>
-<button id="swapControlsBtn" class="touch-ui" title="Swap Controls">↔</button>
 
 <div id="chatInputOverlay">
   <select id="chatTargetSelect" aria-label="Recipient select"></select>
@@ -1745,6 +1738,94 @@ function drawSeg(segment) {
   }
   texture.needsUpdate = true;
 }
+
+// ---------- Ambient Background Music System ----------
+let ambientAudioContext = null;
+let ambientAudioElement = null;
+let ambientAudioGain = null;
+let ambientMusicEnabled = false;
+
+const AMBIENT_TRACKS = [
+  '/audio/ambient-loop.mp3',
+  '/audio/lofi-study.mp3',
+  '/audio/neon-drive.mp3'
+];
+
+function initAmbientAudio() {
+  if (ambientAudioContext) return;
+  
+  // Create audio context and element
+  ambientAudioElement = document.createElement('audio');
+  ambientAudioElement.crossOrigin = 'anonymous';
+  ambientAudioElement.loop = true;
+  
+  // Try to get audio context
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    ambientAudioContext = new AudioContext();
+    const source = ambientAudioContext.createMediaElementAudioSource(ambientAudioElement);
+    
+    // Create gain node for volume control
+    ambientAudioGain = ambientAudioContext.createGain();
+    ambientAudioGain.gain.value = 0.15; // 15% volume - low and relaxing
+    
+    // Connect the signal chain
+    source.connect(ambientAudioGain);
+    ambientAudioGain.connect(ambientAudioContext.destination);
+  } catch (e) {
+    console.warn('[Ambient] Audio context init failed:', e);
+    // Fallback: just set volume on element
+    ambientAudioElement.volume = 0.15;
+  }
+}
+
+function playAmbientMusic() {
+  if (!ambientAudioElement) initAmbientAudio();
+  
+  if (!ambientAudioElement.src || ambientAudioElement.paused) {
+    // Pick random ambient track
+    const track = AMBIENT_TRACKS[Math.floor(Math.random() * AMBIENT_TRACKS.length)];
+    ambientAudioElement.src = track;
+    ambientAudioElement.play().catch(e => {
+      console.warn('[Ambient] Play failed:', e);
+    });
+  }
+}
+
+function stopAmbientMusic() {
+  if (ambientAudioElement && !ambientAudioElement.paused) {
+    ambientAudioElement.pause();
+  }
+}
+
+// Hook ambientMusicCheckbox
+document.addEventListener('DOMContentLoaded', () => {
+  const ambientCheckbox = document.getElementById('ambientMusicCheckbox');
+  if (ambientCheckbox) {
+    // Load saved preference
+    try {
+      ambientMusicEnabled = localStorage.getItem('ambientMusic') === '1';
+      ambientCheckbox.checked = ambientMusicEnabled;
+    } catch {}
+
+    ambientCheckbox.addEventListener('change', e => {
+      ambientMusicEnabled = e.target.checked;
+      if (ambientMusicEnabled) {
+        playAmbientMusic();
+        toast('🎵 Ambient music playing');
+      } else {
+        stopAmbientMusic();
+        toast('🔇 Ambient music stopped');
+      }
+      try { localStorage.setItem('ambientMusic', ambientMusicEnabled ? '1' : '0'); } catch {}
+    });
+
+    // Auto-start if enabled
+    if (ambientMusicEnabled) {
+      setTimeout(() => playAmbientMusic(), 500);
+    }
+  }
+});
 
 // ---------- In This Moment MP3 Playlist Engine ----------
 const MUSIC_TRACKS = [
@@ -3124,12 +3205,27 @@ function setupTouch() {
     }
   }, { passive: false });
 
-  document.getElementById('swapControlsBtn')?.addEventListener('touchstart', e => {
-    e.preventDefault();
-    document.body.classList.toggle('swap-touch');
-    const swapped = document.body.classList.contains('swap-touch');
-    try { localStorage.setItem('swapControls', swapped ? '1' : '0'); } catch {}
-  }, { passive: false });
+  // Reverse UI layout toggle
+  const reverseUICheckbox = document.getElementById('reverseUICheckbox');
+  if (reverseUICheckbox) {
+    // Load saved preference
+    try {
+      if (localStorage.getItem('swapControls') === '1') {
+        reverseUICheckbox.checked = true;
+        document.body.classList.add('swap-touch');
+      }
+    } catch {}
+
+    reverseUICheckbox.addEventListener('change', e => {
+      const isReversed = e.target.checked;
+      if (isReversed) {
+        document.body.classList.add('swap-touch');
+      } else {
+        document.body.classList.remove('swap-touch');
+      }
+      try { localStorage.setItem('swapControls', isReversed ? '1' : '0'); } catch {}
+    });
+  }
 
   // Restore swap preference on load
   try {
