@@ -554,7 +554,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.339";
+const APP_VERSION = "v1.0.340";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -716,7 +716,7 @@ scene.add(kuubFlood);
 // Floor
 const floor = new THREE.Mesh(
   new THREE.PlaneGeometry(ROOM.halfW * 2, ROOM.halfD * 2),
-  new THREE.MeshStandardMaterial({ color: 0x0a0616, roughness: 0.35, metalness: 0.6 })
+  new THREE.MeshStandardMaterial({ color: 0x2a1a4a, roughness: 0.35, metalness: 0.6 })
 );
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
