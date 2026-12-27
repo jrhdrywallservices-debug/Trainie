@@ -217,11 +217,10 @@ function switchTurnServer() {
   gameState.currentPlayer = gameState.players[nextIdx].id;
   gameState.lastShotPocketed = false;
   
-  // Clear cue ball shooter info so next player gets credit for their shots
-  const cueBall = balls.find(b => b.num === 0 && !b.removed);
-  if (cueBall) {
-    cueBall.lastShooterName = null;
-    cueBall.lastShooterId = null;
+  // Clear shooter info from all balls so next player gets proper credit
+  for (const b of balls) {
+    b.lastShooterName = null;
+    b.lastShooterId = null;
   }
   
   console.log(`[GameRules] Turn switched to ${gameState.currentPlayer}`);
@@ -870,6 +869,7 @@ setInterval(() => {
       } else {
         // Valid shot - check if any ball was pocketed during this shot
         const ballsPocketedThisShot = gameState.ballsSunk.length > shotBallsSunkStart;
+        console.log(`[Debug] Shot evaluation: ballsSunk=${gameState.ballsSunk.length}, shotBallsSunkStart=${shotBallsSunkStart}, ballsPocketedThisShot=${ballsPocketedThisShot}`);
         
         // Clear ball in hand if the current player just took their shot with ball-in-hand and pocketed
         if (gameState.ballInHandPlayer === gameState.currentPlayer && ballsPocketedThisShot) {
@@ -878,7 +878,10 @@ setInterval(() => {
         
         // If no ball was pocketed and it was a valid shot, switch turns
         if (!ballsPocketedThisShot) {
+          console.log(`[GameRules] Valid shot with no pockets - switching turns`);
           switchTurnServer();
+        } else {
+          console.log(`[GameRules] Valid shot with pockets - player continues turn`);
         }
       }
     }
