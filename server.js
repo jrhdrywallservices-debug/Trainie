@@ -92,6 +92,8 @@ let shotShooterId = null;
 let shotShooterName = null;
 let shotFirstContact = null;
 let shotEvaluated = true;
+let shotBallsSunkStart = 0; // Balls sunk before this shot started
+let shotPhaseStart = null; // Game phase when shot started
 
 // ===== GAME RULES STATE =====
 let gameState = {
@@ -834,8 +836,8 @@ setInterval(() => {
   if (allStopped && !shotEvaluated && shotShooterId !== null) {
     shotEvaluated = true;
     
-    // Check for fouls in 9-ball
-    if (gameState.mode === '9ball' && gameState.phase === 'playing') {
+    // Check for fouls in 9-ball (only if we were in playing phase when shot started)
+    if (gameState.mode === '9ball' && shotPhaseStart === 'playing') {
       // Check if first contact was the correct ball
       if (shotFirstContact !== null && shotFirstContact !== gameState.nextRequired) {
         // Foul! Opponent gets ball in hand
@@ -847,11 +849,22 @@ setInterval(() => {
         broadcast({ t: 'toast', message: `⚠️ Foul! ${opponent.name} has ball in hand!` }, null, 'ball');
         console.log(`[GameRules] Foul in 9-ball: ${shotShooterName} didn't hit ${gameState.nextRequired}-ball first. ${opponent.name} has ball in hand.`);
         
+        // Switch turn AND enable ball-in-hand cue placement for opponent
         switchTurnServer();
+        cuePlacementOwner = gameState.ballInHandPlayer;
+        broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: cuePlacementOwner }, null, 'ball');
       } else {
-        // Valid shot, clear ball in hand if the player had it
-        if (gameState.ballInHandPlayer === gameState.currentPlayer) {
+        // Valid shot - check if any ball was pocketed during this shot
+        const ballsPocketedThisShot = gameState.ballsSunk.length > shotBallsSunkStart;
+        
+        // Clear ball in hand if the current player just took their shot with ball-in-hand and pocketed
+        if (gameState.ballInHandPlayer === gameState.currentPlayer && ballsPocketedThisShot) {
           gameState.ballInHandPlayer = null;
+        }
+        
+        // If no ball was pocketed and it was a valid shot, switch turns
+        if (!ballsPocketedThisShot) {
+          switchTurnServer();
         }
       }
     }
@@ -1453,6 +1466,8 @@ wss.on('connection', (ws) => {
           shotShooterName = p.name;
           shotFirstContact = null;
           shotEvaluated = false;
+          shotBallsSunkStart = gameState.ballsSunk.length; // Capture current sunk count
+          shotPhaseStart = gameState.phase; // Capture game phase at shot start
           
           // Transition from break to playing phase
           if (gameState.phase === 'break') {
