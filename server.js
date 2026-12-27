@@ -681,7 +681,7 @@ function stepBall(b, events) {
           switchTurnServer();
           
           // Now give them ball-in-hand AFTER turn switch so they're the current player
-          gameState.ballInHandPlayer = opponent.id;
+          gameState.ballInHandPlayer = gameState.currentPlayer;
           cuePlacementOwner = gameState.ballInHandPlayer;
           broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: cuePlacementOwner }, null, 'ball');
           broadcast({ t: 'balls', b: [{ i: b.i, pos: b.pos, vel: b.vel, removed: b.removed }] }, null, 'ball');
