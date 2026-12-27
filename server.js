@@ -940,6 +940,14 @@ setInterval(() => {
     const ballInHandPlayerName = gameState.ballInHandPlayer 
       ? gameState.players.find(p => p.id === gameState.ballInHandPlayer)?.name || 'Unknown'
       : null;
+    
+    // Announce whose turn it is
+    let turnMessage = `🎯 ${currentPlayerName}'s turn`;
+    if (ballInHandPlayerName) {
+      turnMessage += ` (ball in hand)`;
+    }
+    broadcast({ t: 'toast', message: turnMessage }, null, 'ball');
+    
     broadcast({ 
       t: 'shotEvaluated', 
       currentPlayer: gameState.currentPlayer,
@@ -1234,6 +1242,15 @@ wss.on('connection', (ws) => {
         kuubBlocks: roomName === 'kuub' ? kuubBlocks : undefined,
       });
       broadcast({ t: 'playerJoined', id, name, color, hat: player.hat, pos: player.pos, ry: player.ry, avatar: player.avatar, room: roomName }, id, roomName);
+      
+      // Announce player joined to all players in the room
+      if (roomName === 'ball' && gameState.phase !== 'waiting') {
+        // Game is in progress, announce new player
+        broadcast({ t: 'toast', message: `👋 ${name} joined the game!` }, null, roomName);
+      } else if (roomName === 'ball') {
+        // Game hasn't started, just announce they joined
+        broadcast({ t: 'toast', message: `👋 ${name} joined!` }, null, roomName);
+      }
       return;
     }
 
