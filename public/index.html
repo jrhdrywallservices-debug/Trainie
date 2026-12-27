@@ -118,7 +118,6 @@
   /* Move action buttons well below the table in top view to avoid encroaching */
   body.joined.top-view #kickBtn { bottom: 160px; }
   body.joined.top-view #jumpBtn { bottom: 160px; }
-  body.joined.top-view #cuePlacementBtn { bottom: 160px; }
   body.joined.top-view #grabBtn { bottom: 160px; }
   body.joined.top-view #mirrorBtn { bottom: 160px; }
   
@@ -149,14 +148,6 @@
     z-index: 5; text-shadow: 0 0 8px #00f0ff; touch-action: none;
   }
   body.swap-touch #jumpBtn { right: auto; left: 14px; }
-
-  #cuePlacementBtn {
-    position: fixed; right: 14px; bottom: 100px; width: 40px; height: 40px;
-    border-radius: 50%; border: 2px solid #ff2d95; background: #ff2d951e;
-    color: #ff2d95; font-size: 16px; font-weight: bold;
-    z-index: 5; text-shadow: 0 0 8px #ff2d95; touch-action: none;
-  }
-  body.swap-touch #cuePlacementBtn { right: auto; left: 14px; }
 
   #chatBtn {
     position: fixed; top: 14px; right: 14px; width: 40px; height: 40px;
@@ -240,11 +231,6 @@
       width: 36px; height: 36px; right: 10px; bottom: 50px; font-size: 7px;
     }
     body.swap-touch #jumpBtn { right: auto; left: 10px; }
-    
-    #cuePlacementBtn {
-      width: 36px; height: 36px; right: 10px; bottom: 90px; font-size: 14px;
-    }
-    body.swap-touch #cuePlacementBtn { right: auto; left: 10px; }
     
     #cuePowerContainer {
       /* Horizontal slider below buttons */
@@ -483,7 +469,6 @@
 <div id="joy" class="touch-ui"><div id="joyKnob"></div></div>
 <button id="kickBtn" class="touch-ui">SHOOT</button>
 <button id="jumpBtn" class="touch-ui">JUMP</button>
-<button id="cuePlacementBtn" class="touch-ui" title="Cue placement (P)">⚪⬌</button>
 <button id="chatBtn" class="touch-ui" title="Chat">💬</button>
 
 <div id="cuePowerContainer" title="Cue Power - Slide to adjust shot power">
@@ -571,7 +556,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.346";
+const APP_VERSION = "v1.0.347";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -3434,11 +3419,6 @@ function setupTouch() {
   document.getElementById('kickBtn')?.addEventListener('touchstart', e => {
     e.preventDefault();
     tryKick();
-  }, { passive: false });
-
-  document.getElementById('cuePlacementBtn')?.addEventListener('touchstart', e => {
-    e.preventDefault();
-    toggleCuePlacement();
   }, { passive: false });
 
   const jumpBtn = document.getElementById('jumpBtn');
