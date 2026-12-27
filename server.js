@@ -163,9 +163,15 @@ function handleBallSunkServer(ballNum, playerId) {
       if (ballNum === gameState.nextRequired) {
         gameState.nextRequired = Math.min(10, gameState.nextRequired + 1);
       }
-      // Win condition: 9-ball is pocketed and was the nextRequired ball
-      if (ballNum === 9 && gameState.nextRequired === 10) {
-        endGameWonServer(playerId);
+      // Win/Loss condition for 9-ball
+      if (ballNum === 9) {
+        if (gameState.nextRequired === 10) {
+          // 9-ball was the nextRequired ball - WIN
+          endGameWonServer(playerId);
+        } else {
+          // 9-ball pocketed out of order - LOSS
+          endGameLostServer(playerId);
+        }
         return;
       }
     }
