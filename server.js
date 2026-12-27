@@ -923,8 +923,12 @@ setInterval(() => {
     shotShooterName = null;
     
     // After shot evaluation, sync the current game state including ball-in-hand status
-    cuePlacementOwner = gameState.ballInHandPlayer || null;
-    if (cuePlacementOwner === null) {
+    // Always broadcast cuePlacementMode state - either enabled (for ball-in-hand) or disabled
+    if (gameState.ballInHandPlayer !== null) {
+      cuePlacementOwner = gameState.ballInHandPlayer;
+      broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: cuePlacementOwner }, null, 'ball');
+    } else {
+      cuePlacementOwner = null;
       broadcast({ t: 'cuePlacementMode', enabled: false }, null, 'ball');
     }
     
