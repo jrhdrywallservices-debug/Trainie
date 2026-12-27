@@ -875,8 +875,11 @@ setInterval(() => {
       // Check if first contact was the correct ball
       if (shotFirstContact !== null && shotFirstContact !== gameState.nextRequired) {
         // Foul! Opponent gets ball in hand
+        console.log(`[GameRules] FOUL DETECTED: Hit ball ${shotFirstContact}, required ${gameState.nextRequired}`);
         const currentIdx = gameState.players.findIndex(p => p.id === gameState.currentPlayer);
+        console.log(`[GameRules] Current player index: ${currentIdx}, currentPlayer ID: ${gameState.currentPlayer}`);
         const opponentIdx = (currentIdx + 1) % gameState.players.length;
+        console.log(`[GameRules] Opponent index: ${opponentIdx}, opponent ID: ${gameState.players[opponentIdx]?.id}`);
         const opponent = gameState.players[opponentIdx];
         
         broadcast({ t: 'toast', message: `⚠️ Foul! ${opponent.name} has ball in hand!` }, null, 'ball');
@@ -884,6 +887,7 @@ setInterval(() => {
         
         // Switch turn first
         switchTurnServer();
+        console.log(`[GameRules] After switchTurnServer, currentPlayer is now: ${gameState.currentPlayer}`);
         
         // Then give opponent ball-in-hand (they're now the currentPlayer)
         gameState.ballInHandPlayer = gameState.currentPlayer;
