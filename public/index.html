@@ -154,17 +154,50 @@
   body.swap-touch #chatBtn { right: auto; left: 14px; }
 
   #cuePowerContainer {
-    position: fixed; right: 14px; bottom: 204px; width: 56px; height: 140px; z-index: 5;
-    background: rgba(10, 5, 20, 0.75); border: 1px solid #00f0ff88; border-radius: 10px;
-    padding: 8px 2px; display: none; align-items: center; justify-content: center;
-    box-shadow: 0 0 10px rgba(0, 240, 255, 0.25); touch-action: none;
+    position: fixed; right: 50%; bottom: 12px; transform: translateX(50%);
+    width: 240px; height: 70px; z-index: 5;
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.1), rgba(176, 38, 255, 0.1));
+    border: 2px solid #00f0ff; border-radius: 15px; padding: 12px 16px;
+    display: none; flex-direction: row; align-items: center; justify-content: space-between;
+    box-shadow: 0 0 20px rgba(0, 240, 255, 0.4), inset 0 0 15px rgba(0, 240, 255, 0.1);
+    touch-action: none; gap: 12px;
   }
   #cuePowerSlider {
-    writing-mode: vertical-lr;
-    direction: rtl;
-    width: 10px; height: 120px; accent-color: #00f0ff; cursor: pointer;
+    writing-mode: initial;
+    direction: ltr;
+    width: 150px; height: 24px; accent-color: #00f0ff; cursor: pointer;
+    appearance: slider-horizontal;
+    -webkit-appearance: slider-horizontal;
+    margin: 0;
+    flex: 1;
   }
-  body.swap-touch #cuePowerContainer { right: auto; left: 14px; }
+  #cuePowerSlider::-webkit-slider-thumb {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 28px; height: 28px; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #00f0ff, #0088ff);
+    border: 2px solid #00f0ff;
+    box-shadow: 0 0 12px #00f0ff, 0 0 8px #00f0ff;
+    cursor: grab;
+  }
+  #cuePowerSlider::-moz-range-thumb {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #00f0ff, #0088ff);
+    border: 2px solid #00f0ff;
+    box-shadow: 0 0 12px #00f0ff, 0 0 8px #00f0ff;
+    cursor: grab;
+  }
+  #cuePowerValue {
+    font-size: 24px; font-weight: bold; color: #00f0ff;
+    text-shadow: 0 0 8px #00f0ff, 0 0 12px #00f0ff;
+    min-width: 40px; text-align: center;
+  }
+  #cuePowerLabel {
+    font-size: 11px; color: #b9b3e0; text-transform: uppercase;
+    letter-spacing: 1px; writing-mode: vertical-rl; transform: rotate(180deg);
+  }
+  
+  body.swap-touch #cuePowerContainer { right: auto; left: 50%; transform: translateX(-50%); }
 
   #chatInputOverlay {
     position: fixed; inset: 0; background: rgba(10,5,20,0.85); z-index: 150;
@@ -201,23 +234,26 @@
     body.swap-touch #cuePlacementBtn { right: auto; left: 10px; }
     
     #cuePowerContainer {
-      /* Vertical slider on right side */
-      bottom: 190px; top: auto; width: 50px; height: 120px; padding: 6px 2px;
-      right: 10px;
+      /* Horizontal slider below buttons */
+      bottom: 12px; left: 50%; right: auto; transform: translateX(-50%);
+      width: 220px; height: 65px; padding: 10px 12px;
     }
-    body.swap-touch #cuePowerContainer { left: 10px; right: auto; }
+    body.swap-touch #cuePowerContainer { left: 50%; transform: translateX(-50%); }
     
-    #cuePowerSlider { width: 8px; height: 100px; }
+    #cuePowerSlider { width: 130px; height: 20px; }
+    #cuePowerValue { font-size: 20px; }
+    #cuePowerLabel { font-size: 10px; }
   }
 
   /* Tablet size - better spacing */
   @media (min-width: 641px) and (max-width: 1024px) {
     #cuePowerContainer {
-      bottom: 160px; right: 14px; width: 56px; height: 140px;
+      bottom: 12px; left: 50%; right: auto; transform: translateX(-50%);
+      width: 240px; height: 70px; padding: 12px 14px;
     }
-    body.swap-touch #cuePowerContainer { left: 14px; right: auto; }
+    body.swap-touch #cuePowerContainer { left: 50%; transform: translateX(-50%); }
     
-    #cuePowerSlider { width: 10px; height: 120px; }
+    #cuePowerSlider { width: 150px; height: 24px; }
   }
   #chatInputOverlay input {
     width: 80%; max-width: 400px; padding: 12px; font-size: 16px; border-radius: 8px;
@@ -433,8 +469,10 @@
 <button id="cuePlacementBtn" class="touch-ui" title="Cue placement (P)">⚪⬌</button>
 <button id="chatBtn" class="touch-ui" title="Chat">💬</button>
 
-<div id="cuePowerContainer" title="Cue Power">
-  <input type="range" id="cuePowerSlider" min="10" max="50" value="35" step="1" orient="vertical" />
+<div id="cuePowerContainer" title="Cue Power - Slide to adjust shot power">
+  <span id="cuePowerLabel">PWR</span>
+  <input type="range" id="cuePowerSlider" min="10" max="50" value="35" step="1" />
+  <span id="cuePowerValue">35</span>
 </div>
 <button id="grabBtn" class="touch-ui" hidden>TOSS</button>
 
@@ -516,7 +554,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.335";
+const APP_VERSION = "v1.0.336";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -1853,6 +1891,20 @@ document.addEventListener('DOMContentLoaded', () => {
       setTimeout(() => playAmbientMusic(), 500);
     }
   }
+
+  // Setup power slider real-time display
+  const powerSlider = document.getElementById('cuePowerSlider');
+  const powerValue = document.getElementById('cuePowerValue');
+  if (powerSlider && powerValue) {
+    powerSlider.addEventListener('input', e => {
+      powerValue.textContent = e.target.value;
+      // Visual feedback
+      e.target.style.boxShadow = '0 0 16px #00f0ff';
+    });
+    powerSlider.addEventListener('blur', e => {
+      e.target.style.boxShadow = '';
+    });
+  }
 });
 
 // ---------- In This Moment MP3 Playlist Engine ----------
@@ -3162,6 +3214,10 @@ function tryKick() {
     const slider = document.getElementById('cuePowerSlider');
     let speed = slider ? Number(slider.value) : 35.0;
     speed = Math.max(10, Math.min(50, speed)); // Clamp to valid range
+
+    // Update display
+    const valueDisplay = document.getElementById('cuePowerValue');
+    if (valueDisplay) valueDisplay.textContent = Math.round(speed);
 
     // Send kick to server - don't set velocity locally, let server handle physics
     playKickSfx(cueBall.mesh.position.x, cueBall.mesh.position.y, cueBall.mesh.position.z, speed);
@@ -5384,13 +5440,19 @@ function animate() {
     kuubFlood.intensity = THREE.MathUtils.lerp(kuubFlood.intensity, 0, dt * 6);
   }
 
-  // Brighten table lighting in Top View with dynamic lighting - reduced for better ball visibility
+  // Adjust lighting in Top View - no harsh white light, use ambient + colored points
   if (viewMode === 2 || cameraMode === 3) {
-    topViewLight.intensity = THREE.MathUtils.lerp(topViewLight.intensity, 2.0, dt * 10);  // Reduced from 4.5 for less washed out colors
-    ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 2.5, dt * 10);  // Reduced from 4.0
+    topViewLight.intensity = THREE.MathUtils.lerp(topViewLight.intensity, 0.0, dt * 10);  // Disable harsh white light
+    ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 3.2, dt * 10);  // Boost ambient for visibility
+    pink.intensity = THREE.MathUtils.lerp(pink.intensity, 70, dt * 8);  // Boost colored lights
+    cyan.intensity = THREE.MathUtils.lerp(cyan.intensity, 70, dt * 8);
+    purple.intensity = THREE.MathUtils.lerp(purple.intensity, 55, dt * 8);
   } else {
     topViewLight.intensity = THREE.MathUtils.lerp(topViewLight.intensity, 0.0, dt * 10);
     ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 1.9, dt * 10);  // Slightly reduced from 2.2
+    pink.intensity = THREE.MathUtils.lerp(pink.intensity, 55, dt * 8);  // Normal intensity
+    cyan.intensity = THREE.MathUtils.lerp(cyan.intensity, 55, dt * 8);
+    purple.intensity = THREE.MathUtils.lerp(purple.intensity, 40, dt * 8);
   }
 
   updateBursts(dt);
