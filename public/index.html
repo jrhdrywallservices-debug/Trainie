@@ -554,7 +554,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.338";
+const APP_VERSION = "v1.0.339";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -736,9 +736,9 @@ wall(DOOR.z0 + ROOM.halfD, ROOM.height, -ROOM.halfW, ROOM.height / 2, (DOOR.z0 -
 wall(ROOM.halfD - DOOR.z1, ROOM.height, -ROOM.halfW, ROOM.height / 2, (DOOR.z1 + ROOM.halfD) / 2, Math.PI / 2);
 wall(DOOR.z1 - DOOR.z0, ROOM.height - DOOR.height, -ROOM.halfW, (DOOR.height + ROOM.height) / 2, (DOOR.z0 + DOOR.z1) / 2, Math.PI / 2);
 wall(ROOM.halfD * 2, ROOM.height, ROOM.halfW, ROOM.height / 2, 0, -Math.PI / 2);
-const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.halfW * 2, ROOM.halfD * 2), ceilMat);
-ceil.rotation.x = Math.PI / 2; ceil.position.y = ROOM.height;
-scene.add(ceil);
+// const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.halfW * 2, ROOM.halfD * 2), ceilMat);
+// ceil.rotation.x = Math.PI / 2; ceil.position.y = ROOM.height;
+// scene.add(ceil);
 
 // Neon trim strips along floor and ceiling edges
 function strip(len, color, px, py, pz, rotY) {
