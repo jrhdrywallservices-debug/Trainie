@@ -649,6 +649,13 @@ function stepBall(b, events) {
 
       if (b.num === 0) {
         broadcast({ t: 'toast', message: `⚠️ ${shooter} Scratched! Cue Ball pocketed!` }, null, 'ball');
+        
+        // Scratch is a foul - give opponent ball-in-hand
+        const currentIdx = gameState.players.findIndex(p => p.id === gameState.currentPlayer);
+        const opponentIdx = (currentIdx + 1) % gameState.players.length;
+        const opponent = gameState.players[opponentIdx];
+        gameState.ballInHandPlayer = opponent.id;
+        
         setTimeout(() => {
           if (!balls.includes(b) || b.num !== 0) return;
           b.pos.x = 0;
@@ -658,16 +665,15 @@ function stepBall(b, events) {
           b.removed = false;
           b.awake = false;
           
-          // Use ball in hand player if available, otherwise last shooter
-          if (gameState.ballInHandPlayer) {
-            cuePlacementOwner = gameState.ballInHandPlayer;
-            gameState.ballInHandPlayer = null; // Clear after using
-          } else {
-            cuePlacementOwner = b.lastShooterId ?? null;
+          // Clear shooter info from all balls
+          for (const ball of balls) {
+            ball.lastShooterName = null;
+            ball.lastShooterId = null;
           }
           
-          b.lastShooterName = null;
-          b.lastShooterId = null;
+          // Switch turn to opponent with ball-in-hand
+          switchTurnServer();
+          cuePlacementOwner = gameState.ballInHandPlayer;
           broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: cuePlacementOwner }, null, 'ball');
           broadcast({ t: 'balls', b: [{ i: b.i, pos: b.pos, vel: b.vel, removed: b.removed }] }, null, 'ball');
         }, 1500);
