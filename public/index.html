@@ -554,7 +554,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.341";
+const APP_VERSION = "v1.0.342";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -604,15 +604,15 @@ let topViewTargetZ = 0;
 
 function getTopViewHeight() {
   const aspect = camera.aspect || (window.innerWidth / window.innerHeight);
-  // Focus on billiard table area only (9.4m x 4.7m)
-  const tableHalfW = 4.7;  // half-width of billiard table
-  const tableHalfD = 2.35; // half-depth of billiard table
+  // Fit all 6 pockets around the room perimeter
+  const pocketHalfW = ROOM.halfW - 0.15; // ~9.85m from center
+  const pocketHalfD = ROOM.halfD - 0.5;  // ~15.5m from center
   const fovRad = ((camera.fov || 60) * Math.PI) / 360; // half FOV in radians
 
-  const hForLength = tableHalfD / Math.tan(fovRad);
-  const hForWidth = tableHalfW / (aspect * Math.tan(fovRad));
+  const hForLength = pocketHalfD / Math.tan(fovRad);
+  const hForWidth = pocketHalfW / (aspect * Math.tan(fovRad));
 
-  return Math.max(hForLength, hForWidth) * 1.1; // 1.1 factor for slight margin
+  return Math.max(hForLength, hForWidth) * 1.15; // 1.15 factor for slight margin
 }
 
 function cycleViewMode() {
