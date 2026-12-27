@@ -907,6 +907,9 @@ setInterval(() => {
         }
       }
     }
+    // Clear shooter info after shot evaluation to prevent stray pockets from being misattributed
+    shotShooterId = null;
+    shotShooterName = null;
   }
 
   // Kuub room sticks physics & block collisions
