@@ -94,6 +94,16 @@ const BALL_CONFIG = [
 // Quick lookup: ball number to config
 const BALL_BY_NUM = Object.fromEntries(BALL_CONFIG.map(b => [b.num, b]));
 
+// Debug logging utility
+const DEBUG_ENABLED = process.env.DEBUG_GAME === 'true';
+function logDebug(category, message, data = null) {
+  if (!DEBUG_ENABLED) return;
+  const timestamp = new Date().toISOString().split('T')[1].split('.')[0];
+  const prefix = `[${timestamp}] [${category}]`;
+  if (data) console.log(prefix, message, data);
+  else console.log(prefix, message);
+}
+
 let balls = [];
 let currentGameMode = '9ball';
 let cuePlacementOwner = null;
@@ -182,21 +192,27 @@ function trackBallSunk(ballNum) {
   if (!gameState.ballsSunk.includes(ballNum)) {
     gameState.ballsSunk.push(ballNum);
     gameState.lastShotPocketed = true;
+    logDebug('BALLS', `Ball ${ballNum} tracked`, { sunk: gameState.ballsSunk });
   }
 }
 
 function handleNineBallSunk(ballNum, playerId) {
+  logDebug('9BALL', `Ball ${ballNum} sunk by ${playerId}`);
+  
   // 9-ball specific logic
   if (ballNum >= 1 && ballNum <= 9) {
     if (ballNum === gameState.nextRequired) {
       gameState.nextRequired = Math.min(10, gameState.nextRequired + 1);
+      logDebug('9BALL', `Valid pocket - nextRequired now ${gameState.nextRequired}`);
     }
     
     // Win/Loss condition for 9-ball
     if (ballNum === 9) {
       if (gameState.nextRequired === 10) {
+        logDebug('9BALL', `Win condition met - sank 9 when required`);
         endGameWonServer(playerId); // Won - sank 9 when it was required
       } else {
+        logDebug('9BALL', `Loss condition met - sank 9 out of order (nextRequired was ${gameState.nextRequired})`);
         endGameLostServer(playerId); // Lost - sank 9 out of order
       }
     }
@@ -204,9 +220,12 @@ function handleNineBallSunk(ballNum, playerId) {
 }
 
 function handleEightBallSunk(ballNum, playerId) {
+  logDebug('8BALL', `Ball ${ballNum} sunk by ${playerId}`, { solid: gameState.solidsSunk.length, stripe: gameState.stripesSunk.length });
+  
   // 8-ball specific logic
   if (isEightBall(ballNum)) {
     if (gameState.solidsSunk.length === 7 && gameState.stripesSunk.length === 7) {
+      logDebug('8BALL', `Win condition met - all balls cleared and 8-ball sunk`);
       endGameWonServer(gameState.currentPlayer); // Won - cleared all, then 8-ball
     } else {
       endGameLostServer(gameState.currentPlayer); // Lost - 8-ball too early
@@ -1671,7 +1690,15 @@ wss.on('connection', (ws) => {
 
       case 'cueHitBall': {
         if (p.room !== 'ball') break;
-        const targetBall = balls.find(b => b.num === msg.ballNum && !b.removed);
+        
+        // Validate ball number
+        const ballNum = Number(msg.ballNum) | 0;
+        if (ballNum < 0 || ballNum > 15 || !BALL_BY_NUM[ballNum]) {
+          console.warn(`[Security] Player ${p.id} sent invalid ballNum: ${msg.ballNum}`);
+          break;
+        }
+        
+        const targetBall = balls.find(b => b.num === ballNum && !b.removed);
         if (targetBall) {
           const speed = Math.max(14, Math.min(50, Number(msg.speed) || 20.0)) * 1.15;
           const hx = Number(msg.hx) || 0;
