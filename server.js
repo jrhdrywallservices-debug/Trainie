@@ -210,6 +210,14 @@ function switchTurnServer() {
   const nextIdx = (currentIdx + 1) % gameState.players.length;
   gameState.currentPlayer = gameState.players[nextIdx].id;
   gameState.lastShotPocketed = false;
+  
+  // Clear cue ball shooter info so next player gets credit for their shots
+  const cueBall = balls.find(b => b.num === 0 && !b.removed);
+  if (cueBall) {
+    cueBall.lastShooterName = null;
+    cueBall.lastShooterId = null;
+  }
+  
   console.log(`[GameRules] Turn switched to ${gameState.currentPlayer}`);
   
   const nextPlayer = gameState.players.find(p => p.id === gameState.currentPlayer);
