@@ -150,6 +150,12 @@ function resetGameState(mode = '9ball', playerIds = []) {
     solidsSunk: [],
     stripesSunk: [],
     lastShotPocketed: false,
+    
+    // 9-ball specific tracking (official WPA rules)
+    breakLegal: false, // Track if break was legal (for push-out rule)
+    shotAfterBreak: false, // Track if this is the first shot after break (for push-out)
+    pushOutAvailable: false, // Available after legal break, only on first shot after break
+    consecutiveFouls: {}, // Player ID -> consecutive foul count in current rack
   };
   console.log('[GameRules] Reset game state:', gameState);
 }
@@ -253,9 +259,38 @@ function handleEightBallSunk(ballNum, playerId) {
 }
 
 function handleBallSunkServer(ballNum, playerId) {
-  if (!gameState || !ballNum) return;
+  if (!gameState || !ballNum && ballNum !== 0) return; // Allow ball 0 (cue ball)
   
   console.log(`[GameRules] Ball ${ballNum} sunk by ${playerId}, phase=${gameState.phase}, player=${gameState.currentPlayer}`);
+  
+  // Handle cue ball scratch
+  if (ballNum === 0) {
+    console.log(`[GameRules] SCRATCH! Cue ball sunk by ${playerId}`);
+    recordFoul(gameState.currentPlayer);
+    
+    if (gameState.mode === '9ball') {
+      // 9-ball scratch: 1-ball is spotted, opponent gets ball-in-hand
+      if (!gameState.ballsSunk.includes(1)) {
+        gameState.ballsSunk.push(1);
+      }
+      const currentIdx = gameState.players.findIndex(p => p.id === gameState.currentPlayer);
+      const opponent = gameState.players[(currentIdx + 1) % gameState.players.length];
+      switchTurnServer();
+      gameState.ballInHandPlayer = gameState.currentPlayer;
+      gameState.nextRequired = 2;
+      broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: gameState.ballInHandPlayer }, null, 'ball');
+      broadcast({ t: 'toast', message: `💥 Scratch! ${opponent.name} has ball in hand.` }, null, 'ball');
+    } else if (gameState.mode === '8ball') {
+      // 8-ball scratch: opponent gets ball-in-hand anywhere
+      const currentIdx = gameState.players.findIndex(p => p.id === gameState.currentPlayer);
+      const opponent = gameState.players[(currentIdx + 1) % gameState.players.length];
+      switchTurnServer();
+      gameState.ballInHandPlayer = gameState.currentPlayer;
+      broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: gameState.ballInHandPlayer }, null, 'ball');
+      broadcast({ t: 'toast', message: `💥 Scratch! ${opponent.name} has ball in hand.` }, null, 'ball');
+    }
+    return;
+  }
   
   trackBallSunk(ballNum);
   
@@ -287,6 +322,65 @@ function endGameLostServer(loserId) {
   console.log(`[GameRules] Game lost by ${loserId}`);
 }
 
+// ===== OFFICIAL 9-BALL RULES ENFORCEMENT =====
+
+function recordFoul(playerId) {
+  // Initialize consecutive foul counter if needed
+  if (!gameState.consecutiveFouls[playerId]) {
+    gameState.consecutiveFouls[playerId] = 0;
+  }
+  
+  gameState.consecutiveFouls[playerId]++;
+  const foulCount = gameState.consecutiveFouls[playerId];
+  const playerName = players.get(playerId)?.name || 'Player';
+  
+  console.log(`[GameRules] Foul #${foulCount} for ${playerName}`);
+  
+  // Check for three-foul rule
+  if (foulCount === 2) {
+    // Warn after 2nd foul
+    const msg = `⚠️ WARNING: ${playerName} is on two fouls!`;
+    broadcast({ t: 'toast', message: msg }, null, 'ball');
+    console.log(`[GameRules] ${msg}`);
+  } else if (foulCount >= 3) {
+    // Three-foul rule: Player loses rack
+    const msg = `💥 THREE FOULS! ${playerName} loses the rack!`;
+    broadcast({ t: 'toast', message: msg }, null, 'ball');
+    console.log(`[GameRules] ${msg}`);
+    // The opponent wins the rack
+    const currentIdx = gameState.players.findIndex(p => p.id === playerId);
+    const opponent = gameState.players[(currentIdx + 1) % gameState.players.length];
+    endGameWonServer(opponent.id);
+    return true; // Indicate loss occurred
+  }
+  return false;
+}
+
+function resetConsecutiveFouls(playerId) {
+  // Reset consecutive foul count when player makes a legal shot
+  if (gameState.consecutiveFouls[playerId]) {
+    console.log(`[GameRules] Consecutive fouls reset for ${playerId}`);
+    gameState.consecutiveFouls[playerId] = 0;
+  }
+}
+
+function isPushOutAvailable() {
+  // Push-out is available ONLY after a legal break, on the first shot
+  return gameState.mode === '9ball' && 
+         gameState.breakLegal && 
+         !gameState.shotAfterBreak && 
+         gameState.pushOutAvailable;
+}
+
+function declareNextPlayerFoulWarning(playerId) {
+  const foulCount = gameState.consecutiveFouls[playerId] || 0;
+  if (foulCount === 1) {
+    const playerName = players.get(playerId)?.name || 'Player';
+    const msg = `ℹ️ ${playerName} has one foul.`;
+    broadcast({ t: 'toast', message: msg }, null, 'ball');
+  }
+}
+
 function switchTurnServer() {
   if (gameState.players.length < 2) return;
   const currentIdx = gameState.players.findIndex(p => p.id === gameState.currentPlayer);
@@ -307,6 +401,15 @@ function evaluateBreakShot() {
   const ballsPocketedDuringBreak = gameState.ballsSunk.length > 0;
   
   if (gameState.mode === '9ball') {
+    // Official WPA 9-ball break legality check:
+    // Legal break requires EITHER:
+    // 1. At least one object ball is pocketed, OR
+    // 2. At least four object balls are driven to a cushion
+    // For now, we use simplified logic: at least 1 pocketed counts as legal
+    // TODO: Track balls driven to cushions for complete legality check
+    
+    gameState.breakLegal = ballsPocketedDuringBreak;
+    
     // Update nextRequired to first ball not pocketed
     for (let i = 1; i <= 9; i++) {
       if (!gameState.ballsSunk.includes(i)) {
@@ -314,7 +417,11 @@ function evaluateBreakShot() {
         break;
       }
     }
-    console.log(`[GameRules] 9-ball break ended. Sunk: ${gameState.ballsSunk}. Next: ${gameState.nextRequired}`);
+    console.log(`[GameRules] 9-ball break ended. Legal: ${gameState.breakLegal}. Sunk: ${gameState.ballsSunk}. Next: ${gameState.nextRequired}`);
+    
+    // After legal break, push-out is available on the first shot after break
+    gameState.pushOutAvailable = gameState.breakLegal;
+    gameState.shotAfterBreak = false;
     
   } else if (gameState.mode === '8ball') {
     // 8-ball: balls pocketed on break define ownership
@@ -336,13 +443,24 @@ function evaluateBreakShot() {
 
 function evaluateNineBallShot() {
   const ballsPocketedThisShot = gameState.ballsSunk.length > shotBallsSunkStart;
+  const isFirstShotAfterBreak = !gameState.shotAfterBreak && gameState.phase === 'playing';
+  
+  // Track that a shot was taken after the break
+  if (isFirstShotAfterBreak) {
+    gameState.shotAfterBreak = true;
+    gameState.pushOutAvailable = false; // Push-out window closes after first shot
+  }
   
   // Check if first contact was the correct ball
   if (shotFirstContact !== null && shotFirstContact !== gameState.nextRequired) {
-    // Foul! Opponent gets ball in hand
+    // FOUL! Opponent gets ball in hand
     console.log(`[GameRules] FOUL DETECTED: Hit ball ${shotFirstContact}, required ${gameState.nextRequired}`);
     const currentIdx = gameState.players.findIndex(p => p.id === gameState.currentPlayer);
     const opponent = gameState.players[(currentIdx + 1) % gameState.players.length];
+    
+    // Record the foul
+    const lostRack = recordFoul(gameState.currentPlayer);
+    if (lostRack) return; // Three-foul rule ended the game
     
     const toastMsg = `⚠️ Foul! Hit ${shotFirstContact}-ball instead of ${gameState.nextRequired}-ball. ${opponent.name} has ball in hand!`;
     broadcast({ t: 'toast', message: toastMsg }, null, 'ball');
@@ -350,10 +468,14 @@ function evaluateNineBallShot() {
     
     switchTurnServer();
     gameState.ballInHandPlayer = gameState.currentPlayer;
+    declareNextPlayerFoulWarning(gameState.currentPlayer);
     cuePlacementOwner = gameState.ballInHandPlayer;
     broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: cuePlacementOwner }, null, 'ball');
     return;
   }
+  
+  // Legal shot was made - reset consecutive foul counter
+  resetConsecutiveFouls(gameState.currentPlayer);
   
   // Clear ball in hand if used
   if (gameState.ballInHandPlayer === gameState.currentPlayer && ballsPocketedThisShot) {
@@ -373,6 +495,11 @@ function evaluateNineBallShot() {
 
 function evaluateEightBallShot() {
   const ballsPocketedThisShot = gameState.ballsSunk.length > shotBallsSunkStart;
+  
+  // Legal shot was made - reset consecutive foul counter (for 3-foul rule)
+  if (ballsPocketedThisShot) {
+    resetConsecutiveFouls(gameState.currentPlayer);
+  }
   
   if (!ballsPocketedThisShot) {
     // No ball pocketed - switch turns
