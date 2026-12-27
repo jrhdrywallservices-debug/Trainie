@@ -879,6 +879,10 @@ setInterval(() => {
         // If no ball was pocketed and it was a valid shot, switch turns
         if (!ballsPocketedThisShot) {
           console.log(`[GameRules] Valid shot with no pockets - switching turns`);
+          // If player had ball-in-hand but didn't pocket, they lose the privilege
+          if (gameState.ballInHandPlayer === gameState.currentPlayer) {
+            gameState.ballInHandPlayer = null;
+          }
           switchTurnServer();
         } else {
           console.log(`[GameRules] Valid shot with pockets - player continues turn`);
