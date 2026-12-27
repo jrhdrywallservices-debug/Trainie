@@ -178,7 +178,7 @@
   #cuePowerSlider {
     writing-mode: initial;
     direction: ltr;
-    width: 150px; height: 24px; accent-color: #00f0ff; cursor: pointer;
+    width: 150px; height: 12px; accent-color: #00f0ff; cursor: pointer;
     appearance: slider-horizontal;
     -webkit-appearance: slider-horizontal;
     margin: 0;
@@ -187,14 +187,14 @@
   #cuePowerSlider::-webkit-slider-thumb {
     appearance: none;
     -webkit-appearance: none;
-    width: 28px; height: 28px; border-radius: 50%;
+    width: 20px; height: 20px; border-radius: 50%;
     background: radial-gradient(circle at 30% 30%, #00f0ff, #0088ff);
     border: 2px solid #00f0ff;
     box-shadow: 0 0 12px #00f0ff, 0 0 8px #00f0ff;
     cursor: grab;
   }
   #cuePowerSlider::-moz-range-thumb {
-    width: 28px; height: 28px; border-radius: 50%;
+    width: 20px; height: 20px; border-radius: 50%;
     background: radial-gradient(circle at 30% 30%, #00f0ff, #0088ff);
     border: 2px solid #00f0ff;
     box-shadow: 0 0 12px #00f0ff, 0 0 8px #00f0ff;
@@ -572,7 +572,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.344";
+const APP_VERSION = "v1.0.345";
 
 // Initialize version display
 function initVersionDisplay() {
