@@ -410,6 +410,7 @@
 <div id="controlPanel">
   <button id="musicBtn" title="Toggle music">🔊</button>
   <button id="micBtn" class="muted" title="Toggle mic (V)">🎤</button>
+  <button id="debugBtn" class="touch-ui" title="Toggle debug info">📊</button>
   <button id="exitBtn" title="Exit room">🚪</button>
 </div>
 <button id="camBtn" title="Camera Options (C)">📷</button>
@@ -559,7 +560,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.393";
+const APP_VERSION = "v1.0.394";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -2160,6 +2161,12 @@ function toggleMusic() {
 document.getElementById('musicBtn')?.addEventListener('click', e => {
   e.stopPropagation();
   toggleMusic();
+});
+
+document.getElementById('debugBtn')?.addEventListener('click', e => {
+  e.stopPropagation();
+  const gameHud = document.getElementById('gameHud');
+  gameHud.style.visibility = gameHud.style.visibility === 'hidden' ? 'visible' : 'hidden';
 });
 
 // Resume audio context on first user interaction (browser autoplay policy)
