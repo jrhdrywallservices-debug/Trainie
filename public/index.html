@@ -560,7 +560,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.394";
+const APP_VERSION = "v1.0.395";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -2166,7 +2166,13 @@ document.getElementById('musicBtn')?.addEventListener('click', e => {
 document.getElementById('debugBtn')?.addEventListener('click', e => {
   e.stopPropagation();
   const gameHud = document.getElementById('gameHud');
-  gameHud.style.visibility = gameHud.style.visibility === 'hidden' ? 'visible' : 'hidden';
+  if (gameHud) {
+    const isHidden = gameHud.style.display === 'none' || gameHud.style.visibility === 'hidden';
+    gameHud.style.display = isHidden ? 'block' : 'none';
+    gameHud.style.visibility = isHidden ? 'visible' : 'hidden';
+    gameHud.style.pointerEvents = isHidden ? 'auto' : 'none';
+    console.log('[Debug] Toggled gameHud to:', isHidden ? 'visible' : 'hidden');
+  }
 });
 
 // Resume audio context on first user interaction (browser autoplay policy)
@@ -2994,7 +3000,12 @@ addEventListener('keydown', e => {
   
   if (e.code === 'KeyD') { 
     const gameHud = document.getElementById('gameHud');
-    gameHud.style.visibility = gameHud.style.visibility === 'hidden' ? 'visible' : 'hidden';
+    if (gameHud) {
+      const isHidden = gameHud.style.display === 'none' || gameHud.style.visibility === 'hidden';
+      gameHud.style.display = isHidden ? 'block' : 'none';
+      gameHud.style.visibility = isHidden ? 'visible' : 'hidden';
+      gameHud.style.pointerEvents = isHidden ? 'auto' : 'none';
+    }
     return;
   }
 
