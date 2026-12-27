@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.332";
+    content: "v1.0.333";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -1767,7 +1767,7 @@ function initAmbientAudio() {
     
     // Create gain node for volume control
     ambientAudioGain = ambientAudioContext.createGain();
-    ambientAudioGain.gain.value = 0.15; // 15% volume - low and relaxing
+    ambientAudioGain.gain.value = 0.075; // 7.5% volume - subtle and relaxing
     
     // Connect the signal chain
     source.connect(ambientAudioGain);
@@ -1775,7 +1775,7 @@ function initAmbientAudio() {
   } catch (e) {
     console.warn('[Ambient] Audio context init failed:', e);
     // Fallback: just set volume on element
-    ambientAudioElement.volume = 0.15;
+    ambientAudioElement.volume = 0.075;
   }
 }
 
