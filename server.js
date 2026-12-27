@@ -186,21 +186,32 @@ function handleBallSunkServer(ballNum, playerId) {
       }
     }
   } else if (gameState.mode === '8ball') {
-    const ownership = isBallSolidOrStripe(ballNum);
-    if (gameState.phase === 'break' && !gameState.playerOwnership[playerId]) {
-      assignPlayerOwnership8Ball(ballNum, playerId);
-    } else if (ownership) {
-      if (ownership === 'solid') gameState.solidsSunk.push(ballNum);
-      else gameState.stripesSunk.push(ballNum);
+    // During playing phase, track ball ownership if not yet assigned
+    if (!gameState.playerOwnership[gameState.currentPlayer] && ballNum !== 8) {
+      const ownership = isBallSolidOrStripe(ballNum);
+      gameState.playerOwnership[gameState.currentPlayer] = ownership;
+      console.log(`[8ball] Assigned ${ownership} to ${gameState.currentPlayer}`);
     }
     
+    // Track sunk balls by type
+    const ownership = isBallSolidOrStripe(ballNum);
+    if (ownership === 'solid' && !gameState.solidsSunk.includes(ballNum)) {
+      gameState.solidsSunk.push(ballNum);
+    } else if (ownership === 'stripe' && !gameState.stripesSunk.includes(ballNum)) {
+      gameState.stripesSunk.push(ballNum);
+    }
+    
+    console.log(`[8ball] Solids sunk: ${gameState.solidsSunk.length}/7, Stripes sunk: ${gameState.stripesSunk.length}/7`);
+    
     // Check if 8 is sunk
-    if (ballNum === 8 && gameState.solidsSunk.length === 7 && gameState.stripesSunk.length === 7) {
-      endGameWonServer(playerId);
-      return;
-    } else if (ballNum === 8) {
-      // Sank 8-ball too early = loss
-      endGameLostServer(playerId);
+    if (ballNum === 8) {
+      // Check if all 7 solids and 7 stripes were sunk before the 8
+      if (gameState.solidsSunk.length === 7 && gameState.stripesSunk.length === 7) {
+        endGameWonServer(gameState.currentPlayer);
+      } else {
+        // Sank 8-ball too early = loss
+        endGameLostServer(gameState.currentPlayer);
+      }
       return;
     }
   }
@@ -913,6 +924,28 @@ setInterval(() => {
           switchTurnServer();
         } else {
           console.log(`[GameRules] Valid shot with pockets - player continues turn`);
+        }
+      }
+    } else if (gameState.mode === '8ball' && shotPhaseStart === 'playing') {
+      // 8-ball shot evaluation
+      console.log(`[Debug] 8-ball shot evaluation: shotFirstContact=${shotFirstContact}, currentPlayer=${gameState.currentPlayer}`);
+      const ballsPocketedThisShot = gameState.ballsSunk.length > shotBallsSunkStart;
+      
+      if (!ballsPocketedThisShot) {
+        // No ball pocketed - switch turns
+        console.log(`[GameRules] 8-ball: No pockets - switching turns`);
+        // If player had ball-in-hand but didn't pocket, they lose the privilege
+        if (gameState.ballInHandPlayer === gameState.currentPlayer) {
+          gameState.ballInHandPlayer = null;
+        }
+        switchTurnServer();
+      } else {
+        // Ball(s) pocketed - player continues turn
+        console.log(`[GameRules] 8-ball: Pockets detected - player continues turn`);
+        // Clear ball in hand if used
+        if (gameState.ballInHandPlayer === gameState.currentPlayer) {
+          console.log(`[GameRules] Clearing ball-in-hand for player ${gameState.currentPlayer}`);
+          gameState.ballInHandPlayer = null;
         }
       }
     }
