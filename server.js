@@ -103,6 +103,7 @@ let gameState = {
   // 9-ball specific
   nextRequired: 1, // Next ball to hit (1-9)
   ballsSunk: [], // Array of ball numbers sunk
+  ballInHandPlayer: null, // Player ID who has ball in hand, null if none
   
   // 8-ball specific
   playerOwnership: {}, // { playerId: 'solid' | 'stripe' }
@@ -123,6 +124,7 @@ function resetGameState(mode = '9ball', playerIds = []) {
     }),
     nextRequired: 1,
     ballsSunk: [],
+    ballInHandPlayer: playerIds.length > 0 ? playerIds[0] : null, // Breaker starts with ball in hand
     playerOwnership: {},
     solidsSunk: [],
     stripesSunk: [],
@@ -640,7 +642,15 @@ function stepBall(b, events) {
           b.vel.x = b.vel.y = b.vel.z = 0;
           b.removed = false;
           b.awake = false;
-          cuePlacementOwner = b.lastShooterId ?? null;
+          
+          // Use ball in hand player if available, otherwise last shooter
+          if (gameState.ballInHandPlayer) {
+            cuePlacementOwner = gameState.ballInHandPlayer;
+            gameState.ballInHandPlayer = null; // Clear after using
+          } else {
+            cuePlacementOwner = b.lastShooterId ?? null;
+          }
+          
           b.lastShooterName = null;
           b.lastShooterId = null;
           broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: cuePlacementOwner }, null, 'ball');
@@ -823,7 +833,28 @@ setInterval(() => {
   const allStopped = balls.every(b => (b.vel.x ** 2 + b.vel.z ** 2) < 0.0004);
   if (allStopped && !shotEvaluated && shotShooterId !== null) {
     shotEvaluated = true;
-    // No rule enforcement - just track shots for future use if needed
+    
+    // Check for fouls in 9-ball
+    if (gameState.mode === '9ball' && gameState.phase === 'playing') {
+      // Check if first contact was the correct ball
+      if (shotFirstContact !== null && shotFirstContact !== gameState.nextRequired) {
+        // Foul! Opponent gets ball in hand
+        const currentIdx = gameState.players.findIndex(p => p.id === gameState.currentPlayer);
+        const opponentIdx = (currentIdx + 1) % gameState.players.length;
+        const opponent = gameState.players[opponentIdx];
+        
+        gameState.ballInHandPlayer = opponent.id;
+        broadcast({ t: 'toast', message: `⚠️ Foul! ${opponent.name} has ball in hand!` }, null, 'ball');
+        console.log(`[GameRules] Foul in 9-ball: ${shotShooterName} didn't hit ${gameState.nextRequired}-ball first. ${opponent.name} has ball in hand.`);
+        
+        switchTurnServer();
+      } else {
+        // Valid shot, clear ball in hand if the player had it
+        if (gameState.ballInHandPlayer === gameState.currentPlayer) {
+          gameState.ballInHandPlayer = null;
+        }
+      }
+    }
   }
 
   // Kuub room sticks physics & block collisions
@@ -1422,6 +1453,11 @@ wss.on('connection', (ws) => {
           shotShooterName = p.name;
           shotFirstContact = null;
           shotEvaluated = false;
+          
+          // Transition from break to playing phase
+          if (gameState.phase === 'break') {
+            gameState.phase = 'playing';
+          }
 
           broadcast({ t: 'balls', b: [{ i: cueBall.i, pos: cueBall.pos, vel: cueBall.vel }] }, null, 'ball');
         }
