@@ -419,7 +419,6 @@
 <div id="toast"></div>
 <button id="startContestBtn" class="touch-ui" style="display:none; position:fixed; top:20px; right:20px; z-index:6; background:#39ff14; color:#050208; font-weight:bold; padding:10px 18px; border-radius:8px; border:none; cursor:pointer; box-shadow:0 0 14px #39ff14;">START CONTEST</button>
 <button id="resetFieldBtn" class="touch-ui" style="display:none; position:fixed; top:20px; right:175px; z-index:6; background:#00f0ff; color:#050208; font-weight:bold; padding:10px 18px; border-radius:8px; border:none; cursor:pointer; box-shadow:0 0 14px #00f0ff;">RESET FIELD</button>
-<div id="turnBanner" style="display:none; position:fixed; top:70px; left:50%; transform:translateX(-50%); z-index:6; background:rgba(10,5,20,0.9); border:2px solid #39ff14; color:#39ff14; font-size:18px; font-weight:bold; padding:8px 20px; border-radius:20px; box-shadow:0 0 20px #39ff1466; pointer-events:none; text-transform:uppercase; letter-spacing:2px;"></div>
 <div id="shroomDownAlert" style="display:none; position:fixed; top:120px; left:50%; transform:translateX(-50%); z-index:8; background:rgba(255,45,149,0.95); border:3px solid #ffe900; color:#fff; font-size:20px; font-weight:bold; padding:10px 24px; border-radius:30px; box-shadow:0 0 25px #ff2d95; text-transform:uppercase; letter-spacing:2px; pointer-events:none;">🍄 SHROOM DOWN! HELP!</div>
 <div id="gameOverOverlay" style="display:none; position:fixed; inset:0; z-index:15; background:rgba(5,2,8,0.85); flex-direction:column; align-items:center; justify-content:center; gap:20px;">
   <h2 id="gameOverTitle" style="font-size:42px; color:#ffe900; text-shadow:0 0 20px #ffe900; text-transform:uppercase; letter-spacing:4px; text-align:center;"></h2>
@@ -560,7 +559,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.366";
+const APP_VERSION = "v1.0.367";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -723,7 +722,7 @@ scene.add(kuubFlood);
 // Floor
 const floor = new THREE.Mesh(
   new THREE.PlaneGeometry(ROOM.halfW * 2, ROOM.halfD * 2),
-  new THREE.MeshStandardMaterial({ color: 0xbb3333, roughness: 0.25, metalness: 0.8 })
+  new THREE.MeshStandardMaterial({ color: 0xbb3333, roughness: 0.35, metalness: 0.15 })
 );
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
@@ -4107,7 +4106,7 @@ function connect(name) {
           }
           
           if (currentRoom === 'kuub') {
-            floor.material.color.setHex(0x16854b);
+            floor.material.color.setHex(0x228B4D);
             boardMesh.visible = false;
             boardFrame.visible = false;
             pocketsGroup.visible = false;
@@ -4117,7 +4116,7 @@ function connect(name) {
             document.getElementById('startContestBtn').style.display = 'block';
             document.getElementById('resetFieldBtn').style.display = 'block';
           } else {
-            floor.material.color.setHex(0xbb3333);
+            floor.material.color.setHex(0xFF4444);
             boardMesh.visible = true;
             boardFrame.visible = true;
             pocketsGroup.visible = true;
@@ -4125,7 +4124,6 @@ function connect(name) {
             scene.remove(kuubGroup);
             document.getElementById('startContestBtn').style.display = 'none';
             document.getElementById('resetFieldBtn').style.display = 'none';
-            document.getElementById('turnBanner').style.display = 'none';
           }
           try { localStorage.setItem('myColor', myColor); } catch {}
           refreshSelfAvatar();
@@ -4305,15 +4303,6 @@ function connect(name) {
           if (!activeThrowerPos) activeThrowerPos = new THREE.Vector3();
           activeThrowerPos.set(msg.pos.x, msg.pos.y || 1.6, msg.pos.z);
         }
-        const banner = document.getElementById('turnBanner');
-        if (banner && currentRoom === 'kuub') {
-          banner.style.display = 'block';
-          if (msg.id === myId) {
-            banner.textContent = '🎯 YOUR TURN TO THROW!';
-          } else {
-            banner.textContent = `🎯 ${msg.name || 'Opponent'}'s Turn`;
-          }
-        }
         break;
       }
       case 'draw': 
@@ -4457,6 +4446,32 @@ function connect(name) {
             console.error('[GameMode] Ball reinitialization failed:', e);
             console.error(e.stack);
           }
+        }
+        break;
+      }
+      case 'gameWon': {
+        const overlay = document.getElementById('gameOverOverlay');
+        const title = document.getElementById('gameOverTitle');
+        if (overlay && title) {
+          if (msg.winnerId === myId) {
+            title.textContent = '🎉 YOU WIN!';
+          } else {
+            title.textContent = `🎉 ${msg.winnerName} WINS!`;
+          }
+          overlay.style.display = 'flex';
+        }
+        break;
+      }
+      case 'gameLost': {
+        const overlay = document.getElementById('gameOverOverlay');
+        const title = document.getElementById('gameOverTitle');
+        if (overlay && title) {
+          if (msg.loserId === myId) {
+            title.textContent = '💔 YOU LOST! (8-Ball too early)';
+          } else {
+            title.textContent = `💔 ${msg.loserName} LOST! (8-Ball too early)`;
+          }
+          overlay.style.display = 'flex';
         }
         break;
       }
@@ -5526,7 +5541,6 @@ function animate() {
         lastPortalSwitchTime = now;
         document.getElementById('startContestBtn').style.display = 'none';
         document.getElementById('resetFieldBtn').style.display = 'none';
-        document.getElementById('turnBanner').style.display = 'none';
         toast('🎱 Entering 9-Ball Room...');
       }
     }
@@ -5544,7 +5558,6 @@ function animate() {
         currentRoom = 'ball';
         lastPortalSwitchTime = now;
         document.getElementById('startContestBtn').style.display = 'none';
-        document.getElementById('turnBanner').style.display = 'none';
         toast('🎱 Entering 9-Ball Room...');
       }
     }
@@ -5664,19 +5677,19 @@ function animate() {
     targetCircleMesh.visible = false;
   }
 
-  // Dynamic Animated 3D Light Sweeps & Room Mood Lighting
+  // Static Ambient Lighting - Floor wash effect without swirling
   const tSec = now / 1000;
-  pink.position.x = -6 + Math.sin(tSec * 0.15) * 20;
-  pink.position.z = -6 + Math.cos(tSec * 0.12) * 20;
-  cyan.position.x = 6 + Math.cos(tSec * 0.13) * 20;
-  cyan.position.z = 6 + Math.sin(tSec * 0.17) * 20;
-  purple.position.x = Math.sin(tSec * 0.08) * 18;
-  purple.position.z = Math.cos(tSec * 0.11) * 18;
-
-  const pulse = 1 + Math.sin(now * 0.0025) * 0.22;
-  pink.intensity = 60 * pulse;  // Increased from 35
-  cyan.intensity = 60 * (2.2 - pulse);  // Increased from 35
-  purple.intensity = 45 + Math.cos(now * 0.002) * 15;  // Increased from 22
+  
+  // Keep lights in fixed corner positions for consistent ambient fill
+  pink.position.set(-6, 4.4, -6);
+  cyan.position.set(6, 4.4, 6);
+  purple.position.set(0, 5, 0);
+  
+  // Gentle subtle pulse for ambiance
+  const pulse = 1 + Math.sin(now * 0.001) * 0.08;
+  pink.intensity = 50 * pulse;
+  cyan.intensity = 50 * pulse;
+  purple.intensity = 38 + Math.sin(now * 0.0015) * 5;
 
   if (currentRoom === 'ball') {
     // Turn off table spotlight in top view to avoid harsh center light

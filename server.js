@@ -189,14 +189,14 @@ function handleBallSunkServer(ballNum, playerId) {
 function endGameWonServer(winnerId) {
   gameState.phase = 'won';
   const winner = players.get(winnerId)?.name || 'Player';
-  broadcast({ t: 'toast', message: `🏆 ${winner} won the game!` }, null, 'ball');
+  broadcast({ t: 'gameWon', winnerId, winnerName: winner }, null, 'ball');
   console.log(`[GameRules] Game won by ${winnerId}`);
 }
 
 function endGameLostServer(loserId) {
   gameState.phase = 'won';
   const loser = players.get(loserId)?.name || 'Player';
-  broadcast({ t: 'toast', message: `💔 ${loser} lost (premature 8-ball sink)` }, null, 'ball');
+  broadcast({ t: 'gameLost', loserId, loserName: loser }, null, 'ball');
   console.log(`[GameRules] Game lost by ${loserId}`);
 }
 
