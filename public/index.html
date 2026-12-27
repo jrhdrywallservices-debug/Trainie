@@ -559,7 +559,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.367";
+const APP_VERSION = "v1.0.368";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -722,7 +722,7 @@ scene.add(kuubFlood);
 // Floor
 const floor = new THREE.Mesh(
   new THREE.PlaneGeometry(ROOM.halfW * 2, ROOM.halfD * 2),
-  new THREE.MeshStandardMaterial({ color: 0xbb3333, roughness: 0.35, metalness: 0.15 })
+  new THREE.MeshStandardMaterial({ color: 0xCC2222, roughness: 0.35, metalness: 0.15 })
 );
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
@@ -1018,13 +1018,6 @@ POCKET_POSITIONS.forEach(p => {
   rim.position.set(p.x, 0.03, p.z);
 
   pocketsGroup.add(hole, rim);
-
-  // Add spotlight on each pocket
-  const pocketSpot = new THREE.SpotLight(0x39ff14, 25, 3, Math.PI / 4, 0.5, 2);
-  pocketSpot.position.set(p.x, 2.5, p.z);
-  pocketSpot.target.position.set(p.x, 0, p.z);
-  scene.add(pocketSpot);
-  scene.add(pocketSpot.target);
 });
 scene.add(pocketsGroup);
 
@@ -4116,7 +4109,7 @@ function connect(name) {
             document.getElementById('startContestBtn').style.display = 'block';
             document.getElementById('resetFieldBtn').style.display = 'block';
           } else {
-            floor.material.color.setHex(0xFF4444);
+            floor.material.color.setHex(0xCC2222);
             boardMesh.visible = true;
             boardFrame.visible = true;
             pocketsGroup.visible = true;
