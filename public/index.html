@@ -447,6 +447,8 @@
     <button id="settingsMode9ballBtn" class="gameMode-btn sel" data-mode="9ball" style="flex:1; background:#39ff14; color:#050208; font-weight:bold; border:2px solid transparent; padding:8px 12px; border-radius:4px; cursor:pointer; font-size:12px; box-shadow:0 0 8px #39ff1466; transition:all 0.2s ease; outline:none;">🎱 9-Ball</button>
     <button id="settingsMode8ballBtn" class="gameMode-btn" data-mode="8ball" style="flex:1; background:#9d8d9f; color:#050208; font-weight:bold; border:2px solid transparent; padding:8px 12px; border-radius:4px; cursor:pointer; font-size:12px; box-shadow:0 0 8px #9d8d9f66; transition:all 0.2s ease; outline:none;">🎱 8-Ball</button>
   </div>
+
+  <button id="settingsResetRackBtn" style="width:100%; background:#ffe900; color:#050208; font-weight:bold; padding:10px 12px; border-radius:4px; border:none; cursor:pointer; box-shadow:0 0 10px #ffe90066; font-size:13px; margin-bottom:12px; transition:all 0.2s ease;">🔄 Re-Rack</button>
   
   <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:#b9b3e0; cursor:pointer; margin-bottom:12px;">
     <input type="checkbox" id="autoAssignTeamCheckbox" style="accent-color:#00f0ff; width:16px; height:16px; cursor:pointer;" /> 🤝 Auto-assign Kuub teams
@@ -570,7 +572,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.343";
+const APP_VERSION = "v1.0.344";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -4877,16 +4879,29 @@ function initApp() {
     wsSend({ t: 'resetField' });
     toast('🔄 Field reset!');
   };
-  const resetRackBtn = document.getElementById('resetRackBtn');
-  if (resetRackBtn) resetRackBtn.onclick = () => {
+  
+  // Settings panel re-rack button
+  const settingsResetRackBtn = document.getElementById('settingsResetRackBtn');
+  if (settingsResetRackBtn) settingsResetRackBtn.onclick = () => {
     wsSend({ t: 'resetRack' });
     const gameLabel = currentGameMode === '8ball' ? '8-Ball' : '9-Ball';
     toast(`🎱 ${gameLabel} Rack Reset!`);
   };
   
+  // Legacy floating button (deprecated)
+  const resetRackBtn = document.getElementById('resetRackBtn');
+  if (resetRackBtn) {
+    resetRackBtn.onclick = () => {
+      wsSend({ t: 'resetRack' });
+      const gameLabel = currentGameMode === '8ball' ? '8-Ball' : '9-Ball';
+      toast(`🎱 ${gameLabel} Rack Reset!`);
+    };
+  }
+  
   // Update reset rack button text based on game mode
   const updateResetRackBtnText = () => {
     const gameLabel = currentGameMode === '8ball' ? '8-Ball' : '9-Ball';
+    if (settingsResetRackBtn) settingsResetRackBtn.textContent = `🔄 Re-Rack ${gameLabel.toUpperCase()}`;
     if (resetRackBtn) resetRackBtn.textContent = `RE-RACK ${gameLabel.toUpperCase()}`;
   };
   
