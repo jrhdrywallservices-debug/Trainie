@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.330";
+    content: "v1.0.331";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -155,17 +155,18 @@
   body.swap-touch #chatBtn { right: auto; left: 14px; }
 
   #cuePowerContainer {
-    position: fixed; right: 12px; bottom: 26px; height: 124px; z-index: 5;
-    background: rgba(10, 5, 20, 0.75); border: 1px solid #00f0ff88; border-radius: 10px;
-    padding: 6px 3px; display: none; align-items: center; justify-content: center;
+    position: fixed; right: 50px; bottom: 140px; width: 160px; height: 42px; z-index: 5;
+    background: rgba(10, 5, 20, 0.75); border: 1px solid #00f0ff88; border-radius: 20px 20px 8px 8px;
+    padding: 8px 12px; display: none; align-items: center; justify-content: center;
     box-shadow: 0 0 10px rgba(0, 240, 255, 0.25); touch-action: none;
+    clip-path: polygon(5% 0%, 95% 0%, 100% 100%, 0% 100%);
   }
   #cuePowerSlider {
-    writing-mode: vertical-lr;
-    direction: rtl;
-    width: 12px; height: 112px; accent-color: #00f0ff; cursor: pointer;
+    writing-mode: initial;
+    direction: initial;
+    width: 140px; height: 10px; accent-color: #00f0ff; cursor: pointer;
   }
-  body.swap-touch #cuePowerContainer { left: 12px; right: auto; }
+  body.swap-touch #cuePowerContainer { right: auto; left: 50px; clip-path: polygon(0% 0%, 95% 0%, 100% 100%, 5% 100%); }
 
   #chatInputOverlay {
     position: fixed; inset: 0; background: rgba(10,5,20,0.85); z-index: 150;
@@ -202,21 +203,26 @@
     body.swap-touch #cuePlacementBtn { right: auto; left: 154px; }
     
     #cuePowerContainer {
-      /* Move slider to top area on small screens to avoid crowding */
-      bottom: auto; top: 100px; height: 112px; padding: 6px 3px;
-      right: 8px;
+      /* Horizontal slider below buttons on mobile */
+      bottom: 160px; top: auto; width: 140px; height: 40px; padding: 8px 10px;
+      right: 32px;
+      clip-path: polygon(5% 0%, 95% 0%, 100% 100%, 0% 100%);
     }
-    body.swap-touch #cuePowerContainer { left: 8px; right: auto; }
+    body.swap-touch #cuePowerContainer { left: 32px; right: auto; clip-path: polygon(0% 0%, 95% 0%, 100% 100%, 5% 100%); }
     
-    #cuePowerSlider { width: 10px; height: 100px; }
+    #cuePowerSlider { width: 120px; height: 8px; }
   }
 
   /* Tablet size - better spacing */
   @media (min-width: 641px) and (max-width: 1024px) {
     #cuePowerContainer {
-      bottom: 26px; right: 16px;
+      bottom: 140px; right: 50px; width: 150px; height: 40px;
+      clip-path: polygon(5% 0%, 95% 0%, 100% 100%, 0% 100%);
     }
-    body.swap-touch #cuePowerContainer { left: 16px; right: auto; }
+    body.swap-touch #cuePowerContainer { left: 50px; right: auto; clip-path: polygon(0% 0%, 95% 0%, 100% 100%, 5% 100%); }
+    
+    #cuePowerSlider { width: 130px; height: 8px; }
+  }
   }
   #chatInputOverlay input {
     width: 80%; max-width: 400px; padding: 12px; font-size: 16px; border-radius: 8px;
