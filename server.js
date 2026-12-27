@@ -1728,7 +1728,26 @@ wss.on('connection', (ws) => {
       resetFrog();
       broadcast({ t: 'frog', wearer: null, x: frog.x, z: frog.z });
     }
-    if (players.delete(id)) broadcast({ t: 'playerLeft', id });
+    
+    // Check if player was in ball room before deleting
+    const player = players.get(id);
+    const wasInBallRoom = player && player.room === 'ball';
+    
+    if (players.delete(id)) {
+      broadcast({ t: 'playerLeft', id });
+      
+      // If player was in ball room, reset game state
+      if (wasInBallRoom) {
+        const ballRoomPlayers = [...players.values()].filter(p => p.room === 'ball').map(p => p.id);
+        console.log(`[GameRules] Player left ball room. Remaining players: ${ballRoomPlayers.length}`);
+        resetGameState(currentGameMode, ballRoomPlayers);
+        
+        // Broadcast reset to all players in ball room
+        if (ballRoomPlayers.length > 0) {
+          broadcast({ t: 'gameReset', phase: 'waiting', players: ballRoomPlayers }, null, 'ball');
+        }
+      }
+    }
   });
 });
 
