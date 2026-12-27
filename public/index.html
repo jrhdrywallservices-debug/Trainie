@@ -28,7 +28,6 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.333";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -123,31 +122,31 @@
     box-shadow: 0 0 10px #00f0ff88; pointer-events: none;
   }
   #kickBtn {
-    position: fixed; right: 24px; bottom: 46px; width: 80px; height: 80px;
+    position: fixed; right: 14px; bottom: 12px; width: 56px; height: 56px;
     border-radius: 50%; border: 2px solid #ffe900; background: #ffe9001e;
-    color: #ffe900; font-size: 15px; font-weight: bold; letter-spacing: 1px;
+    color: #ffe900; font-size: 12px; font-weight: bold; letter-spacing: 0.5px;
     z-index: 5; text-shadow: 0 0 8px #ffe900; touch-action: none;
   }
-  body.swap-touch #kickBtn { right: auto; left: 24px; }
+  body.swap-touch #kickBtn { right: auto; left: 14px; }
 
   #jumpBtn {
-    position: fixed; right: 116px; bottom: 46px; width: 72px; height: 72px;
+    position: fixed; right: 14px; bottom: 76px; width: 56px; height: 56px;
     border-radius: 50%; border: 2px solid #00f0ff; background: #00f0ff1e;
-    color: #00f0ff; font-size: 14px; font-weight: bold; letter-spacing: 1px;
+    color: #00f0ff; font-size: 11px; font-weight: bold; letter-spacing: 0.5px;
     z-index: 5; text-shadow: 0 0 8px #00f0ff; touch-action: none;
   }
-  body.swap-touch #jumpBtn { right: auto; left: 116px; }
+  body.swap-touch #jumpBtn { right: auto; left: 14px; }
 
   #cuePlacementBtn {
-    position: fixed; right: 180px; bottom: 54px; width: 56px; height: 56px;
+    position: fixed; right: 14px; bottom: 140px; width: 56px; height: 56px;
     border-radius: 50%; border: 2px solid #ff2d95; background: #ff2d951e;
     color: #ff2d95; font-size: 20px; font-weight: bold;
     z-index: 5; text-shadow: 0 0 8px #ff2d95; touch-action: none;
   }
-  body.swap-touch #cuePlacementBtn { right: auto; left: 180px; }
+  body.swap-touch #cuePlacementBtn { right: auto; left: 14px; }
 
   #chatBtn {
-    position: fixed; top: 174px; right: 14px; width: 40px; height: 40px;
+    position: fixed; top: 14px; right: 14px; width: 40px; height: 40px;
     border-radius: 50%; border: 1px solid #ff2d95;
     background: #ff2d951e; color: #ff2d95; font-size: 18px; font-weight: bold;
     z-index: 5; text-shadow: 0 0 8px #ff2d95; touch-action: none; cursor: pointer;
@@ -155,18 +154,17 @@
   body.swap-touch #chatBtn { right: auto; left: 14px; }
 
   #cuePowerContainer {
-    position: fixed; right: 50px; bottom: 140px; width: 160px; height: 42px; z-index: 5;
-    background: rgba(10, 5, 20, 0.75); border: 1px solid #00f0ff88; border-radius: 20px 20px 8px 8px;
-    padding: 8px 12px; display: none; align-items: center; justify-content: center;
+    position: fixed; right: 14px; bottom: 204px; width: 56px; height: 140px; z-index: 5;
+    background: rgba(10, 5, 20, 0.75); border: 1px solid #00f0ff88; border-radius: 10px;
+    padding: 8px 2px; display: none; align-items: center; justify-content: center;
     box-shadow: 0 0 10px rgba(0, 240, 255, 0.25); touch-action: none;
-    clip-path: polygon(5% 0%, 95% 0%, 100% 100%, 0% 100%);
   }
   #cuePowerSlider {
-    writing-mode: initial;
-    direction: initial;
-    width: 140px; height: 10px; accent-color: #00f0ff; cursor: pointer;
+    writing-mode: vertical-lr;
+    direction: rtl;
+    width: 10px; height: 120px; accent-color: #00f0ff; cursor: pointer;
   }
-  body.swap-touch #cuePowerContainer { right: auto; left: 50px; clip-path: polygon(0% 0%, 95% 0%, 100% 100%, 5% 100%); }
+  body.swap-touch #cuePowerContainer { right: auto; left: 14px; }
 
   #chatInputOverlay {
     position: fixed; inset: 0; background: rgba(10,5,20,0.85); z-index: 150;
@@ -188,41 +186,38 @@
     #joyKnob { width: 36px; height: 36px; margin: -18px; }
     
     #kickBtn {
-      width: 64px; height: 64px; right: 12px; bottom: 100px; font-size: 12px;
+      width: 50px; height: 50px; right: 10px; bottom: 10px; font-size: 10px;
     }
-    body.swap-touch #kickBtn { right: auto; left: 12px; }
+    body.swap-touch #kickBtn { right: auto; left: 10px; }
     
     #jumpBtn {
-      width: 60px; height: 60px; right: 84px; bottom: 100px; font-size: 12px;
+      width: 50px; height: 50px; right: 10px; bottom: 68px; font-size: 10px;
     }
-    body.swap-touch #jumpBtn { right: auto; left: 84px; }
+    body.swap-touch #jumpBtn { right: auto; left: 10px; }
     
     #cuePlacementBtn {
-      width: 50px; height: 50px; right: 154px; bottom: 104px; font-size: 18px;
+      width: 50px; height: 50px; right: 10px; bottom: 126px; font-size: 18px;
     }
-    body.swap-touch #cuePlacementBtn { right: auto; left: 154px; }
+    body.swap-touch #cuePlacementBtn { right: auto; left: 10px; }
     
     #cuePowerContainer {
-      /* Horizontal slider below buttons on mobile */
-      bottom: 160px; top: auto; width: 140px; height: 40px; padding: 8px 10px;
-      right: 32px;
-      clip-path: polygon(5% 0%, 95% 0%, 100% 100%, 0% 100%);
+      /* Vertical slider on right side */
+      bottom: 190px; top: auto; width: 50px; height: 120px; padding: 6px 2px;
+      right: 10px;
     }
-    body.swap-touch #cuePowerContainer { left: 32px; right: auto; clip-path: polygon(0% 0%, 95% 0%, 100% 100%, 5% 100%); }
+    body.swap-touch #cuePowerContainer { left: 10px; right: auto; }
     
-    #cuePowerSlider { width: 120px; height: 8px; }
+    #cuePowerSlider { width: 8px; height: 100px; }
   }
 
   /* Tablet size - better spacing */
   @media (min-width: 641px) and (max-width: 1024px) {
     #cuePowerContainer {
-      bottom: 140px; right: 50px; width: 150px; height: 40px;
-      clip-path: polygon(5% 0%, 95% 0%, 100% 100%, 0% 100%);
+      bottom: 160px; right: 14px; width: 56px; height: 140px;
     }
-    body.swap-touch #cuePowerContainer { left: 50px; right: auto; clip-path: polygon(0% 0%, 95% 0%, 100% 100%, 5% 100%); }
+    body.swap-touch #cuePowerContainer { left: 14px; right: auto; }
     
-    #cuePowerSlider { width: 130px; height: 8px; }
-  }
+    #cuePowerSlider { width: 10px; height: 120px; }
   }
   #chatInputOverlay input {
     width: 80%; max-width: 400px; padding: 12px; font-size: 16px; border-radius: 8px;
@@ -519,6 +514,32 @@
 <script type="module">
 import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
+
+// ---------- Version ----------
+const APP_VERSION = "v1.0.335";
+
+// Initialize version display
+function initVersionDisplay() {
+  const h1 = document.querySelector('#overlay h1');
+  if (h1) {
+    // Use CSS custom property or update the element's data attribute
+    h1.setAttribute('data-version', APP_VERSION);
+    // Create a style rule that uses the attribute
+    if (!document.getElementById('version-style')) {
+      const style = document.createElement('style');
+      style.id = 'version-style';
+      style.textContent = `#overlay h1::after { content: attr(data-version); }`;
+      document.head.appendChild(style);
+    }
+  }
+}
+
+// Call on DOM ready
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initVersionDisplay);
+} else {
+  initVersionDisplay();
+}
 
 // ---------- Constants ----------
 // 20% reduced length (halfD = 16, total length = 32m)
@@ -1782,12 +1803,19 @@ function initAmbientAudio() {
 function playAmbientMusic() {
   if (!ambientAudioElement) initAmbientAudio();
   
+  // Make sure audio context is running
+  if (ambientAudioContext && ambientAudioContext.state === 'suspended') {
+    ambientAudioContext.resume().catch(e => console.warn('[Ambient] Resume failed:', e));
+  }
+  
   if (!ambientAudioElement.src || ambientAudioElement.paused) {
     // Pick random ambient track
     const track = AMBIENT_TRACKS[Math.floor(Math.random() * AMBIENT_TRACKS.length)];
     ambientAudioElement.src = track;
+    console.log('[Ambient] Starting track:', track);
     ambientAudioElement.play().catch(e => {
       console.warn('[Ambient] Play failed:', e);
+      // Autoplay blocked - will try again on user interaction
     });
   }
 }
@@ -1882,7 +1910,28 @@ document.getElementById('musicBtn')?.addEventListener('click', e => {
   toggleMusic();
 });
 
+// Resume audio context on first user interaction (browser autoplay policy)
+let audioContextResumed = false;
+function resumeAudioContext() {
+  if (audioContextResumed) return;
+  audioContextResumed = true;
+  
+  if (ambientAudioContext && ambientAudioContext.state === 'suspended') {
+    ambientAudioContext.resume().catch(e => console.warn('[Ambient] Resume failed:', e));
+  }
+  
+  // Try to play ambient if enabled
+  if (ambientMusicEnabled && ambientAudioElement && ambientAudioElement.paused) {
+    console.log('[Ambient] Resuming on user interaction');
+    playAmbientMusic();
+  }
+}
+
+document.addEventListener('click', resumeAudioContext, { once: true });
+document.addEventListener('touchstart', resumeAudioContext, { once: true });
+
 addEventListener('pointerdown', () => {
+  resumeAudioContext();
   if (!musicMuted && musicAudio && musicAudio.paused && joined) {
     musicAudio.play().catch(() => {});
   }
@@ -5335,10 +5384,10 @@ function animate() {
     kuubFlood.intensity = THREE.MathUtils.lerp(kuubFlood.intensity, 0, dt * 6);
   }
 
-  // Brighten table lighting in Top View with dynamic lighting
+  // Brighten table lighting in Top View with dynamic lighting - reduced for better ball visibility
   if (viewMode === 2 || cameraMode === 3) {
-    topViewLight.intensity = THREE.MathUtils.lerp(topViewLight.intensity, 4.5, dt * 10);
-    ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 4.0, dt * 10);
+    topViewLight.intensity = THREE.MathUtils.lerp(topViewLight.intensity, 2.0, dt * 10);  // Reduced from 4.5 for less washed out colors
+    ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 2.5, dt * 10);  // Reduced from 4.0
   } else {
     topViewLight.intensity = THREE.MathUtils.lerp(topViewLight.intensity, 0.0, dt * 10);
     ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 1.9, dt * 10);  // Slightly reduced from 2.2

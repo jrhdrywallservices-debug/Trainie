@@ -15,10 +15,10 @@ const newVersion = `${parts[0]}.${parts[1]}.${patch}`;
 pkg.version = newVersion;
 fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
 
-// Update index.html
+// Update index.html - update the APP_VERSION constant
 const htmlPath = path.join(__dirname, '..', 'public', 'index.html');
 let html = fs.readFileSync(htmlPath, 'utf8');
-html = html.replace(/content: "v\d+\.\d+\.\d+";/, `content: "v${newVersion}";`);
+html = html.replace(/const APP_VERSION = "v\d+\.\d+\.\d+";/, `const APP_VERSION = "v${newVersion}";`);
 fs.writeFileSync(htmlPath, html);
 
 // Update service worker cache version
@@ -28,4 +28,6 @@ sw = sw.replace(/const CACHE_NAME = 'rumpus-v\d+\.\d+\.\d+';/, `const CACHE_NAME
 fs.writeFileSync(swPath, sw);
 
 console.log(`✓ Version bumped to v${newVersion}`);
+console.log(`✓ package.json updated`);
+console.log(`✓ APP_VERSION constant updated`);
 console.log(`✓ Service worker cache updated to rumpus-v${newVersion}`);
