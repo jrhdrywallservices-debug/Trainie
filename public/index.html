@@ -566,7 +566,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.402";
+const APP_VERSION = "v1.0.403";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -783,35 +783,35 @@ scene.add(boardFrame);
 
 // ---------- 9-Ball Billiards 3D Models & Pockets ----------
 const NINE_BALL_DEFS = [
-  { num: 0, colorHex: '#ffffff', lightColor: 0xffffff, isCue: true },
-  { num: 1, colorHex: '#ffff00', lightColor: 0xffff00 },
-  { num: 2, colorHex: '#0066cc', lightColor: 0x0066cc },
-  { num: 3, colorHex: '#ff0000', lightColor: 0xff0000 },
-  { num: 4, colorHex: '#990033', lightColor: 0x990033 },
-  { num: 9, colorHex: '#ffff00', lightColor: 0xffff00, stripe: true },
-  { num: 5, colorHex: '#ff6600', lightColor: 0xff6600 },
-  { num: 6, colorHex: '#00aa00', lightColor: 0x00aa00 },
-  { num: 7, colorHex: '#660000', lightColor: 0x660000 },
-  { num: 8, colorHex: '#000000', lightColor: 0x333333, stripe: true }
+  { num: 0, colorHex: '#ffffff', lightColor: 0xffffff, type: 'cue' },
+  { num: 1, colorHex: '#ffe900', lightColor: 0xffe900, type: 'solid' },
+  { num: 2, colorHex: '#0066ff', lightColor: 0x0066ff, type: 'solid' },
+  { num: 3, colorHex: '#ff3131', lightColor: 0xff3131, type: 'solid' },
+  { num: 4, colorHex: '#9933ff', lightColor: 0x9933ff, type: 'solid' },
+  { num: 5, colorHex: '#ff6600', lightColor: 0xff6600, type: 'solid' },
+  { num: 6, colorHex: '#00cc44', lightColor: 0x00cc44, type: 'solid' },
+  { num: 7, colorHex: '#880000', lightColor: 0x880000, type: 'solid' },
+  { num: 8, colorHex: '#000000', lightColor: 0x333333, type: 'eightball' },
+  { num: 9, colorHex: '#ffe900', lightColor: 0xffe900, type: 'stripe' }
 ];
 
 const EIGHT_BALL_DEFS = [
-  { num: 0, colorHex: '#ffffff', lightColor: 0xffffff, isCue: true },
-  { num: 1, colorHex: '#ffff00', lightColor: 0xffff00 },
-  { num: 2, colorHex: '#0066cc', lightColor: 0x0066cc },
-  { num: 3, colorHex: '#ff0000', lightColor: 0xff0000 },
-  { num: 4, colorHex: '#990033', lightColor: 0x990033 },
-  { num: 5, colorHex: '#ff6600', lightColor: 0xff6600 },
-  { num: 6, colorHex: '#00aa00', lightColor: 0x00aa00 },
-  { num: 7, colorHex: '#660000', lightColor: 0x660000 },
-  { num: 8, colorHex: '#000000', lightColor: 0x333333 },
-  { num: 9, colorHex: '#ffff00', lightColor: 0xffff00, stripe: true },
-  { num: 10, colorHex: '#0066cc', lightColor: 0x0066cc, stripe: true },
-  { num: 11, colorHex: '#ff0000', lightColor: 0xff0000, stripe: true },
-  { num: 12, colorHex: '#990033', lightColor: 0x990033, stripe: true },
-  { num: 13, colorHex: '#ff6600', lightColor: 0xff6600, stripe: true },
-  { num: 14, colorHex: '#00aa00', lightColor: 0x00aa00, stripe: true },
-  { num: 15, colorHex: '#660000', lightColor: 0x660000, stripe: true }
+  { num: 0, colorHex: '#ffffff', lightColor: 0xffffff, type: 'cue' },
+  { num: 1, colorHex: '#ffe900', lightColor: 0xffe900, type: 'solid' },
+  { num: 2, colorHex: '#0066ff', lightColor: 0x0066ff, type: 'solid' },
+  { num: 3, colorHex: '#ff3131', lightColor: 0xff3131, type: 'solid' },
+  { num: 4, colorHex: '#9933ff', lightColor: 0x9933ff, type: 'solid' },
+  { num: 5, colorHex: '#ff6600', lightColor: 0xff6600, type: 'solid' },
+  { num: 6, colorHex: '#00cc44', lightColor: 0x00cc44, type: 'solid' },
+  { num: 7, colorHex: '#880000', lightColor: 0x880000, type: 'solid' },
+  { num: 8, colorHex: '#000000', lightColor: 0x333333, type: 'eightball' },
+  { num: 9, colorHex: '#ffe900', lightColor: 0xffe900, type: 'stripe' },
+  { num: 10, colorHex: '#0066ff', lightColor: 0x0066ff, type: 'stripe' },
+  { num: 11, colorHex: '#ff3131', lightColor: 0xff3131, type: 'stripe' },
+  { num: 12, colorHex: '#9933ff', lightColor: 0x9933ff, type: 'stripe' },
+  { num: 13, colorHex: '#ff6600', lightColor: 0xff6600, type: 'stripe' },
+  { num: 14, colorHex: '#00cc44', lightColor: 0x00cc44, type: 'stripe' },
+  { num: 15, colorHex: '#880000', lightColor: 0x880000, type: 'stripe' }
 ];
 
 let currentGameMode = '9ball'; // Can be '9ball' or '8ball'
@@ -1092,7 +1092,7 @@ function createBalls(previousBalls = []) {
   const ballDefs = BALL_DEFS[currentGameMode];
   
   return ballDefs.map((def, i) => {
-    const tex = create9BallTexture(def.num, def.colorHex, def.stripe);
+    const tex = create9BallTexture(def.num, def.colorHex, def.type === 'stripe');
     const isEight = def.num === 8;
     const isCue = def.num === 0;
     const mesh = new THREE.Mesh(

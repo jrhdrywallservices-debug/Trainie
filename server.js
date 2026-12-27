@@ -66,28 +66,37 @@ const paintFd = fs.openSync(paintFile, 'a');
 
 
 const BALL_CONFIG = [
-  { num: 0, color: '#ffffff', cue: true },
-  { num: 1, color: '#ffe900' },
-  { num: 2, color: '#0066ff' },
-  { num: 3, color: '#ff3131' },
-  { num: 4, color: '#9933ff' },
-  { num: 5, color: '#ff6600' },
-  { num: 6, color: '#00cc44' },
-  { num: 7, color: '#880000' },
-  { num: 8, color: '#171717', stripe: true },
-  { num: 9, color: '#ffe900', stripe: true },
-  { num: 10, color: '#0066ff', stripe: true },
-  { num: 11, color: '#ff3131', stripe: true },
-  { num: 12, color: '#9933ff', stripe: true },
-  { num: 13, color: '#ff6600', stripe: true },
-  { num: 14, color: '#00cc44', stripe: true },
-  { num: 15, color: '#880000', stripe: true },
+  // CUE BALL
+  { num: 0, color: '#ffffff', type: 'cue' },
+  
+  // 9-BALL (1-7 solids, 9 is yellow)
+  { num: 1, color: '#ffe900', type: 'solid' },
+  { num: 2, color: '#0066ff', type: 'solid' },
+  { num: 3, color: '#ff3131', type: 'solid' },
+  { num: 4, color: '#9933ff', type: 'solid' },
+  { num: 5, color: '#ff6600', type: 'solid' },
+  { num: 6, color: '#00cc44', type: 'solid' },
+  { num: 7, color: '#880000', type: 'solid' },
+  
+  // 8-BALL
+  { num: 8, color: '#171717', type: 'eightball' },
+  
+  // 8-BALL STRIPES (9-15, with same colors as 1-7)
+  { num: 9, color: '#ffe900', type: 'stripe' },
+  { num: 10, color: '#0066ff', type: 'stripe' },
+  { num: 11, color: '#ff3131', type: 'stripe' },
+  { num: 12, color: '#9933ff', type: 'stripe' },
+  { num: 13, color: '#ff6600', type: 'stripe' },
+  { num: 14, color: '#00cc44', type: 'stripe' },
+  { num: 15, color: '#880000', type: 'stripe' },
 ];
+
+// Quick lookup: ball number to config
+const BALL_BY_NUM = Object.fromEntries(BALL_CONFIG.map(b => [b.num, b]));
 
 let balls = [];
 let currentGameMode = '9ball';
 let cuePlacementOwner = null;
-let eightBallAssignments = {}; // { [playerId]: 'solids' | 'stripes' }
 let shotShooterId = null;
 let shotShooterName = null;
 let shotFirstContact = null;
@@ -136,10 +145,27 @@ function resetGameState(mode = '9ball', playerIds = []) {
 }
 
 function isBallSolidOrStripe(ballNum) {
-  if (ballNum === 0 || ballNum === 8) return null;
-  if (ballNum >= 1 && ballNum <= 7) return 'solid';
-  if (ballNum >= 9 && ballNum <= 15) return 'stripe';
-  return null;
+  const ballCfg = BALL_BY_NUM[ballNum];
+  if (!ballCfg) return null;
+  if (ballCfg.type === 'solid') return 'solid';
+  if (ballCfg.type === 'stripe') return 'stripe';
+  return null; // cue, eightball, or unknown
+}
+
+function isSolidBall(ballNum) {
+  return BALL_BY_NUM[ballNum]?.type === 'solid';
+}
+
+function isStripeBall(ballNum) {
+  return BALL_BY_NUM[ballNum]?.type === 'stripe';
+}
+
+function isEightBall(ballNum) {
+  return ballNum === 8;
+}
+
+function isCueBall(ballNum) {
+  return ballNum === 0;
 }
 
 function assignPlayerOwnership8Ball(ballNum, playerId) {
@@ -152,68 +178,79 @@ function assignPlayerOwnership8Ball(ballNum, playerId) {
   console.log(`[GameRules] Player ${playerId} assigned: ${ownership}`);
 }
 
-function handleBallSunkServer(ballNum, playerId) {
-  if (!gameState) return;
-  
-  console.log(`[Debug handleBallSunkServer] Ball ${ballNum} sunk by ${playerId}, phase=${gameState.phase}, currentPlayer=${gameState.currentPlayer}, ballInHand=${gameState.ballInHandPlayer}`);
-  
-  // Track all sunk balls (both break and playing phases) for game state
-  gameState.ballsSunk.push(ballNum);
-  gameState.lastShotPocketed = true;
-  console.log(`[Debug] ballsSunk is now ${gameState.ballsSunk.length} balls: ${gameState.ballsSunk}`);
-  
-  // Only process game rules during playing phase (not break)
-  if (gameState.phase !== 'playing') {
-    console.log(`[Debug] Ball ${ballNum} sunk during ${gameState.phase} phase - tracked but rules not applied`);
+function trackBallSunk(ballNum) {
+  if (!gameState.ballsSunk.includes(ballNum)) {
+    gameState.ballsSunk.push(ballNum);
+    gameState.lastShotPocketed = true;
+  }
+}
+
+function handleNineBallSunk(ballNum, playerId) {
+  // 9-ball specific logic
+  if (ballNum >= 1 && ballNum <= 9) {
+    if (ballNum === gameState.nextRequired) {
+      gameState.nextRequired = Math.min(10, gameState.nextRequired + 1);
+    }
+    
+    // Win/Loss condition for 9-ball
+    if (ballNum === 9) {
+      if (gameState.nextRequired === 10) {
+        endGameWonServer(playerId); // Won - sank 9 when it was required
+      } else {
+        endGameLostServer(playerId); // Lost - sank 9 out of order
+      }
+    }
+  }
+}
+
+function handleEightBallSunk(ballNum, playerId) {
+  // 8-ball specific logic
+  if (isEightBall(ballNum)) {
+    if (gameState.solidsSunk.length === 7 && gameState.stripesSunk.length === 7) {
+      endGameWonServer(gameState.currentPlayer); // Won - cleared all, then 8-ball
+    } else {
+      endGameLostServer(gameState.currentPlayer); // Lost - 8-ball too early
+    }
     return;
   }
   
-  if (gameState.mode === '9ball') {
-    if (ballNum >= 1 && ballNum <= 9) {
-      if (ballNum === gameState.nextRequired) {
-        gameState.nextRequired = Math.min(10, gameState.nextRequired + 1);
-      }
-      // Win/Loss condition for 9-ball
-      if (ballNum === 9) {
-        if (gameState.nextRequired === 10) {
-          // 9-ball was the nextRequired ball - WIN
-          endGameWonServer(playerId);
-        } else {
-          // 9-ball pocketed out of order - LOSS
-          endGameLostServer(playerId);
-        }
-        return;
-      }
-    }
-  } else if (gameState.mode === '8ball') {
-    // During playing phase, track ball ownership if not yet assigned
-    if (!gameState.playerOwnership[gameState.currentPlayer] && ballNum !== 8) {
-      const ownership = isBallSolidOrStripe(ballNum);
+  // Track ownership on first ball pocketed in playing phase
+  if (!gameState.playerOwnership[gameState.currentPlayer]) {
+    const ownership = isBallSolidOrStripe(ballNum);
+    if (ownership) {
       gameState.playerOwnership[gameState.currentPlayer] = ownership;
       console.log(`[8ball] Assigned ${ownership} to ${gameState.currentPlayer}`);
     }
-    
-    // Track sunk balls by type
-    const ownership = isBallSolidOrStripe(ballNum);
-    if (ownership === 'solid' && !gameState.solidsSunk.includes(ballNum)) {
-      gameState.solidsSunk.push(ballNum);
-    } else if (ownership === 'stripe' && !gameState.stripesSunk.includes(ballNum)) {
-      gameState.stripesSunk.push(ballNum);
-    }
-    
-    console.log(`[8ball] Solids sunk: ${gameState.solidsSunk.length}/7, Stripes sunk: ${gameState.stripesSunk.length}/7`);
-    
-    // Check if 8 is sunk
-    if (ballNum === 8) {
-      // Check if all 7 solids and 7 stripes were sunk before the 8
-      if (gameState.solidsSunk.length === 7 && gameState.stripesSunk.length === 7) {
-        endGameWonServer(gameState.currentPlayer);
-      } else {
-        // Sank 8-ball too early = loss
-        endGameLostServer(gameState.currentPlayer);
-      }
-      return;
-    }
+  }
+  
+  // Track sunk solids and stripes
+  if (isSolidBall(ballNum) && !gameState.solidsSunk.includes(ballNum)) {
+    gameState.solidsSunk.push(ballNum);
+  } else if (isStripeBall(ballNum) && !gameState.stripesSunk.includes(ballNum)) {
+    gameState.stripesSunk.push(ballNum);
+  }
+  
+  console.log(`[8ball] Solids: ${gameState.solidsSunk.length}/7, Stripes: ${gameState.stripesSunk.length}/7`);
+}
+
+function handleBallSunkServer(ballNum, playerId) {
+  if (!gameState || !ballNum) return;
+  
+  console.log(`[GameRules] Ball ${ballNum} sunk by ${playerId}, phase=${gameState.phase}, player=${gameState.currentPlayer}`);
+  
+  trackBallSunk(ballNum);
+  
+  // Only apply game rules during playing phase
+  if (gameState.phase !== 'playing') {
+    console.log(`[Debug] Ball ${ballNum} tracked but rules only apply in playing phase`);
+    return;
+  }
+  
+  // Apply game-mode-specific rules
+  if (gameState.mode === '9ball') {
+    handleNineBallSunk(ballNum, playerId);
+  } else if (gameState.mode === '8ball') {
+    handleEightBallSunk(ballNum, playerId);
   }
 }
 
@@ -245,6 +282,127 @@ function switchTurnServer() {
   }
   
   console.log(`[GameRules] Turn switched to ${gameState.currentPlayer}`);
+}
+
+function evaluateBreakShot() {
+  const ballsPocketedDuringBreak = gameState.ballsSunk.length > 0;
+  
+  if (gameState.mode === '9ball') {
+    // Update nextRequired to first ball not pocketed
+    for (let i = 1; i <= 9; i++) {
+      if (!gameState.ballsSunk.includes(i)) {
+        gameState.nextRequired = i;
+        break;
+      }
+    }
+    console.log(`[GameRules] 9-ball break ended. Sunk: ${gameState.ballsSunk}. Next: ${gameState.nextRequired}`);
+    
+  } else if (gameState.mode === '8ball') {
+    // 8-ball: balls pocketed on break define ownership
+    console.log(`[GameRules] 8-ball break ended. Sunk: ${gameState.ballsSunk}`);
+  }
+  
+  // Determine who shoots next
+  if (!ballsPocketedDuringBreak) {
+    console.log(`[GameRules] No balls pocketed on break - switching turns`);
+    switchTurnServer();
+  } else {
+    const breaker = gameState.players.find(p => p.id === gameState.currentPlayer)?.name || 'Player';
+    console.log(`[GameRules] Balls pocketed on break - ${breaker} continues`);
+  }
+  
+  // Clear ball-in-hand after break evaluation
+  gameState.ballInHandPlayer = null;
+}
+
+function evaluateNineBallShot() {
+  const ballsPocketedThisShot = gameState.ballsSunk.length > shotBallsSunkStart;
+  
+  // Check if first contact was the correct ball
+  if (shotFirstContact !== null && shotFirstContact !== gameState.nextRequired) {
+    // Foul! Opponent gets ball in hand
+    console.log(`[GameRules] FOUL DETECTED: Hit ball ${shotFirstContact}, required ${gameState.nextRequired}`);
+    const currentIdx = gameState.players.findIndex(p => p.id === gameState.currentPlayer);
+    const opponent = gameState.players[(currentIdx + 1) % gameState.players.length];
+    
+    const toastMsg = `⚠️ Foul! Hit ${shotFirstContact}-ball instead of ${gameState.nextRequired}-ball. ${opponent.name} has ball in hand!`;
+    broadcast({ t: 'toast', message: toastMsg }, null, 'ball');
+    console.log(`[GameRules] Foul in 9-ball: ${shotShooterName} didn't hit ${gameState.nextRequired}-ball first. ${opponent.name} has ball in hand.`);
+    
+    switchTurnServer();
+    gameState.ballInHandPlayer = gameState.currentPlayer;
+    cuePlacementOwner = gameState.ballInHandPlayer;
+    broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: cuePlacementOwner }, null, 'ball');
+    return;
+  }
+  
+  // Clear ball in hand if used
+  if (gameState.ballInHandPlayer === gameState.currentPlayer && ballsPocketedThisShot) {
+    gameState.ballInHandPlayer = null;
+  }
+  
+  // If no ball pocketed, switch turns
+  if (!ballsPocketedThisShot) {
+    if (gameState.ballInHandPlayer === gameState.currentPlayer) {
+      gameState.ballInHandPlayer = null;
+    }
+    switchTurnServer();
+  } else {
+    console.log(`[GameRules] 9-ball: Valid shot with pockets - player continues turn`);
+  }
+}
+
+function evaluateEightBallShot() {
+  const ballsPocketedThisShot = gameState.ballsSunk.length > shotBallsSunkStart;
+  
+  if (!ballsPocketedThisShot) {
+    // No ball pocketed - switch turns
+    if (gameState.ballInHandPlayer === gameState.currentPlayer) {
+      gameState.ballInHandPlayer = null;
+    }
+    switchTurnServer();
+  } else {
+    // Clear ball in hand if used
+    if (gameState.ballInHandPlayer === gameState.currentPlayer) {
+      gameState.ballInHandPlayer = null;
+    }
+  }
+}
+
+function broadcastShotResults() {
+  shotShooterId = null;
+  shotShooterName = null;
+  
+  // Update cue placement mode
+  if (gameState.ballInHandPlayer !== null) {
+    cuePlacementOwner = gameState.ballInHandPlayer;
+    broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: cuePlacementOwner }, null, 'ball');
+  } else {
+    cuePlacementOwner = null;
+    broadcast({ t: 'cuePlacementMode', enabled: false }, null, 'ball');
+  }
+  
+  // Announce whose turn it is
+  const currentPlayerName = gameState.players.find(p => p.id === gameState.currentPlayer)?.name || 'Unknown';
+  const ballInHandPlayerName = gameState.ballInHandPlayer 
+    ? gameState.players.find(p => p.id === gameState.ballInHandPlayer)?.name || 'Unknown'
+    : null;
+  
+  let turnMessage = `🎯 ${currentPlayerName}'s turn`;
+  if (ballInHandPlayerName) {
+    turnMessage += ` (ball in hand)`;
+  }
+  broadcast({ t: 'toast', message: turnMessage }, null, 'ball');
+  
+  // Broadcast shot results
+  broadcast({ 
+    t: 'shotEvaluated', 
+    currentPlayer: gameState.currentPlayer,
+    currentPlayerName,
+    ballInHandPlayer: gameState.ballInHandPlayer,
+    ballInHandPlayerName,
+    nextRequired: gameState.nextRequired
+  }, null, 'ball');
 }
 
 function getGameStateDisplay() {
@@ -878,112 +1036,17 @@ setInterval(() => {
     shotEvaluated = true;
     console.log(`[Debug] SHOT EVALUATION STARTED: phase=${shotPhaseStart}, mode=${gameState.mode}`);
     
-    // Check for fouls in 9-ball (only if we were in playing phase when shot started)
-    if (gameState.mode === '9ball' && shotPhaseStart === 'playing') {
-      console.log(`[Debug] Shot evaluation: shotFirstContact=${shotFirstContact}, nextRequired=${gameState.nextRequired}, currentPlayer=${gameState.currentPlayer}`);
-      // Check if first contact was the correct ball
-      if (shotFirstContact !== null && shotFirstContact !== gameState.nextRequired) {
-        // Foul! Opponent gets ball in hand
-        console.log(`[GameRules] FOUL DETECTED: Hit ball ${shotFirstContact}, required ${gameState.nextRequired}`);
-        const currentIdx = gameState.players.findIndex(p => p.id === gameState.currentPlayer);
-        console.log(`[GameRules] Current player index: ${currentIdx}, currentPlayer ID: ${gameState.currentPlayer}`);
-        const opponentIdx = (currentIdx + 1) % gameState.players.length;
-        console.log(`[GameRules] Opponent index: ${opponentIdx}, opponent ID: ${gameState.players[opponentIdx]?.id}`);
-        const opponent = gameState.players[opponentIdx];
-        
-        const toastMsg = `⚠️ Foul! Hit ${shotFirstContact}-ball instead of ${gameState.nextRequired}-ball. ${opponent.name} has ball in hand!`;
-        broadcast({ t: 'toast', message: toastMsg }, null, 'ball');
-        console.log(`[GameRules] Foul in 9-ball: ${shotShooterName} didn't hit ${gameState.nextRequired}-ball first. ${opponent.name} has ball in hand.`);
-        
-        // Switch turn first
-        switchTurnServer();
-        console.log(`[GameRules] After switchTurnServer, currentPlayer is now: ${gameState.currentPlayer}`);
-        
-        // Then give opponent ball-in-hand (they're now the currentPlayer)
-        gameState.ballInHandPlayer = gameState.currentPlayer;
-        cuePlacementOwner = gameState.ballInHandPlayer;
-        broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: cuePlacementOwner }, null, 'ball');
-      } else {
-        // Valid shot - check if any ball was pocketed during this shot
-        const ballsPocketedThisShot = gameState.ballsSunk.length > shotBallsSunkStart;
-        console.log(`[Debug SHOT_EVAL] Valid shot - ballsSunk=${gameState.ballsSunk.length}, shotBallsSunkStart=${shotBallsSunkStart}, ballsPocketedThisShot=${ballsPocketedThisShot}, currentPlayer=${gameState.currentPlayer}, ballInHandPlayer=${gameState.ballInHandPlayer}`);
-        
-        // Clear ball in hand if the current player just took their shot with ball-in-hand and pocketed
-        if (gameState.ballInHandPlayer === gameState.currentPlayer && ballsPocketedThisShot) {
-          console.log(`[GameRules] Clearing ball-in-hand for player ${gameState.currentPlayer}`);
-          gameState.ballInHandPlayer = null;
-        }
-        
-        // If no ball was pocketed and it was a valid shot, switch turns
-        if (!ballsPocketedThisShot) {
-          console.log(`[GameRules] Valid shot with no pockets - switching turns`);
-          // If player had ball-in-hand but didn't pocket, they lose the privilege
-          if (gameState.ballInHandPlayer === gameState.currentPlayer) {
-            gameState.ballInHandPlayer = null;
-          }
-          switchTurnServer();
-        } else {
-          console.log(`[GameRules] Valid shot with pockets - player continues turn`);
-        }
-      }
-    } else if (gameState.mode === '8ball' && shotPhaseStart === 'playing') {
-      // 8-ball shot evaluation
-      console.log(`[Debug] 8-ball shot evaluation: shotFirstContact=${shotFirstContact}, currentPlayer=${gameState.currentPlayer}`);
-      const ballsPocketedThisShot = gameState.ballsSunk.length > shotBallsSunkStart;
-      
-      if (!ballsPocketedThisShot) {
-        // No ball pocketed - switch turns
-        console.log(`[GameRules] 8-ball: No pockets - switching turns`);
-        // If player had ball-in-hand but didn't pocket, they lose the privilege
-        if (gameState.ballInHandPlayer === gameState.currentPlayer) {
-          gameState.ballInHandPlayer = null;
-        }
-        switchTurnServer();
-      } else {
-        // Ball(s) pocketed - player continues turn
-        console.log(`[GameRules] 8-ball: Pockets detected - player continues turn`);
-        // Clear ball in hand if used
-        if (gameState.ballInHandPlayer === gameState.currentPlayer) {
-          console.log(`[GameRules] Clearing ball-in-hand for player ${gameState.currentPlayer}`);
-          gameState.ballInHandPlayer = null;
-        }
+    // Evaluate shot based on game mode and phase
+    if (shotPhaseStart === 'playing') {
+      if (gameState.mode === '9ball') {
+        evaluateNineBallShot();
+      } else if (gameState.mode === '8ball') {
+        evaluateEightBallShot();
       }
     }
-    // Clear shooter info after shot evaluation to prevent stray pockets from being misattributed
-    shotShooterId = null;
-    shotShooterName = null;
     
-    // After shot evaluation, sync the current game state including ball-in-hand status
-    // Always broadcast cuePlacementMode state - either enabled (for ball-in-hand) or disabled
-    if (gameState.ballInHandPlayer !== null) {
-      cuePlacementOwner = gameState.ballInHandPlayer;
-      broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: cuePlacementOwner }, null, 'ball');
-    } else {
-      cuePlacementOwner = null;
-      broadcast({ t: 'cuePlacementMode', enabled: false }, null, 'ball');
-    }
-    
-    // Broadcast game state after shot evaluation so client knows whose turn it is
-    const currentPlayerName = gameState.players.find(p => p.id === gameState.currentPlayer)?.name || 'Unknown';
-    const ballInHandPlayerName = gameState.ballInHandPlayer 
-      ? gameState.players.find(p => p.id === gameState.ballInHandPlayer)?.name || 'Unknown'
-      : null;
-    
-    // Announce whose turn it is
-    let turnMessage = `🎯 ${currentPlayerName}'s turn`;
-    if (ballInHandPlayerName) {
-      turnMessage += ` (ball in hand)`;
-    }
-    broadcast({ t: 'toast', message: turnMessage }, null, 'ball');
-    
-    broadcast({ 
-      t: 'shotEvaluated', 
-      currentPlayer: gameState.currentPlayer,
-      currentPlayerName,
-      ballInHandPlayer: gameState.ballInHandPlayer,
-      ballInHandPlayerName,
-      nextRequired: gameState.nextRequired
-    }, null, 'ball');
+    // Broadcast shot results to all players
+    broadcastShotResults();
   }
 
   // Kuub room sticks physics & block collisions
@@ -1591,47 +1654,13 @@ wss.on('connection', (ws) => {
           shotShooterName = p.name;
           shotFirstContact = null;
           shotEvaluated = false;
-          shotBallsSunkStart = gameState.ballsSunk.length; // Capture current sunk count
-          shotPhaseStart = gameState.phase; // Capture game phase at shot start
+          shotBallsSunkStart = gameState.ballsSunk.length;
+          shotPhaseStart = gameState.phase;
           
           // Transition from break to playing phase
           if (gameState.phase === 'break') {
-            // Evaluate the break shot BEFORE transitioning phase
-            const ballsPocketedDuringBreak = gameState.ballsSunk.length > 0;
-            
-            if (gameState.mode === '9ball') {
-              // Update nextRequired based on balls pocketed during break
-              // Find the first ball (1-9) that wasn't pocketed during break
-              for (let i = 1; i <= 9; i++) {
-                if (!gameState.ballsSunk.includes(i)) {
-                  gameState.nextRequired = i;
-                  break;
-                }
-              }
-              console.log(`[GameRules] Break ended. Balls sunk: ${gameState.ballsSunk}. Next required: ${gameState.nextRequired}`);
-              
-              // If no balls pocketed on break, switch to player 2
-              if (!ballsPocketedDuringBreak) {
-                console.log(`[GameRules] No balls pocketed on break - switching to player 2`);
-                switchTurnServer();
-              } else {
-                console.log(`[GameRules] Balls pocketed on break - ${gameState.players.find(p => p.id === gameState.currentPlayer)?.name} continues`);
-              }
-            } else if (gameState.mode === '8ball') {
-              // If no balls pocketed on break, switch to player 2
-              if (!ballsPocketedDuringBreak) {
-                console.log(`[GameRules] 8-ball: No balls pocketed on break - switching to player 2`);
-                switchTurnServer();
-              } else {
-                console.log(`[GameRules] 8-ball: Balls pocketed on break - ${gameState.players.find(p => p.id === gameState.currentPlayer)?.name} continues`);
-              }
-            }
-            
-            // Now transition to playing phase
+            evaluateBreakShot();
             gameState.phase = 'playing';
-            // Clear ball-in-hand privilege after break
-            gameState.ballInHandPlayer = null;
-            // Mark shot as evaluated so it won't be re-evaluated when balls stop
             shotEvaluated = true;
           }
 
