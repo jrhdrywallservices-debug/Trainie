@@ -160,9 +160,10 @@ function handleBallSunkServer(ballNum, playerId) {
     return;
   }
   
-  console.log(`[Debug handleBallSunkServer] Ball ${ballNum} sunk by ${playerId}`);
+  console.log(`[Debug handleBallSunkServer] Ball ${ballNum} sunk by ${playerId}, currentPlayer=${gameState.currentPlayer}, ballInHand=${gameState.ballInHandPlayer}`);
   gameState.ballsSunk.push(ballNum);
   gameState.lastShotPocketed = true;
+  console.log(`[Debug] ballsSunk is now ${gameState.ballsSunk.length} balls`);
   
   if (gameState.mode === '9ball') {
     if (ballNum >= 1 && ballNum <= 9) {
@@ -887,10 +888,11 @@ setInterval(() => {
       } else {
         // Valid shot - check if any ball was pocketed during this shot
         const ballsPocketedThisShot = gameState.ballsSunk.length > shotBallsSunkStart;
-        console.log(`[Debug] Shot evaluation: ballsSunk=${gameState.ballsSunk.length}, shotBallsSunkStart=${shotBallsSunkStart}, ballsPocketedThisShot=${ballsPocketedThisShot}`);
+        console.log(`[Debug SHOT_EVAL] Valid shot - ballsSunk=${gameState.ballsSunk.length}, shotBallsSunkStart=${shotBallsSunkStart}, ballsPocketedThisShot=${ballsPocketedThisShot}, currentPlayer=${gameState.currentPlayer}, ballInHandPlayer=${gameState.ballInHandPlayer}`);
         
         // Clear ball in hand if the current player just took their shot with ball-in-hand and pocketed
         if (gameState.ballInHandPlayer === gameState.currentPlayer && ballsPocketedThisShot) {
+          console.log(`[GameRules] Clearing ball-in-hand for player ${gameState.currentPlayer}`);
           gameState.ballInHandPlayer = null;
         }
         
