@@ -559,7 +559,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.358";
+const APP_VERSION = "v1.0.359";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -2786,11 +2786,9 @@ function cycleCameraMode() {
   if (cameraMode === 3) {
     document.body.classList.add('top-view');
     if (powerContainer) powerContainer.style.display = 'flex';
-    // Automatically become a player when entering top-view in ball room
-    if (currentRoom === 'ball') {
-      isPlayer = true;
-      toast('🎯 You are now Player 1/2 - Control the target ring');
-    }
+    // Automatically become a player when entering top-view
+    isPlayer = true;
+    toast('🎯 You are now Player 1/2 - Control the target ring');
   } else {
     document.body.classList.remove('top-view');
     if (powerContainer) powerContainer.style.display = 'none';
