@@ -559,7 +559,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.360";
+const APP_VERSION = "v1.0.361";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -3952,7 +3952,7 @@ function connect(name) {
             document.getElementById('startContestBtn').style.display = 'block';
             document.getElementById('resetFieldBtn').style.display = 'block';
           } else {
-            floor.material.color.setHex(0x0a0616);
+            floor.material.color.setHex(0xbb3333);
             boardMesh.visible = true;
             boardFrame.visible = true;
             pocketsGroup.visible = true;
