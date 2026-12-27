@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.329";
+    content: "v1.0.330";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -3534,20 +3534,11 @@ function setupGameModeButtons() {
       buttons.forEach(b => b.classList.remove('sel'));
       btn.classList.add('sel');
       
-      // Change game mode
-      currentGameMode = newMode;
-      console.log('[GameMode] Mode is now:', currentGameMode);
-      
-      // Send to server
+      // Send to server - let server confirm mode change
       wsSend({ t: 'setGameMode', mode: newMode });
       
-      // Reinitialize balls
-      try {
-        balls = createBalls(balls);
-        console.log('[GameMode] Reinitialized', balls.length, 'balls');
-      } catch (e) {
-        console.error('[GameMode] Ball creation failed:', e);
-      }
+      // Don't change currentGameMode here - wait for server confirmation
+      // This ensures the gameMode message handler will process correctly
     });
   });
   console.log('[GameMode] Button handlers attached');
