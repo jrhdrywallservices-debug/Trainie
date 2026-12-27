@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.325";
+    content: "v1.0.326";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -3961,6 +3961,9 @@ function connect(name) {
             balls = createBalls(balls);
             console.log('[GameMode] Reinitialized', balls.length, 'balls for', currentGameMode);
             
+            // Ensure all balls are initially visible (until server says otherwise)
+            balls.forEach(b => { b.mesh.visible = true; });
+            
             // Apply initial ball positions from server
             if (msg.balls && Array.isArray(msg.balls)) {
               msg.balls.forEach(u => {
@@ -5194,7 +5197,12 @@ function animate() {
   purple.intensity = 22 + Math.cos(now * 0.002) * 10;  // Reduced from 45
 
   if (currentRoom === 'ball') {
-    tableSpot.intensity = THREE.MathUtils.lerp(tableSpot.intensity, 55, dt * 6);  // Reduced from 90
+    // Turn off table spotlight in top view to avoid harsh center light
+    if (viewMode === 2 || cameraMode === 3) {
+      tableSpot.intensity = THREE.MathUtils.lerp(tableSpot.intensity, 0, dt * 6);
+    } else {
+      tableSpot.intensity = THREE.MathUtils.lerp(tableSpot.intensity, 55, dt * 6);  // Reduced from 90
+    }
     kuubFlood.intensity = THREE.MathUtils.lerp(kuubFlood.intensity, 0, dt * 6);
     updateBallHighlights();
   } else if (currentRoom === 'kuub') {
