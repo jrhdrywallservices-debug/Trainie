@@ -153,8 +153,14 @@ function assignPlayerOwnership8Ball(ballNum, playerId) {
 }
 
 function handleBallSunkServer(ballNum, playerId) {
-  if (!gameState || gameState.phase !== 'playing') return;
+  if (!gameState) return;
+  // Track all sunk balls during playing phase (not on break)
+  if (gameState.phase !== 'playing') {
+    console.log(`[Debug] Ball ${ballNum} sunk during ${gameState.phase} phase - not tracking`);
+    return;
+  }
   
+  console.log(`[Debug handleBallSunkServer] Ball ${ballNum} sunk by ${playerId}`);
   gameState.ballsSunk.push(ballNum);
   gameState.lastShotPocketed = true;
   
@@ -681,7 +687,10 @@ function stepBall(b, events) {
         // Track ball sinking for game rules
         // Use shotShooterId to determine who sunk this ball (don't rely on b.lastShooterId which may have been cleared)
         if (shotShooterId) {
+          console.log(`[Debug POCKET] Ball ${b.num} sunk by shooter=${shotShooterId}, current=${gameState.currentPlayer}`);
           handleBallSunkServer(b.num, shotShooterId);
+        } else {
+          console.log(`[Debug POCKET] Ball ${b.num} sunk but shotShooterId is null!`);
         }
         broadcast({ t: 'toast', message: `🎱 ${shooter} pocketed the ${b.num}-ball!` }, null, 'ball');
       }
