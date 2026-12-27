@@ -559,7 +559,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.352";
+const APP_VERSION = "v1.0.353";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -1946,12 +1946,29 @@ document.addEventListener('DOMContentLoaded', () => {
       e.target.style.boxShadow = '';
     });
   }
+  if (powerContainer) {
+    powerContainer.addEventListener('touchstart', e => {
+      e.stopPropagation();
+    }, { passive: true });
+    powerContainer.addEventListener('touchmove', e => {
+      e.stopPropagation();
+    }, { passive: true });
+    powerContainer.addEventListener('touchend', e => {
+      e.stopPropagation();
+    }, { passive: true });
+  }
   if (shootBtn) {
     shootBtn.addEventListener('touchstart', e => {
       e.preventDefault();
       e.stopPropagation();
       tryKick();
     }, { passive: false });
+    shootBtn.addEventListener('touchmove', e => {
+      e.stopPropagation();
+    }, { passive: true });
+    shootBtn.addEventListener('touchend', e => {
+      e.stopPropagation();
+    }, { passive: true });
   }
 });
 
