@@ -404,7 +404,7 @@
 <div id="hud">
   <span id="brush"></span> <span id="paintState">Connected</span>
 </div>
-<div id="gameHud" style="position:fixed; top:120px; left:12px; z-index:5; font-size:12px; line-height:1.6; color:#39ff14; background:rgba(10,5,20,0.95); padding:12px 14px; border-radius:8px; border:2px solid #39ff1455; display:none; max-width:180px; white-space:pre-line;">Game info</div>
+<div id="gameHud" style="position:fixed; top:120px; left:12px; z-index:5; font-size:12px; line-height:1.6; color:#39ff14; background:rgba(10,5,20,0.95); padding:12px 14px; border-radius:8px; border:2px solid #39ff1455; display:none; max-width:180px; white-space:pre-line; visibility:hidden; pointer-events:none;">Game info</div>
 <div id="status"></div>
 <div id="fpsMeter"></div>
 <div id="controlPanel">
@@ -559,7 +559,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.369";
+const APP_VERSION = "v1.0.370";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -5238,13 +5238,8 @@ function updateGameHud() {
   const gameHud = document.getElementById('gameHud');
   if (!gameHud) return;
   
-  if (!gameState || gameState.phase === 'waiting') {
-    gameHud.style.display = 'none';
-    return;
-  }
-  
-  gameHud.style.display = currentRoom === 'ball' ? 'block' : 'none';
-  gameHud.textContent = getGameStateDisplay();
+  // Hide game HUD completely - not needed for gameplay
+  gameHud.style.display = 'none';
 }
 
 function animate() {
