@@ -559,7 +559,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.363";
+const APP_VERSION = "v1.0.364";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -2786,14 +2786,9 @@ function cycleCameraMode() {
   if (cameraMode === 3) {
     document.body.classList.add('top-view');
     if (powerContainer) powerContainer.style.display = 'flex';
-    // Automatically become a player when entering top-view
-    isPlayer = true;
-    toast('🎯 You are now Player 1/2 - Control the target ring');
   } else {
     document.body.classList.remove('top-view');
     if (powerContainer) powerContainer.style.display = 'none';
-    // Revert to spectator when leaving top-view
-    isPlayer = false;
   }
   document.activeElement?.blur();
   renderer.domElement?.focus();
@@ -3059,8 +3054,8 @@ renderer.domElement.addEventListener('touchstart', e => {
   if (!e.touches || !e.touches[0]) return;
   const touch = e.touches[0];
   
-  // Handle top view movement and placement (players only)
-  if ((viewMode === 2 || cameraMode === 3) && joined && currentRoom === 'ball' && isPlayer) {
+  // Handle top view movement and placement
+  if ((viewMode === 2 || cameraMode === 3) && joined) {
     e.preventDefault();
     updateTopViewTargetFromScreen(touch.clientX, touch.clientY);
   }
@@ -3070,8 +3065,8 @@ renderer.domElement.addEventListener('touchmove', e => {
   if (!e.touches || !e.touches[0]) return;
   const touch = e.touches[0];
   
-  // Handle top view target ring dragging (players only)
-  if ((viewMode === 2 || cameraMode === 3) && joined && currentRoom === 'ball' && isPlayer) {
+  // Handle top view target ring dragging
+  if ((viewMode === 2 || cameraMode === 3) && joined) {
     e.preventDefault();
     updateTopViewTargetFromScreen(touch.clientX, touch.clientY);
   }
@@ -3087,7 +3082,7 @@ renderer.domElement.addEventListener('touchend', e => {
 }, { passive: true });
 
 renderer.domElement.addEventListener('mousedown', e => {
-  if ((viewMode === 2 || cameraMode === 3) && joined && currentRoom === 'ball' && isPlayer) updateTopViewTargetFromScreen(e.clientX, e.clientY);
+  if ((viewMode === 2 || cameraMode === 3) && joined) updateTopViewTargetFromScreen(e.clientX, e.clientY);
 });
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 renderer.domElement.addEventListener('mousedown', e => {
@@ -3413,7 +3408,7 @@ function setupTouch() {
     if (!joined || !paintPanel.hidden) return;
     e.preventDefault();
     for (const t of e.changedTouches) {
-      if ((viewMode === 2 || cameraMode === 3) && currentRoom === 'ball' && isPlayer) {
+      if (viewMode === 2 || cameraMode === 3) {
         roles.set(t.identifier, { role: 'targetDrag' });
         isDraggingTarget = true;
         updateTopViewTargetFromScreen(t.clientX, t.clientY);
@@ -3702,7 +3697,6 @@ addEventListener('pointerup', () => { edPainting = false; edDragging = false; ed
 let ws = null;
 let joined = false;
 let myId = null;
-let isPlayer = false; // Can control target ring and shoot in ball room
 const pendingSegs = [];
 
 // Network message throttling to reduce bandwidth
