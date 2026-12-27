@@ -1206,8 +1206,8 @@ wss.on('connection', (ws) => {
       };
       players.set(id, player);
       
-      // Initialize game state for ball room
-      if (roomName === 'ball') {
+      // Initialize game state for ball room (only if game hasn't started)
+      if (roomName === 'ball' && gameState.phase === 'waiting') {
         const ballRoomPlayers = [...players.values()].filter(p => p.room === 'ball').map(p => p.id);
         resetGameState(currentGameMode, ballRoomPlayers);
       }
