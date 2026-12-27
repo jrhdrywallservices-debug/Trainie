@@ -470,7 +470,7 @@
   <button id="eraseBoardBtn" class="ed-btn" style="background:#ff3131; border-color:#ff3131; color:#fff; font-weight:bold; margin-top:8px; width:100%; cursor:pointer;">🧹 Erase Board</button>
 </section>
 <div id="joy" class="touch-ui"><div id="joyKnob"></div></div>
-<button id="kickBtn" class="touch-ui">SHOOT</button>
+<button id="kickBtn" class="touch-ui">KICK</button>
 <button id="jumpBtn" class="touch-ui">JUMP</button>
 <button id="chatBtn" class="touch-ui" title="Chat">💬</button>
 
@@ -559,7 +559,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.348";
+const APP_VERSION = "v1.0.349";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -1919,8 +1919,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Setup power slider with shoot button
+  // Setup power slider with shoot button (pool mode only)
   const powerSlider = document.getElementById('cuePowerSlider');
+  const powerContainer = document.getElementById('cuePowerContainer');
   const shootBtn = document.getElementById('cuePowerShootBtn');
   if (powerSlider) {
     powerSlider.addEventListener('input', e => {
@@ -2749,10 +2750,13 @@ function cycleCameraMode() {
     camBtn.blur();
   }
   // Toggle top-view class for overhead/pro view mode
+  const powerContainer = document.getElementById('cuePowerContainer');
   if (cameraMode === 3) {
     document.body.classList.add('top-view');
+    if (powerContainer) powerContainer.style.display = 'flex';
   } else {
     document.body.classList.remove('top-view');
+    if (powerContainer) powerContainer.style.display = 'none';
   }
   document.activeElement?.blur();
   renderer.domElement?.focus();
