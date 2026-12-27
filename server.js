@@ -1520,6 +1520,8 @@ wss.on('connection', (ws) => {
           // Transition from break to playing phase
           if (gameState.phase === 'break') {
             gameState.phase = 'playing';
+            // Break is over, clear ball-in-hand privilege for breaker
+            gameState.ballInHandPlayer = null;
           }
 
           broadcast({ t: 'balls', b: [{ i: cueBall.i, pos: cueBall.pos, vel: cueBall.vel }] }, null, 'ball');
