@@ -916,6 +916,12 @@ setInterval(() => {
     // Clear shooter info after shot evaluation to prevent stray pockets from being misattributed
     shotShooterId = null;
     shotShooterName = null;
+    
+    // After shot evaluation, sync the current game state including ball-in-hand status
+    cuePlacementOwner = gameState.ballInHandPlayer || null;
+    if (cuePlacementOwner === null) {
+      broadcast({ t: 'cuePlacementMode', enabled: false }, null, 'ball');
+    }
   }
 
   // Kuub room sticks physics & block collisions
