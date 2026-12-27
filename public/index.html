@@ -45,38 +45,51 @@
   #overlay button:hover { background: #ff5db1; }
   #overlay .hint { color: #8d86b8; font-size: 14px; max-width: 420px; text-align: center; line-height: 1.6; }
   #hud {
-    position: fixed; left: 8px; bottom: 8px; z-index: 5; font-size: 11px; line-height: 1.5;
-    color: #b9b3e0; background: #0a0514cc; padding: 6px 8px; border-radius: 6px;
-    border: 1px solid #2c1850; display: none;
+    position: fixed; left: 12px; top: 12px; z-index: 5; font-size: 12px; line-height: 1.6;
+    color: #b9b3e0; background: rgba(10, 5, 20, 0.95); padding: 12px 14px; border-radius: 8px;
+    border: 1px solid #2c1850; display: none; max-width: 180px;
   }
   #hud b { color: #00f0ff; }
-  #brush { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
-  #status { position: fixed; bottom: 8px; right: 8px; z-index: 5; font-size: 11px; color: #8d86b8; display: none; }
+  #brush { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; }
+  #status { position: fixed; bottom: 14px; left: 12px; z-index: 5; font-size: 12px; color: #8d86b8; display: none; }
   #fpsMeter {
-    position: fixed; bottom: 8px; right: 48px; z-index: 5; font-size: 10px;
-    font-weight: bold; color: #39ff14; display: none; background: rgba(10,5,20,0.8);
-    padding: 3px 6px; border-radius: 4px; border: 1px solid #39ff1488;
+    position: fixed; top: 12px; right: 62px; z-index: 5; font-size: 12px;
+    font-weight: bold; color: #39ff14; display: none; background: rgba(10,5,20,0.95);
+    padding: 6px 10px; border-radius: 6px; border: 1px solid #39ff1488;
     text-shadow: 0 0 6px #39ff14; pointer-events: none;
   }
+  #controlPanel {
+    position: fixed; right: 12px; top: 12px; z-index: 5; display: none;
+    background: rgba(10, 5, 20, 0.95); border: 1px solid #3a2a5a; border-radius: 8px;
+    padding: 8px; gap: 6px; flex-direction: column;
+  }
+  #controlPanel.shown {
+    display: flex;
+  }
   #musicBtn {
-    position: fixed; left: 8px; top: 12px; z-index: 5; display: none;
-    width: 32px; height: 32px; border-radius: 50%; border: 1px solid #b026ff;
-    background: #b026ff22; font-size: 14px; cursor: pointer; touch-action: none;
+    width: 44px; height: 44px; border-radius: 6px; border: 1px solid #b026ff;
+    background: #b026ff33; font-size: 20px; cursor: pointer; touch-action: none;
+    display: flex; align-items: center; justify-content: center; transition: all 0.2s;
   }
+  #musicBtn:hover { background: #b026ff55; transform: scale(1.05); }
   #micBtn {
-    position: fixed; left: 8px; top: 50px; z-index: 5; display: none;
-    width: 32px; height: 32px; border-radius: 50%; border: 1px solid #39ff14;
-    background: #39ff1422; font-size: 14px; cursor: pointer; touch-action: none;
-    color: #39ff14;
+    width: 44px; height: 44px; border-radius: 6px; border: 1px solid #39ff14;
+    background: #39ff1433; font-size: 20px; cursor: pointer; touch-action: none;
+    color: #39ff14; display: flex; align-items: center; justify-content: center; transition: all 0.2s;
   }
+  #micBtn:hover { background: #39ff1455; transform: scale(1.05); }
   #micBtn.muted {
-    border-color: #ff3131; background: #ff313122; color: #ff3131;
+    border-color: #ff3131; background: #ff313133; color: #ff3131;
+  }
+  #micBtn.muted:hover {
+    background: #ff313155; transform: scale(1.05);
   }
   #exitBtn {
-    position: fixed; right: 8px; top: 12px; z-index: 5; display: none;
-    width: 32px; height: 32px; border-radius: 50%; border: 1px solid #ff3131;
-    background: #ff313122; font-size: 14px; cursor: pointer; touch-action: none;
+    width: 44px; height: 44px; border-radius: 6px; border: 1px solid #ff3131;
+    background: #ff313133; font-size: 20px; cursor: pointer; touch-action: none;
+    display: flex; align-items: center; justify-content: center; transition: all 0.2s;
   }
+  #exitBtn:hover { background: #ff313155; transform: scale(1.05); }
   #camBtn {
     display: none !important;
   }
@@ -403,9 +416,12 @@
   <span id="brush"></span> <span id="paintState">Connected</span>
 </div>
 <div id="status"></div>
-<button id="musicBtn" title="Toggle music">🔊</button>
-<button id="micBtn" class="muted" title="Toggle mic (V)">🔇</button>
-<button id="exitBtn" title="Exit room">🚪</button>
+<div id="fpsMeter"></div>
+<div id="controlPanel">
+  <button id="musicBtn" title="Toggle music">🔊</button>
+  <button id="micBtn" class="muted" title="Toggle mic (V)">🎤</button>
+  <button id="exitBtn" title="Exit room">🚪</button>
+</div>
 <button id="camBtn" title="Camera Options (C)">📷</button>
 <div id="mirrorHint">Press <b>E</b> to use the mirror</div>
 <button id="mirrorBtn" class="touch-ui" title="Use mirror" hidden>🪞</button>
@@ -554,7 +570,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.342";
+const APP_VERSION = "v1.0.343";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -3876,9 +3892,12 @@ function connect(name) {
           scene.remove(splashAvatar.group);
           splashAvatar = null;
         }
-        for (const id of ['hud', 'status', 'crosshair', 'micBtn', 'exitBtn', 'camBtn']) {
+        for (const id of ['hud', 'status', 'crosshair', 'controlPanel', 'camBtn']) {
           const el = document.getElementById(id);
-          if (el) el.style.display = 'block';
+          if (el) {
+            el.style.display = id === 'controlPanel' ? 'flex' : 'block';
+            if (id === 'controlPanel') el.classList.add('shown');
+          }
         }
         const kickBtn = document.getElementById('kickBtn');
         if (kickBtn) kickBtn.style.display = 'block';
@@ -3953,8 +3972,10 @@ function connect(name) {
             });
           }
 
-          // Music disabled
-          document.getElementById('musicBtn').style.display = 'none';
+          // Music disabled (disable in UI but keep visible)
+          document.getElementById('musicBtn').disabled = true;
+          document.getElementById('musicBtn').style.opacity = '0.5';
+          document.getElementById('musicBtn').title = 'Music disabled in this room';
           
           // Enable cue ball placement mode if indicated
           cuePlacementMode = msg.cuePlacementMode !== false;
