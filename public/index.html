@@ -45,37 +45,37 @@
   #overlay button:hover { background: #ff5db1; }
   #overlay .hint { color: #8d86b8; font-size: 14px; max-width: 420px; text-align: center; line-height: 1.6; }
   #hud {
-    position: fixed; left: 12px; bottom: 12px; z-index: 5; font-size: 13px; line-height: 1.7;
-    color: #b9b3e0; background: #0a0514cc; padding: 10px 14px; border-radius: 8px;
+    position: fixed; left: 8px; bottom: 8px; z-index: 5; font-size: 11px; line-height: 1.5;
+    color: #b9b3e0; background: #0a0514cc; padding: 6px 8px; border-radius: 6px;
     border: 1px solid #2c1850; display: none;
   }
   #hud b { color: #00f0ff; }
-  #brush { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; }
-  #status { position: fixed; top: 12px; right: 14px; z-index: 5; font-size: 13px; color: #8d86b8; display: none; }
+  #brush { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
+  #status { position: fixed; bottom: 8px; right: 8px; z-index: 5; font-size: 11px; color: #8d86b8; display: none; }
   #fpsMeter {
-    position: fixed; top: 12px; right: 140px; z-index: 5; font-size: 12px;
+    position: fixed; bottom: 8px; right: 48px; z-index: 5; font-size: 10px;
     font-weight: bold; color: #39ff14; display: none; background: rgba(10,5,20,0.8);
-    padding: 3px 8px; border-radius: 4px; border: 1px solid #39ff1488;
+    padding: 3px 6px; border-radius: 4px; border: 1px solid #39ff1488;
     text-shadow: 0 0 6px #39ff14; pointer-events: none;
   }
   #musicBtn {
-    position: fixed; top: 34px; right: 14px; z-index: 5; display: none;
-    width: 40px; height: 40px; border-radius: 50%; border: 1px solid #b026ff;
-    background: #b026ff22; font-size: 18px; cursor: pointer; touch-action: none;
+    position: fixed; left: 8px; top: 12px; z-index: 5; display: none;
+    width: 32px; height: 32px; border-radius: 50%; border: 1px solid #b026ff;
+    background: #b026ff22; font-size: 14px; cursor: pointer; touch-action: none;
   }
   #micBtn {
-    position: fixed; top: 84px; right: 14px; z-index: 5; display: none;
-    width: 40px; height: 40px; border-radius: 50%; border: 1px solid #39ff14;
-    background: #39ff1422; font-size: 18px; cursor: pointer; touch-action: none;
+    position: fixed; left: 8px; top: 50px; z-index: 5; display: none;
+    width: 32px; height: 32px; border-radius: 50%; border: 1px solid #39ff14;
+    background: #39ff1422; font-size: 14px; cursor: pointer; touch-action: none;
     color: #39ff14;
   }
   #micBtn.muted {
     border-color: #ff3131; background: #ff313122; color: #ff3131;
   }
   #exitBtn {
-    position: fixed; top: 134px; right: 14px; z-index: 5; display: none;
-    width: 40px; height: 40px; border-radius: 50%; border: 1px solid #ff3131;
-    background: #ff313122; font-size: 18px; cursor: pointer; touch-action: none;
+    position: fixed; right: 8px; top: 12px; z-index: 5; display: none;
+    width: 32px; height: 32px; border-radius: 50%; border: 1px solid #ff3131;
+    background: #ff313122; font-size: 14px; cursor: pointer; touch-action: none;
   }
   #camBtn {
     display: none !important;
@@ -554,7 +554,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.340";
+const APP_VERSION = "v1.0.341";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -604,14 +604,15 @@ let topViewTargetZ = 0;
 
 function getTopViewHeight() {
   const aspect = camera.aspect || (window.innerWidth / window.innerHeight);
-  const halfD = ROOM.halfD + 1.5; // 17.5m (fits 35m total length including pockets/walls)
-  const halfW = ROOM.halfW + 1.5; // 11.5m (fits 23m total width)
+  // Focus on billiard table area only (9.4m x 4.7m)
+  const tableHalfW = 4.7;  // half-width of billiard table
+  const tableHalfD = 2.35; // half-depth of billiard table
   const fovRad = ((camera.fov || 60) * Math.PI) / 360; // half FOV in radians
 
-  const hForLength = halfD / Math.tan(fovRad);
-  const hForWidth = halfW / (aspect * Math.tan(fovRad));
+  const hForLength = tableHalfD / Math.tan(fovRad);
+  const hForWidth = tableHalfW / (aspect * Math.tan(fovRad));
 
-  return Math.max(hForLength, hForWidth, 28.0); // Dynamic height auto-fit!
+  return Math.max(hForLength, hForWidth) * 1.1; // 1.1 factor for slight margin
 }
 
 function cycleViewMode() {
@@ -870,6 +871,13 @@ POCKET_POSITIONS.forEach(p => {
   rim.position.set(p.x, 0.03, p.z);
 
   pocketsGroup.add(hole, rim);
+
+  // Add spotlight on each pocket
+  const pocketSpot = new THREE.SpotLight(0x39ff14, 25, 3, Math.PI / 4, 0.5, 2);
+  pocketSpot.position.set(p.x, 2.5, p.z);
+  pocketSpot.target.position.set(p.x, 0, p.z);
+  scene.add(pocketSpot);
+  scene.add(pocketSpot.target);
 });
 scene.add(pocketsGroup);
 
