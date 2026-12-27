@@ -559,7 +559,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.392";
+const APP_VERSION = "v1.0.393";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -2984,6 +2984,12 @@ addEventListener('keydown', e => {
 
   if (e.code === 'KeyM') toggleMusic();
   if (e.code === 'KeyV') { toggleMic(); return; }
+  
+  if (e.code === 'KeyD') { 
+    const gameHud = document.getElementById('gameHud');
+    gameHud.style.visibility = gameHud.style.visibility === 'hidden' ? 'visible' : 'hidden';
+    return;
+  }
 
   if (e.code === 'KeyT') {
     openChatInput();
@@ -4465,6 +4471,20 @@ function connect(name) {
             title.textContent = `💔 ${msg.loserName} LOST! (8-Ball too early)`;
           }
           overlay.style.display = 'flex';
+        }
+        break;
+      }
+      case 'shotEvaluated': {
+        const gameHud = document.getElementById('gameHud');
+        if (gameHud) {
+          const ballsText = gameState.ballsSunk && gameState.ballsSunk.length > 0 ? gameState.ballsSunk.join(', ') : 'none';
+          gameHud.textContent = 
+            `📊 GAME STATE\n` +
+            `Current: ${msg.currentPlayerName}\n` +
+            `Next: ${msg.nextRequired}-ball\n` +
+            `Sunk: [${ballsText}]\n` +
+            `Ball in Hand: ${msg.ballInHandPlayerName || 'none'}\n` +
+            `\n📢 Press D to toggle`;
         }
         break;
       }
