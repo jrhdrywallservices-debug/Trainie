@@ -110,22 +110,54 @@
   body.touch #toast { top: 14px; }
   body.joined .touch-ui { display: block; }
   
+  /* Dashboard panel shown state */
+  #dashboardPanel.shown {
+    display: flex !important;
+  }
+  
   /* Hide joystick in top/overhead view (pro view) for cleaner interface */
-  body.joined.top-view #joy { display: none !important; }
+  body.joined.top-view #dashboardPanel { display: none !important; }
+  body.joined.top-view #joy { display: block !important; }
   body.joined.top-view #swapControlsBtn { display: none !important; }
   body.joined.top-view #mirrorHint { display: none !important; }
   
-  /* Move action buttons well below the table in top view to avoid encroaching */
-  body.joined.top-view #kickBtn { bottom: 220px; }
-  body.joined.top-view #jumpBtn { bottom: 220px; }
-  body.joined.top-view #cuePlacementBtn { bottom: 220px; }
-  body.joined.top-view #grabBtn { bottom: 220px; }
-  body.joined.top-view #mirrorBtn { bottom: 220px; }
+  /* Bottom Dashboard Panel - consolidates all controls */
+  #dashboardPanel {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
+    background: linear-gradient(to top, rgba(10, 5, 20, 0.98), rgba(10, 5, 20, 0.85));
+    border-top: 1px solid #3a2a5a; padding: 12px; display: none;
+    touch-action: none; gap: 12px; justify-content: center; align-items: flex-end; flex-wrap: wrap;
+  }
   
+  /* Elements in dashboard */
+  #dashboardPanel > * {
+    position: static !important;
+    margin: 0 !important;
+  }
+  #dashboardPanel #joy {
+    width: 80px; height: 80px; border-radius: 50%; border: 2px solid #00f0ff55; background: #0a051455;
+  }
+  #dashboardPanel #joyKnob {
+    position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px;
+    border-radius: 50%; background: #00f0ff2e; border: 2px solid #00f0ff;
+    box-shadow: 0 0 10px #00f0ff88; pointer-events: none;
+  }
+  #dashboardPanel button {
+    width: 48px; height: 48px;
+  }
+  
+  #dashboardPanel #kickBtn,
+  #dashboardPanel #jumpBtn,
+  #dashboardPanel #cuePlacementBtn,
+  #dashboardPanel #grabBtn {
+    position: static; width: 48px; height: 48px; margin: 0;
+  }
+  
+  /* Legacy separate UI - hide when dashboard is shown */
   #joy {
     position: fixed; left: 48px; bottom: 20px; width: 92px; height: 92px;
     border-radius: 50%; border: 2px solid #00f0ff55; background: #0a051455;
-    z-index: 5; touch-action: none;
+    z-index: 5; touch-action: none; display: flex;
   }
   body.swap-touch #joy { left: auto; right: 48px; }
 
@@ -572,7 +604,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.345";
+const APP_VERSION = "v1.0.346";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -3903,6 +3935,24 @@ function connect(name) {
         }
         const kickBtn = document.getElementById('kickBtn');
         if (kickBtn) kickBtn.style.display = 'block';
+        
+        // Show dashboard panel on mobile - move joy element into it
+        const dashPanel = document.getElementById('dashboardPanel');
+        if (dashPanel && window.innerWidth <= 1024) {
+          dashPanel.classList.add('shown');
+          // Move the actual joystick element into the dashboard
+          const joyEl = document.getElementById('joy');
+          if (joyEl) {
+            dashPanel.insertBefore(joyEl, dashPanel.firstChild);
+            joyEl.style.position = 'static';
+            joyEl.style.width = '80px';
+            joyEl.style.height = '80px';
+            joyEl.style.margin = '0';
+            joyEl.style.left = 'auto';
+            joyEl.style.bottom = 'auto';
+            joyEl.style.right = 'auto';
+          }
+        }
 
         try {
           myId = msg.id;
@@ -5532,5 +5582,20 @@ function animate() {
 }
 animate();
 </script>
+
+<!-- Bottom Dashboard Panel - consolidates all controls -->
+<div id="dashboardPanel" class="touch-ui">
+  <!-- Buttons - joystick is repositioned here via CSS -->
+  <button id="kickBtn" style="position:static; width:48px; height:48px;">SHOOT</button>
+  <button id="jumpBtn" style="position:static; width:48px; height:48px;">JUMP</button>
+  <button id="cuePlacementBtn" style="position:static; width:48px; height:48px;" title="Cue placement">⚪</button>
+  <button id="grabBtn" style="position:static; width:48px; height:48px; display:none;">TOSS</button>
+  
+  <!-- Control Buttons -->
+  <button id="musicBtn" style="position:static; width:48px; height:48px;" title="Toggle music">🔊</button>
+  <button id="micBtn" style="position:static; width:48px; height:48px;" title="Toggle mic">🎤</button>
+  <button id="exitBtn" style="position:static; width:48px; height:48px;" title="Exit room">🚪</button>
+</div>
+
 </body>
 </html>
