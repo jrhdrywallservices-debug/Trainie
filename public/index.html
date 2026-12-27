@@ -559,7 +559,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.368";
+const APP_VERSION = "v1.0.369";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -5640,28 +5640,31 @@ function animate() {
     const targetZ = targetCircleMesh.position.z;
     const currentRadius = baseRadius;
 
-    for (const mesh of kuubMeshes.values()) {
-      if (mesh.visible && mesh.userData && mesh.userData.capMat) {
-        const dx = mesh.position.x - targetX;
-        const dz = mesh.position.z - targetZ;
-        const distToTarget = Math.hypot(dx, dz);
-        if (distToTarget < currentRadius + 0.35) {
-          mesh.userData.capMat.emissiveIntensity = 2.2;
-          if (mesh.userData.pupils) {
-            const jitterX = (Math.random() - 0.5) * 0.008;
-            const jitterY = (Math.random() - 0.5) * 0.008;
-            mesh.userData.pupils.forEach(pupil => {
-              pupil.scale.setScalar(3.2); // Tripled pupil size!
-              pupil.position.set(jitterX, jitterY, 0.002);
-            });
-          }
-        } else {
-          mesh.userData.capMat.emissiveIntensity = 0.4;
-          if (mesh.userData.pupils) {
-            mesh.userData.pupils.forEach(pupil => {
-              pupil.scale.setScalar(1.0); // Reset normal pupil size
-              pupil.position.set(0, 0, 0.002);
-            });
+    // Only update kuub meshes every 2 frames to reduce lag
+    if (Math.floor(now / 16.67) % 2 === 0) {
+      for (const mesh of kuubMeshes.values()) {
+        if (mesh.visible && mesh.userData && mesh.userData.capMat) {
+          const dx = mesh.position.x - targetX;
+          const dz = mesh.position.z - targetZ;
+          const distToTarget = Math.hypot(dx, dz);
+          if (distToTarget < currentRadius + 0.35) {
+            mesh.userData.capMat.emissiveIntensity = 2.2;
+            if (mesh.userData.pupils) {
+              const jitterX = (Math.random() - 0.5) * 0.004;
+              const jitterY = (Math.random() - 0.5) * 0.004;
+              mesh.userData.pupils.forEach(pupil => {
+                pupil.scale.setScalar(2.8);
+                pupil.position.set(jitterX, jitterY, 0.002);
+              });
+            }
+          } else {
+            mesh.userData.capMat.emissiveIntensity = 0.4;
+            if (mesh.userData.pupils) {
+              mesh.userData.pupils.forEach(pupil => {
+                pupil.scale.setScalar(1.0);
+                pupil.position.set(0, 0, 0.002);
+              });
+            }
           }
         }
       }
@@ -5678,43 +5681,38 @@ function animate() {
   cyan.position.set(6, 4.4, 6);
   purple.position.set(0, 5, 0);
   
-  // Gentle subtle pulse for ambiance
-  const pulse = 1 + Math.sin(now * 0.001) * 0.08;
-  pink.intensity = 50 * pulse;
-  cyan.intensity = 50 * pulse;
-  purple.intensity = 38 + Math.sin(now * 0.0015) * 5;
-
+  // Determine target intensities based on room and view mode
+  let targetPinkIntensity = 55;
+  let targetCyanIntensity = 55;
+  let targetPurpleIntensity = 40;
+  let targetTableSpot = 0;
+  let targetKuubFlood = 0;
+  let targetAmbient = 1.9;
+  
+  if (viewMode === 2 || cameraMode === 3) {
+    targetPinkIntensity = 70;
+    targetCyanIntensity = 70;
+    targetPurpleIntensity = 55;
+    targetAmbient = 3.2;
+  }
+  
   if (currentRoom === 'ball') {
-    // Turn off table spotlight in top view to avoid harsh center light
-    if (viewMode === 2 || cameraMode === 3) {
-      tableSpot.intensity = THREE.MathUtils.lerp(tableSpot.intensity, 0, dt * 6);
-    } else {
-      tableSpot.intensity = THREE.MathUtils.lerp(tableSpot.intensity, 55, dt * 6);  // Reduced from 90
+    if (!(viewMode === 2 || cameraMode === 3)) {
+      targetTableSpot = 55;
     }
-    kuubFlood.intensity = THREE.MathUtils.lerp(kuubFlood.intensity, 0, dt * 6);
     updateBallHighlights();
   } else if (currentRoom === 'kuub') {
-    tableSpot.intensity = THREE.MathUtils.lerp(tableSpot.intensity, 0, dt * 6);
-    kuubFlood.intensity = THREE.MathUtils.lerp(kuubFlood.intensity, 70 + Math.sin(tSec * 1.5) * 20, dt * 6);
-  } else {
-    tableSpot.intensity = THREE.MathUtils.lerp(tableSpot.intensity, 0, dt * 6);
-    kuubFlood.intensity = THREE.MathUtils.lerp(kuubFlood.intensity, 0, dt * 6);
+    targetKuubFlood = 70;
   }
-
-  // Adjust lighting in Top View - no harsh white light, use ambient + colored points
-  if (viewMode === 2 || cameraMode === 3) {
-    topViewLight.intensity = THREE.MathUtils.lerp(topViewLight.intensity, 0.0, dt * 10);  // Disable harsh white light
-    ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 3.2, dt * 10);  // Boost ambient for visibility
-    pink.intensity = THREE.MathUtils.lerp(pink.intensity, 70, dt * 8);  // Boost colored lights
-    cyan.intensity = THREE.MathUtils.lerp(cyan.intensity, 70, dt * 8);
-    purple.intensity = THREE.MathUtils.lerp(purple.intensity, 55, dt * 8);
-  } else {
-    topViewLight.intensity = THREE.MathUtils.lerp(topViewLight.intensity, 0.0, dt * 10);
-    ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, 1.9, dt * 10);  // Slightly reduced from 2.2
-    pink.intensity = THREE.MathUtils.lerp(pink.intensity, 55, dt * 8);  // Normal intensity
-    cyan.intensity = THREE.MathUtils.lerp(cyan.intensity, 55, dt * 8);
-    purple.intensity = THREE.MathUtils.lerp(purple.intensity, 40, dt * 8);
-  }
+  
+  // Smooth lerp all lighting at once
+  pink.intensity = THREE.MathUtils.lerp(pink.intensity, targetPinkIntensity, dt * 4);
+  cyan.intensity = THREE.MathUtils.lerp(cyan.intensity, targetCyanIntensity, dt * 4);
+  purple.intensity = THREE.MathUtils.lerp(purple.intensity, targetPurpleIntensity, dt * 4);
+  tableSpot.intensity = THREE.MathUtils.lerp(tableSpot.intensity, targetTableSpot, dt * 6);
+  kuubFlood.intensity = THREE.MathUtils.lerp(kuubFlood.intensity, targetKuubFlood, dt * 6);
+  topViewLight.intensity = THREE.MathUtils.lerp(topViewLight.intensity, 0.0, dt * 10);
+  ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, targetAmbient, dt * 10);
 
   updateBursts(dt);
 
