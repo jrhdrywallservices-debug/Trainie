@@ -559,7 +559,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.350";
+const APP_VERSION = "v1.0.351";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -1942,7 +1942,7 @@ document.addEventListener('DOMContentLoaded', () => {
     shootBtn.addEventListener('touchstart', e => {
       e.preventDefault();
       e.stopPropagation();
-      releaseThrow();
+      tryKick();
     }, { passive: false });
   }
 });
