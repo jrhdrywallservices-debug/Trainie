@@ -684,6 +684,20 @@ scene.add(ambientLight);
 const topViewLight = new THREE.DirectionalLight(0xffffff, 0);
 topViewLight.position.set(0, 30, 0);
 scene.add(topViewLight);
+
+// Main room overhead area lights - illuminate the full space
+const mainLight1 = new THREE.PointLight(0xffffff, 60, 50);
+mainLight1.position.set(-5, 4.5, -8);
+scene.add(mainLight1);
+
+const mainLight2 = new THREE.PointLight(0xffffff, 60, 50);
+mainLight2.position.set(5, 4.5, 8);
+scene.add(mainLight2);
+
+const mainLight3 = new THREE.PointLight(0xffffff, 50, 45);
+mainLight3.position.set(0, 4.5, 0);
+scene.add(mainLight3);
+
 const pink = new THREE.PointLight(0xff2d95, 55, 32); pink.position.set(-6, 4.4, -6); scene.add(pink);
 const cyan = new THREE.PointLight(0x00f0ff, 55, 32); cyan.position.set(6, 4.4, 6); scene.add(cyan);
 const purple = new THREE.PointLight(0xb026ff, 40, 28); purple.position.set(0, 5, 0); scene.add(purple);
