@@ -559,7 +559,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.349";
+const APP_VERSION = "v1.0.350";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -1924,6 +1924,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const powerContainer = document.getElementById('cuePowerContainer');
   const shootBtn = document.getElementById('cuePowerShootBtn');
   if (powerSlider) {
+    powerSlider.addEventListener('touchstart', e => {
+      e.stopPropagation();
+    }, { passive: true });
+    powerSlider.addEventListener('touchmove', e => {
+      e.stopPropagation();
+    }, { passive: true });
     powerSlider.addEventListener('input', e => {
       // Visual feedback on slider interaction
       e.target.style.boxShadow = '0 0 16px #00f0ff';
@@ -1935,6 +1941,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (shootBtn) {
     shootBtn.addEventListener('touchstart', e => {
       e.preventDefault();
+      e.stopPropagation();
       releaseThrow();
     }, { passive: false });
   }
