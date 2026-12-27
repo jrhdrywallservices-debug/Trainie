@@ -1597,12 +1597,13 @@ wss.on('connection', (ws) => {
           // Transition from break to playing phase
           if (gameState.phase === 'break') {
             gameState.phase = 'playing';
-            // Break is over, clear ball-in-hand privilege for breaker
-            gameState.ballInHandPlayer = null;
             
-            // Update nextRequired based on balls already pocketed during break
-            // Find the first ball (1-9) that wasn't pocketed during break
+            // Evaluate the break shot
+            const ballsPocketedDuringBreak = gameState.ballsSunk.length > 0;
+            
             if (gameState.mode === '9ball') {
+              // Update nextRequired based on balls pocketed during break
+              // Find the first ball (1-9) that wasn't pocketed during break
               for (let i = 1; i <= 9; i++) {
                 if (!gameState.ballsSunk.includes(i)) {
                   gameState.nextRequired = i;
@@ -1610,7 +1611,26 @@ wss.on('connection', (ws) => {
                 }
               }
               console.log(`[GameRules] Break ended. Balls sunk: ${gameState.ballsSunk}. Next required: ${gameState.nextRequired}`);
+              
+              // If no balls pocketed on break, switch to player 2
+              if (!ballsPocketedDuringBreak) {
+                console.log(`[GameRules] No balls pocketed on break - switching to player 2`);
+                switchTurnServer();
+              } else {
+                console.log(`[GameRules] Balls pocketed on break - ${gameState.players.find(p => p.id === gameState.currentPlayer)?.name} continues`);
+              }
+            } else if (gameState.mode === '8ball') {
+              // If no balls pocketed on break, switch to player 2
+              if (!ballsPocketedDuringBreak) {
+                console.log(`[GameRules] 8-ball: No balls pocketed on break - switching to player 2`);
+                switchTurnServer();
+              } else {
+                console.log(`[GameRules] 8-ball: Balls pocketed on break - ${gameState.players.find(p => p.id === gameState.currentPlayer)?.name} continues`);
+              }
             }
+            
+            // Clear ball-in-hand privilege after break
+            gameState.ballInHandPlayer = null;
           }
 
           broadcast({ t: 'balls', b: [{ i: cueBall.i, pos: cueBall.pos, vel: cueBall.vel }] }, null, 'ball');
