@@ -145,7 +145,7 @@ function resetGameState(mode = '9ball', playerIds = []) {
     }),
     nextRequired: 1,
     ballsSunk: [],
-    ballInHandPlayer: playerIds.length > 0 ? playerIds[0] : null, // Breaker starts with ball in hand
+    ballInHandPlayer: null, // Ball-in-hand only after fouls (9-ball) or scratches (8-ball), not on break
     playerOwnership: {},
     solidsSunk: [],
     stripesSunk: [],
@@ -376,15 +376,12 @@ function evaluateEightBallShot() {
   
   if (!ballsPocketedThisShot) {
     // No ball pocketed - switch turns
-    if (gameState.ballInHandPlayer === gameState.currentPlayer) {
-      gameState.ballInHandPlayer = null;
-    }
+    // In 8-ball, no ball-in-hand on a miss (unlike 9-ball)
+    // Ball-in-hand only happens after a scratch
     switchTurnServer();
   } else {
-    // Clear ball in hand if used
-    if (gameState.ballInHandPlayer === gameState.currentPlayer) {
-      gameState.ballInHandPlayer = null;
-    }
+    // Ball pocketed - player continues (if it was their ownership)
+    // Ball-in-hand is not used in standard 8-ball during normal play
   }
 }
 
