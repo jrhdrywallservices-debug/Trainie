@@ -156,6 +156,12 @@ function resetGameState(mode = '9ball', playerIds = []) {
     shotAfterBreak: false, // Track if this is the first shot after break (for push-out)
     pushOutAvailable: false, // Available after legal break, only on first shot after break
     consecutiveFouls: {}, // Player ID -> consecutive foul count in current rack
+    
+    // 8-ball specific tracking (official WPA rules)
+    tableOpen: mode === '8ball', // Table is open after break until group established
+    calledBall: null, // Player's intended ball for this shot
+    calledPocket: null, // Player's intended pocket for this shot
+    safetyDeclared: false, // Whether player announced "safety" before shot
   };
   console.log('[GameRules] Reset game state:', gameState);
 }
@@ -228,24 +234,15 @@ function handleNineBallSunk(ballNum, playerId) {
 function handleEightBallSunk(ballNum, playerId) {
   logDebug('8BALL', `Ball ${ballNum} sunk by ${playerId}`, { solid: gameState.solidsSunk.length, stripe: gameState.stripesSunk.length });
   
-  // 8-ball specific logic
+  // Check 8-ball win conditions (official rules)
   if (isEightBall(ballNum)) {
-    if (gameState.solidsSunk.length === 7 && gameState.stripesSunk.length === 7) {
-      logDebug('8BALL', `Win condition met - all balls cleared and 8-ball sunk`);
-      endGameWonServer(gameState.currentPlayer); // Won - cleared all, then 8-ball
-    } else {
-      endGameLostServer(gameState.currentPlayer); // Lost - 8-ball too early
-    }
-    return;
+    const gameEnded = validate8BallWinCondition(ballNum, playerId);
+    return; // Game already ended by validate8BallWinCondition
   }
   
-  // Track ownership on first ball pocketed in playing phase
-  if (!gameState.playerOwnership[gameState.currentPlayer]) {
-    const ownership = isBallSolidOrStripe(ballNum);
-    if (ownership) {
-      gameState.playerOwnership[gameState.currentPlayer] = ownership;
-      console.log(`[8ball] Assigned ${ownership} to ${gameState.currentPlayer}`);
-    }
+  // Establish groups on first legal pocket (table open)
+  if (gameState.tableOpen) {
+    establishGroup8Ball(ballNum, playerId);
   }
   
   // Track sunk solids and stripes
@@ -381,6 +378,95 @@ function declareNextPlayerFoulWarning(playerId) {
   }
 }
 
+// ===== OFFICIAL 8-BALL RULES ENFORCEMENT =====
+
+function isPlayersBall8Ball(ballNum, playerId) {
+  // If table is open, any ball (except 8) is acceptable
+  if (gameState.tableOpen && ballNum !== 8) return true;
+  
+  // If group assigned, check ownership
+  const playerOwn = gameState.playerOwnership[playerId];
+  if (!playerOwn) return false;
+  
+  if (playerOwn === 'solid') return isSolidBall(ballNum);
+  if (playerOwn === 'stripe') return isStripeBall(ballNum);
+  return false;
+}
+
+function validateEightBallShot() {
+  // Check if first contact was player's ball (or any ball if table open)
+  if (shotFirstContact !== null) {
+    const isCorrectBall = isPlayersBall8Ball(shotFirstContact, gameState.currentPlayer);
+    
+    if (!isCorrectBall) {
+      // Wrong ball first - foul
+      const opponent = gameState.players.find(p => p.id !== gameState.currentPlayer);
+      const toastMsg = `⚠️ Foul! Hit ${shotFirstContact}-ball instead of your group.`;
+      broadcast({ t: 'toast', message: toastMsg }, null, 'ball');
+      console.log(`[GameRules] 8-Ball Foul: Wrong ball first. ${opponent.name} has ball in hand.`);
+      
+      switchTurnServer();
+      gameState.ballInHandPlayer = gameState.currentPlayer;
+      broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: gameState.ballInHandPlayer }, null, 'ball');
+      return false; // Foul occurred
+    }
+  }
+  
+  return true; // Legal shot
+}
+
+function establishGroup8Ball(ballNum, playerId) {
+  // On first legal pocket after break, establish groups
+  if (!gameState.tableOpen) return; // Already established
+  
+  const ownership = isBallSolidOrStripe(ballNum);
+  if (!ownership) return;
+  
+  gameState.playerOwnership[playerId] = ownership;
+  const opponent = gameState.players.find(p => p.id !== playerId);
+  gameState.playerOwnership[opponent.id] = ownership === 'solid' ? 'stripe' : 'solid';
+  gameState.tableOpen = false;
+  
+  const playerName = players.get(playerId)?.name || 'Player';
+  const opponentName = players.get(opponent.id)?.name || 'Player';
+  const msg = `✅ ${playerName}: ${ownership.toUpperCase()} | ${opponentName}: ${ownership === 'solid' ? 'STRIPE' : 'SOLID'}`;
+  broadcast({ t: 'toast', message: msg }, null, 'ball');
+  console.log(`[GameRules] 8-Ball Groups Established: ${playerName}=${ownership}, ${opponentName}=${ownership === 'solid' ? 'stripe' : 'solid'}`);
+}
+
+function validate8BallWinCondition(ballNum, playerId) {
+  // Check immediate loss conditions
+  if (ballNum === 8) {
+    const playerOwn = gameState.playerOwnership[playerId];
+    
+    // Loss: 8-ball before all group balls cleared
+    if (playerOwn === 'solid' && gameState.solidsSunk.length < 7) {
+      const msg = `💔 Loss! Shot 8-ball before clearing all solids (${7 - gameState.solidsSunk.length} remain).`;
+      broadcast({ t: 'toast', message: msg }, null, 'ball');
+      console.log(`[GameRules] 8-Ball Loss: 8-ball pocketed too early by ${playerId}`);
+      endGameLostServer(playerId);
+      return true; // Game ended
+    }
+    
+    if (playerOwn === 'stripe' && gameState.stripesSunk.length < 7) {
+      const msg = `💔 Loss! Shot 8-ball before clearing all stripes (${7 - gameState.stripesSunk.length} remain).`;
+      broadcast({ t: 'toast', message: msg }, null, 'ball');
+      console.log(`[GameRules] 8-Ball Loss: 8-ball pocketed too early by ${playerId}`);
+      endGameLostServer(playerId);
+      return true; // Game ended
+    }
+    
+    // Legal win: all group balls cleared and 8-ball pocketed
+    const msg = `🎉 Win! ${players.get(playerId)?.name || 'Player'} cleared their group and pocketed the 8-ball!`;
+    broadcast({ t: 'toast', message: msg }, null, 'ball');
+    console.log(`[GameRules] 8-Ball Win: Legal 8-ball pocket by ${playerId}`);
+    endGameWonServer(playerId);
+    return true; // Game ended
+  }
+  
+  return false; // Game didn't end
+}
+
 function switchTurnServer() {
   if (gameState.players.length < 2) return;
   const currentIdx = gameState.players.findIndex(p => p.id === gameState.currentPlayer);
@@ -424,8 +510,17 @@ function evaluateBreakShot() {
     gameState.shotAfterBreak = false;
     
   } else if (gameState.mode === '8ball') {
-    // 8-ball: balls pocketed on break define ownership
-    console.log(`[GameRules] 8-ball break ended. Sunk: ${gameState.ballsSunk}`);
+    // 8-ball: balls pocketed on break remain pocketed
+    // Special case: 8-ball pocketed on break can be spotted or re-rack
+    if (gameState.ballsSunk.includes(8)) {
+      const msg = `🎱 8-Ball pocketed on break! Breaker may spot it and continue, or request re-rack.`;
+      broadcast({ t: 'toast', message: msg }, null, 'ball');
+      console.log(`[GameRules] 8-ball break outcome: 8-ball pocketed`);
+      // For now, we spot it and breaker continues (standard rule)
+      gameState.ballsSunk = gameState.ballsSunk.filter(b => b !== 8);
+    }
+    
+    console.log(`[GameRules] 8-ball break ended. Sunk: ${gameState.ballsSunk}. Table open.`);
   }
   
   // Determine who shoots next
@@ -496,6 +591,12 @@ function evaluateNineBallShot() {
 function evaluateEightBallShot() {
   const ballsPocketedThisShot = gameState.ballsSunk.length > shotBallsSunkStart;
   
+  // Validate shot legality (official 8-ball rules)
+  const isLegal = validateEightBallShot();
+  if (!isLegal) {
+    return; // Foul was handled in validateEightBallShot
+  }
+  
   // Legal shot was made - reset consecutive foul counter (for 3-foul rule)
   if (ballsPocketedThisShot) {
     resetConsecutiveFouls(gameState.currentPlayer);
@@ -507,7 +608,7 @@ function evaluateEightBallShot() {
     // Ball-in-hand only happens after a scratch
     switchTurnServer();
   } else {
-    // Ball pocketed - player continues (if it was their ownership)
+    // Ball pocketed - player continues (turn not switched yet)
     // Ball-in-hand is not used in standard 8-ball during normal play
   }
 }
