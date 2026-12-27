@@ -84,6 +84,12 @@
   #micBtn.muted:hover {
     background: #ff313155; transform: scale(1.05);
   }
+  #debugBtn {
+    width: 32px; height: 32px; border-radius: 6px; border: 1px solid #ffa500;
+    background: #ffa50033; font-size: 16px; cursor: pointer; touch-action: none;
+    display: flex; align-items: center; justify-content: center; transition: all 0.2s;
+  }
+  #debugBtn:hover { background: #ffa50055; transform: scale(1.05); }
   #exitBtn {
     width: 32px; height: 32px; border-radius: 6px; border: 1px solid #ff3131;
     background: #ff313133; font-size: 16px; cursor: pointer; touch-action: none;
@@ -560,7 +566,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.397";
+const APP_VERSION = "v1.0.398";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -2165,13 +2171,19 @@ document.getElementById('musicBtn')?.addEventListener('click', e => {
 
 document.getElementById('debugBtn')?.addEventListener('click', e => {
   e.stopPropagation();
+  e.preventDefault();
+  console.log('[Debug] debugBtn clicked');
   const gameHud = document.getElementById('gameHud');
+  console.log('[Debug] gameHud element:', gameHud);
   if (gameHud) {
     const isHidden = gameHud.style.display === 'none' || gameHud.style.visibility === 'hidden';
+    console.log('[Debug] Current state - isHidden:', isHidden);
     gameHud.style.display = isHidden ? 'block' : 'none';
     gameHud.style.visibility = isHidden ? 'visible' : 'hidden';
     gameHud.style.pointerEvents = isHidden ? 'auto' : 'none';
     console.log('[Debug] Toggled gameHud to:', isHidden ? 'visible' : 'hidden');
+  } else {
+    console.error('[Debug] gameHud element not found!');
   }
 });
 
