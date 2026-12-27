@@ -661,7 +661,6 @@ function stepBall(b, events) {
         const currentIdx = gameState.players.findIndex(p => p.id === gameState.currentPlayer);
         const opponentIdx = (currentIdx + 1) % gameState.players.length;
         const opponent = gameState.players[opponentIdx];
-        gameState.ballInHandPlayer = opponent.id;
         
         setTimeout(() => {
           if (!balls.includes(b) || b.num !== 0) return;
@@ -680,6 +679,9 @@ function stepBall(b, events) {
           
           // Switch turn to opponent with ball-in-hand
           switchTurnServer();
+          
+          // Now give them ball-in-hand AFTER turn switch so they're the current player
+          gameState.ballInHandPlayer = opponent.id;
           cuePlacementOwner = gameState.ballInHandPlayer;
           broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: cuePlacementOwner }, null, 'ball');
           broadcast({ t: 'balls', b: [{ i: b.i, pos: b.pos, vel: b.vel, removed: b.removed }] }, null, 'ball');
@@ -877,12 +879,14 @@ setInterval(() => {
         const opponentIdx = (currentIdx + 1) % gameState.players.length;
         const opponent = gameState.players[opponentIdx];
         
-        gameState.ballInHandPlayer = opponent.id;
         broadcast({ t: 'toast', message: `⚠️ Foul! ${opponent.name} has ball in hand!` }, null, 'ball');
         console.log(`[GameRules] Foul in 9-ball: ${shotShooterName} didn't hit ${gameState.nextRequired}-ball first. ${opponent.name} has ball in hand.`);
         
-        // Switch turn AND enable ball-in-hand cue placement for opponent
+        // Switch turn first
         switchTurnServer();
+        
+        // Then give opponent ball-in-hand (they're now the currentPlayer)
+        gameState.ballInHandPlayer = gameState.currentPlayer;
         cuePlacementOwner = gameState.ballInHandPlayer;
         broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: cuePlacementOwner }, null, 'ball');
       } else {
