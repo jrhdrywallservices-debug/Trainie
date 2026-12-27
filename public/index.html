@@ -559,7 +559,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.351";
+const APP_VERSION = "v1.0.352";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -1037,6 +1037,14 @@ const centerDot = new THREE.Mesh(
 centerDot.rotation.x = -Math.PI / 2;
 centerDot.position.y = 0.001;
 targetCircleMesh.add(centerDot);
+
+// Inner aiming circle (ball-sized for aiming reference)
+const aimingCircleGeo = new THREE.CircleGeometry(0.1, 32);
+const aimingCircleMat = new THREE.MeshBasicMaterial({ color: 0x39ff14, side: THREE.DoubleSide, transparent: true, opacity: 0.5 });
+const aimingCircleMesh = new THREE.Mesh(aimingCircleGeo, aimingCircleMat);
+aimingCircleMesh.rotation.x = -Math.PI / 2;
+aimingCircleMesh.position.y = 0.0015;
+targetCircleMesh.add(aimingCircleMesh);
 
 scene.add(targetCircleMesh);
 
@@ -5405,10 +5413,14 @@ function animate() {
     if (currentRoom === 'ball') {
       targetCircleMat.color.setHex(0x00f0ff); // BLUE / CYAN Target Ring!
       targetCircleMat.opacity = 0.88;
+      aimingCircleMat.color.setHex(0x00f0ff); // Match the ring color
+      aimingCircleMat.opacity = 0.6;
       cueTargetMesh.visible = false;
     } else {
       targetCircleMat.color.setHex(0x39ff14);
       targetCircleMat.opacity = 0.70;
+      aimingCircleMat.color.setHex(0x39ff14);
+      aimingCircleMat.opacity = 0.5;
       cueTargetMesh.visible = false;
     }
 
