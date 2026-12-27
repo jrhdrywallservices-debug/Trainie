@@ -404,6 +404,7 @@
 <div id="hud">
   <span id="brush"></span> <span id="paintState">Connected</span>
 </div>
+<div id="gameHud" style="position:fixed; top:120px; left:12px; z-index:5; font-size:12px; line-height:1.6; color:#39ff14; background:rgba(10,5,20,0.95); padding:12px 14px; border-radius:8px; border:2px solid #39ff1455; display:none; max-width:180px; white-space:pre-line;">Game info</div>
 <div id="status"></div>
 <div id="fpsMeter"></div>
 <div id="controlPanel">
@@ -559,7 +560,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.364";
+const APP_VERSION = "v1.0.365";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -810,6 +811,148 @@ const EIGHT_BALL_DEFS = [
 let currentGameMode = '9ball'; // Can be '9ball' or '8ball'
 let autoAssignTeams = false; // Auto-assign team members for Kuub
 const BALL_DEFS = { '9ball': NINE_BALL_DEFS, '8ball': EIGHT_BALL_DEFS };
+
+// ===== GAME RULES SYSTEM =====
+// Tracks game state: turns, balls sunk, ownership (8-ball), win conditions
+let gameState = {
+  mode: '9ball', // '9ball' or '8ball'
+  phase: 'waiting', // 'waiting', 'break', 'playing', 'won'
+  currentPlayer: null, // Player ID whose turn it is
+  players: [], // [{ id, name }, ...]
+  
+  // 9-ball specific
+  nextRequired: 1, // Next ball to hit (1-9)
+  ballsSunk: [], // Array of ball numbers sunk
+  
+  // 8-ball specific
+  playerOwnership: {}, // { playerId: 'solid' | 'stripe' }
+  solidsSunk: [],
+  stripesSunk: [],
+  
+  lastShotPocketed: false, // Did last shot pocket a ball?
+  consecutiveMisses: 0, // Track fouls
+};
+
+function resetGameState(mode = '9ball', playerIds = []) {
+  gameState = {
+    mode: mode,
+    phase: playerIds.length > 0 ? 'break' : 'waiting',
+    currentPlayer: playerIds.length > 0 ? playerIds[0] : null,
+    players: playerIds.map(id => ({ id, name: remotes.has(id) ? remotes.get(id).name : 'Player' })),
+    nextRequired: 1,
+    ballsSunk: [],
+    playerOwnership: {},
+    solidsSunk: [],
+    stripesSunk: [],
+    lastShotPocketed: false,
+    consecutiveMisses: 0,
+  };
+  console.log('[GameRules] Reset game state:', gameState);
+}
+
+function isBallSolidOrStripe(ballNum) {
+  if (ballNum === 0 || ballNum === 8) return null;
+  if (ballNum >= 1 && ballNum <= 7) return 'solid';
+  if (ballNum >= 9 && ballNum <= 15) return 'stripe';
+  return null;
+}
+
+function assignPlayerOwnership8Ball(ballNum) {
+  if (gameState.phase !== 'break' || gameState.playerOwnership[gameState.currentPlayer]) {
+    return; // Already assigned or not on break
+  }
+  const ownership = isBallSolidOrStripe(ballNum);
+  if (!ownership) return;
+  gameState.playerOwnership[gameState.currentPlayer] = ownership;
+  console.log(`[GameRules] Player ${gameState.currentPlayer} assigned: ${ownership}`);
+}
+
+function handleBallSunk(ballNum, playerId) {
+  if (!gameState || gameState.phase !== 'playing') return;
+  
+  gameState.ballsSunk.push(ballNum);
+  gameState.lastShotPocketed = true;
+  
+  if (gameState.mode === '9ball') {
+    if (ballNum >= 1 && ballNum <= 9) {
+      if (ballNum === gameState.nextRequired) {
+        gameState.nextRequired = Math.min(10, gameState.nextRequired + 1);
+      }
+      if (ballNum === 9 && gameState.nextRequired > 9) {
+        // Win condition for 9-ball
+        endGameWon(playerId);
+      }
+    }
+  } else if (gameState.mode === '8ball') {
+    const ownership = isBallSolidOrStripe(ballNum);
+    if (gameState.phase === 'break' && !gameState.playerOwnership[playerId]) {
+      assignPlayerOwnership8Ball(ballNum);
+    } else if (ownership) {
+      if (ownership === 'solid') gameState.solidsSunk.push(ballNum);
+      else gameState.stripesSunk.push(ballNum);
+      
+      // Check win condition
+      const myOwnership = gameState.playerOwnership[playerId];
+      if (myOwnership === 'solid' && gameState.solidsSunk.length === 7) {
+        // Need to sink the 8
+        gameState.nextRequired = 8;
+      } else if (myOwnership === 'stripe' && gameState.stripesSunk.length === 7) {
+        gameState.nextRequired = 8;
+      }
+    }
+    
+    // Check if 8 is sunk
+    if (ballNum === 8 && gameState.solidsSunk.length === 7 && gameState.stripesSunk.length === 7) {
+      endGameWon(playerId);
+    } else if (ballNum === 8) {
+      // Sank 8-ball too early = loss
+      endGameLost(playerId);
+    }
+  }
+}
+
+function endGameWon(winnerId) {
+  gameState.phase = 'won';
+  const winner = remotes.has(winnerId) ? remotes.get(winnerId).name : 'You';
+  toast(`🏆 ${winner} won!`);
+  console.log(`[GameRules] Game won by ${winnerId}`);
+}
+
+function endGameLost(loserId) {
+  gameState.phase = 'won';
+  const loser = remotes.has(loserId) ? remotes.get(loserId).name : 'You';
+  toast(`💔 ${loser} lost (premature 8-ball sink)`);
+  console.log(`[GameRules] Game lost by ${loserId}`);
+}
+
+function switchTurn() {
+  if (gameState.players.length < 2) return;
+  const currentIdx = gameState.players.findIndex(p => p.id === gameState.currentPlayer);
+  const nextIdx = (currentIdx + 1) % gameState.players.length;
+  gameState.currentPlayer = gameState.players[nextIdx].id;
+  gameState.lastShotPocketed = false;
+  console.log(`[GameRules] Turn switched to ${gameState.currentPlayer}`);
+}
+
+function getGameStateDisplay() {
+  if (!gameState || gameState.phase === 'waiting') return 'Waiting for players...';
+  
+  const currentPlayerName = gameState.currentPlayer && gameState.players.find(p => p.id === gameState.currentPlayer)?.name || 'Unknown';
+  let info = `📊 ${gameState.mode.toUpperCase()}\n${currentPlayerName}'s turn\n`;
+  
+  if (gameState.mode === '9ball') {
+    info += `🎯 Next: ${gameState.nextRequired}\n`;
+    info += `Sunk: ${gameState.ballsSunk.length}`;
+  } else if (gameState.mode === '8ball') {
+    const ownership = gameState.playerOwnership[gameState.currentPlayer];
+    info += `${ownership === 'solid' ? '●' : '◯'} ${ownership || '?'}\n`;
+    info += `●: ${gameState.solidsSunk.length}/7\n`;
+    info += `◯: ${gameState.stripesSunk.length}/7`;
+  }
+  
+  return info;
+}
+
 
 function create9BallTexture(num, colorHex, isStripe = false) {
   const canvas = document.createElement('canvas');
@@ -2727,6 +2870,16 @@ function addRemote(p) {
   });
   if (p.avatar) applyBodyPaintImage({ paint }, p.avatar);
   updateStatus();
+  
+  // Update game state with new player
+  if (currentRoom === 'ball' && gameState && gameState.players) {
+    if (!gameState.players.find(pl => pl.id === p.id)) {
+      gameState.players.push({ id: p.id, name: p.name });
+      if (!gameState.currentPlayer && gameState.players.length > 0) {
+        gameState.currentPlayer = gameState.players[0].id;
+      }
+    }
+  }
 
   // Create peer connection immediately for everyone to prevent race conditions
   if (myId !== p.id) {
@@ -2738,6 +2891,16 @@ function removeRemote(id) {
   const r = remotes.get(id);
   if (r) { scene.remove(r.group); remotes.delete(id); }
   closePeer(id);
+  
+  // Update game state when player leaves
+  if (currentRoom === 'ball' && gameState && gameState.players) {
+    gameState.players = gameState.players.filter(p => p.id !== id);
+    // Switch turn if needed
+    if (gameState.currentPlayer === id && gameState.players.length > 0) {
+      switchTurn();
+    }
+  }
+  
   updateStatus();
 }
 
@@ -3936,6 +4099,13 @@ function connect(name) {
             balls = createBalls(balls);
           }
           
+          // Initialize game state for ball room
+          if (currentRoom === 'ball') {
+            const playerIds = Array.isArray(msg.players) ? msg.players.map(p => p.id) : [];
+            if (myId) playerIds.unshift(myId);
+            resetGameState(currentGameMode, playerIds);
+          }
+          
           if (currentRoom === 'kuub') {
             floor.material.color.setHex(0x16854b);
             boardMesh.visible = false;
@@ -4163,6 +4333,10 @@ function connect(name) {
           
           // Handle ball removal (goes in pocket) - immediately hide and stop velocity
           if (u.removed) {
+            if (b.mesh.visible) {
+              // Ball was just removed - track for game rules
+              handleBallSunk(b.num, myId);
+            }
             b.mesh.visible = false;
             // Stop the ball immediately (no coasting animation)
             b.target.vel.set(0, 0, 0);
@@ -5052,11 +5226,25 @@ function downgradeGraphicsQuality() {
   }
 }
 
+function updateGameHud() {
+  const gameHud = document.getElementById('gameHud');
+  if (!gameHud) return;
+  
+  if (!gameState || gameState.phase === 'waiting') {
+    gameHud.style.display = 'none';
+    return;
+  }
+  
+  gameHud.style.display = currentRoom === 'ball' ? 'block' : 'none';
+  gameHud.textContent = getGameStateDisplay();
+}
+
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   const now = performance.now();
   updateFpsTracker(now);
+  updateGameHud();
 
   if (editorOpen) {
     // Avatar stays still for better painting precision
