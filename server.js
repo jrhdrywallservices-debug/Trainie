@@ -679,8 +679,9 @@ function stepBall(b, events) {
         }, 1500);
       } else {
         // Track ball sinking for game rules
-        if (b.lastShooterId) {
-          handleBallSunkServer(b.num, b.lastShooterId);
+        // Use shotShooterId to determine who sunk this ball (don't rely on b.lastShooterId which may have been cleared)
+        if (shotShooterId) {
+          handleBallSunkServer(b.num, shotShooterId);
         }
         broadcast({ t: 'toast', message: `🎱 ${shooter} pocketed the ${b.num}-ball!` }, null, 'ball');
       }
@@ -854,9 +855,11 @@ setInterval(() => {
   const allStopped = balls.every(b => (b.vel.x ** 2 + b.vel.z ** 2) < 0.0004);
   if (allStopped && !shotEvaluated && shotShooterId !== null) {
     shotEvaluated = true;
+    console.log(`[Debug] SHOT EVALUATION STARTED: phase=${shotPhaseStart}, mode=${gameState.mode}`);
     
     // Check for fouls in 9-ball (only if we were in playing phase when shot started)
     if (gameState.mode === '9ball' && shotPhaseStart === 'playing') {
+      console.log(`[Debug] Shot evaluation: shotFirstContact=${shotFirstContact}, nextRequired=${gameState.nextRequired}, currentPlayer=${gameState.currentPlayer}`);
       // Check if first contact was the correct ball
       if (shotFirstContact !== null && shotFirstContact !== gameState.nextRequired) {
         // Foul! Opponent gets ball in hand
