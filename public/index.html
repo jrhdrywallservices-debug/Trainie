@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.324";
+    content: "v1.0.325";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -2847,7 +2847,7 @@ function surfaceHit(nx = 0, ny = 0) {
   raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
   const hits = raycaster.intersectObject(boardMesh, false);
   if (hits.length && hits[0].distance < 6.5 && hits[0].uv) {
-    return { surface: hits[0].object.userData.paintSurface, x: hits[0].uv.x, y: 1 - hits[0].uv.y, face: hits[0].face.materialIndex };
+    return { surface: hits[0].object.userData.paintSurface, x: hits[0].uv.x, y: hits[0].uv.y, face: hits[0].face.materialIndex };
   }
   return null;
 }
@@ -3290,11 +3290,13 @@ function updateBodyUi() {
 function updateEditorCam() {
   const isMobile = innerWidth <= 720;
   if (isMobile) {
-    editorCam.position.set(0, 1.65, 2.1);
-    editorCam.lookAt(0, 1.25, 0);
+    // Pull camera back further and move up to show full avatar without obstruction
+    editorCam.position.set(0, 1.75, 2.8);
+    editorCam.lookAt(0, 1.35, 0);
   } else {
-    editorCam.position.set(-0.75, 1.30, 2.4);
-    editorCam.lookAt(0, 1.10, 0);
+    // Pull camera back and to the side, give more viewing space
+    editorCam.position.set(-0.9, 1.45, 2.9);
+    editorCam.lookAt(0, 1.25, 0);
   }
   editorCam.aspect = innerWidth / innerHeight;
   editorCam.updateProjectionMatrix();
@@ -3373,7 +3375,7 @@ function editorHit(cx, cy) {
   if (!editorAvatar) return null;
   raycaster.setFromCamera(new THREE.Vector2((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1), editorCam);
   const hits = raycaster.intersectObject(editorAvatar.paint.mesh, false);
-  if (hits.length && hits[0].uv) return { x: hits[0].uv.x, y: 1 - hits[0].uv.y };
+  if (hits.length && hits[0].uv) return { x: hits[0].uv.x, y: hits[0].uv.y };
   return null;
 }
 
@@ -4762,9 +4764,7 @@ function animate() {
   updateFpsTracker(now);
 
   if (editorOpen) {
-    if (editorAvatar && editorAvatar.group) {
-      editorAvatar.group.rotation.y += dt * 0.5; // Slowly spin the avatar in the editor!
-    }
+    // Avatar stays still for better painting precision
     renderer.render(editorScene, editorCam);
     return;
   }
