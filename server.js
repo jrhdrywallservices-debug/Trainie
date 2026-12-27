@@ -1596,9 +1596,7 @@ wss.on('connection', (ws) => {
           
           // Transition from break to playing phase
           if (gameState.phase === 'break') {
-            gameState.phase = 'playing';
-            
-            // Evaluate the break shot
+            // Evaluate the break shot BEFORE transitioning phase
             const ballsPocketedDuringBreak = gameState.ballsSunk.length > 0;
             
             if (gameState.mode === '9ball') {
@@ -1629,8 +1627,12 @@ wss.on('connection', (ws) => {
               }
             }
             
+            // Now transition to playing phase
+            gameState.phase = 'playing';
             // Clear ball-in-hand privilege after break
             gameState.ballInHandPlayer = null;
+            // Mark shot as evaluated so it won't be re-evaluated when balls stop
+            shotEvaluated = true;
           }
 
           broadcast({ t: 'balls', b: [{ i: cueBall.i, pos: cueBall.pos, vel: cueBall.vel }] }, null, 'ball');
