@@ -154,16 +154,19 @@ function assignPlayerOwnership8Ball(ballNum, playerId) {
 
 function handleBallSunkServer(ballNum, playerId) {
   if (!gameState) return;
-  // Track all sunk balls during playing phase (not on break)
-  if (gameState.phase !== 'playing') {
-    console.log(`[Debug] Ball ${ballNum} sunk during ${gameState.phase} phase - not tracking`);
-    return;
-  }
   
-  console.log(`[Debug handleBallSunkServer] Ball ${ballNum} sunk by ${playerId}, currentPlayer=${gameState.currentPlayer}, ballInHand=${gameState.ballInHandPlayer}`);
+  console.log(`[Debug handleBallSunkServer] Ball ${ballNum} sunk by ${playerId}, phase=${gameState.phase}, currentPlayer=${gameState.currentPlayer}, ballInHand=${gameState.ballInHandPlayer}`);
+  
+  // Track all sunk balls (both break and playing phases) for game state
   gameState.ballsSunk.push(ballNum);
   gameState.lastShotPocketed = true;
-  console.log(`[Debug] ballsSunk is now ${gameState.ballsSunk.length} balls`);
+  console.log(`[Debug] ballsSunk is now ${gameState.ballsSunk.length} balls: ${gameState.ballsSunk}`);
+  
+  // Only process game rules during playing phase (not break)
+  if (gameState.phase !== 'playing') {
+    console.log(`[Debug] Ball ${ballNum} sunk during ${gameState.phase} phase - tracked but rules not applied`);
+    return;
+  }
   
   if (gameState.mode === '9ball') {
     if (ballNum >= 1 && ballNum <= 9) {
@@ -1551,6 +1554,18 @@ wss.on('connection', (ws) => {
             gameState.phase = 'playing';
             // Break is over, clear ball-in-hand privilege for breaker
             gameState.ballInHandPlayer = null;
+            
+            // Update nextRequired based on balls already pocketed during break
+            // Find the first ball (1-9) that wasn't pocketed during break
+            if (gameState.mode === '9ball') {
+              for (let i = 1; i <= 9; i++) {
+                if (!gameState.ballsSunk.includes(i)) {
+                  gameState.nextRequired = i;
+                  break;
+                }
+              }
+              console.log(`[GameRules] Break ended. Balls sunk: ${gameState.ballsSunk}. Next required: ${gameState.nextRequired}`);
+            }
           }
 
           broadcast({ t: 'balls', b: [{ i: cueBall.i, pos: cueBall.pos, vel: cueBall.vel }] }, null, 'ball');
