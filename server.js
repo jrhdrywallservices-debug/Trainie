@@ -93,6 +93,146 @@ let shotShooterName = null;
 let shotFirstContact = null;
 let shotEvaluated = true;
 
+// ===== GAME RULES STATE =====
+let gameState = {
+  mode: '9ball', // '9ball' or '8ball'
+  phase: 'waiting', // 'waiting', 'break', 'playing', 'won'
+  currentPlayer: null, // Player ID whose turn it is
+  players: [], // [{ id, name }, ...]
+  
+  // 9-ball specific
+  nextRequired: 1, // Next ball to hit (1-9)
+  ballsSunk: [], // Array of ball numbers sunk
+  
+  // 8-ball specific
+  playerOwnership: {}, // { playerId: 'solid' | 'stripe' }
+  solidsSunk: [],
+  stripesSunk: [],
+  
+  lastShotPocketed: false, // Did last shot pocket a ball?
+};
+
+function resetGameState(mode = '9ball', playerIds = []) {
+  gameState = {
+    mode: mode,
+    phase: playerIds.length > 0 ? 'break' : 'waiting',
+    currentPlayer: playerIds.length > 0 ? playerIds[0] : null,
+    players: playerIds.map(id => {
+      const p = players.get(id);
+      return { id, name: p ? p.name : 'Player' };
+    }),
+    nextRequired: 1,
+    ballsSunk: [],
+    playerOwnership: {},
+    solidsSunk: [],
+    stripesSunk: [],
+    lastShotPocketed: false,
+  };
+  console.log('[GameRules] Reset game state:', gameState);
+}
+
+function isBallSolidOrStripe(ballNum) {
+  if (ballNum === 0 || ballNum === 8) return null;
+  if (ballNum >= 1 && ballNum <= 7) return 'solid';
+  if (ballNum >= 9 && ballNum <= 15) return 'stripe';
+  return null;
+}
+
+function assignPlayerOwnership8Ball(ballNum, playerId) {
+  if (gameState.phase !== 'break' || gameState.playerOwnership[playerId]) {
+    return; // Already assigned or not on break
+  }
+  const ownership = isBallSolidOrStripe(ballNum);
+  if (!ownership) return;
+  gameState.playerOwnership[playerId] = ownership;
+  console.log(`[GameRules] Player ${playerId} assigned: ${ownership}`);
+}
+
+function handleBallSunkServer(ballNum, playerId) {
+  if (!gameState || gameState.phase !== 'playing') return;
+  
+  gameState.ballsSunk.push(ballNum);
+  gameState.lastShotPocketed = true;
+  
+  if (gameState.mode === '9ball') {
+    if (ballNum >= 1 && ballNum <= 9) {
+      if (ballNum === gameState.nextRequired) {
+        gameState.nextRequired = Math.min(10, gameState.nextRequired + 1);
+      }
+      if (ballNum === 9 && gameState.nextRequired > 9) {
+        // Win condition for 9-ball
+        endGameWonServer(playerId);
+        return;
+      }
+    }
+  } else if (gameState.mode === '8ball') {
+    const ownership = isBallSolidOrStripe(ballNum);
+    if (gameState.phase === 'break' && !gameState.playerOwnership[playerId]) {
+      assignPlayerOwnership8Ball(ballNum, playerId);
+    } else if (ownership) {
+      if (ownership === 'solid') gameState.solidsSunk.push(ballNum);
+      else gameState.stripesSunk.push(ballNum);
+    }
+    
+    // Check if 8 is sunk
+    if (ballNum === 8 && gameState.solidsSunk.length === 7 && gameState.stripesSunk.length === 7) {
+      endGameWonServer(playerId);
+      return;
+    } else if (ballNum === 8) {
+      // Sank 8-ball too early = loss
+      endGameLostServer(playerId);
+      return;
+    }
+  }
+}
+
+function endGameWonServer(winnerId) {
+  gameState.phase = 'won';
+  const winner = players.get(winnerId)?.name || 'Player';
+  broadcast({ t: 'toast', message: `🏆 ${winner} won the game!` }, null, 'ball');
+  console.log(`[GameRules] Game won by ${winnerId}`);
+}
+
+function endGameLostServer(loserId) {
+  gameState.phase = 'won';
+  const loser = players.get(loserId)?.name || 'Player';
+  broadcast({ t: 'toast', message: `💔 ${loser} lost (premature 8-ball sink)` }, null, 'ball');
+  console.log(`[GameRules] Game lost by ${loserId}`);
+}
+
+function switchTurnServer() {
+  if (gameState.players.length < 2) return;
+  const currentIdx = gameState.players.findIndex(p => p.id === gameState.currentPlayer);
+  const nextIdx = (currentIdx + 1) % gameState.players.length;
+  gameState.currentPlayer = gameState.players[nextIdx].id;
+  gameState.lastShotPocketed = false;
+  console.log(`[GameRules] Turn switched to ${gameState.currentPlayer}`);
+  
+  const nextPlayer = gameState.players.find(p => p.id === gameState.currentPlayer);
+  if (nextPlayer) {
+    broadcast({ t: 'toast', message: `🎯 ${nextPlayer.name}'s turn` }, null, 'ball');
+  }
+}
+
+function getGameStateDisplay() {
+  if (!gameState || gameState.phase === 'waiting') return 'Waiting for players...';
+  
+  const currentPlayerInfo = gameState.currentPlayer && gameState.players.find(p => p.id === gameState.currentPlayer)?.name || 'Unknown';
+  let info = `${gameState.mode.toUpperCase()}\n${currentPlayerInfo}'s turn\n`;
+  
+  if (gameState.mode === '9ball') {
+    info += `Next: ${gameState.nextRequired}\n`;
+    info += `Sunk: ${gameState.ballsSunk.length}`;
+  } else if (gameState.mode === '8ball') {
+    const ownership = gameState.playerOwnership[gameState.currentPlayer];
+    info += `${ownership === 'solid' ? '●' : '◯'} ${ownership || '?'}\n`;
+    info += `●: ${gameState.solidsSunk.length}/7\n`;
+    info += `◯: ${gameState.stripesSunk.length}/7`;
+  }
+  
+  return info;
+}
+
 function resetBallRack() {
   eightBallAssignments = {};
   shotShooterId = null;
@@ -506,27 +646,10 @@ function stepBall(b, events) {
           broadcast({ t: 'cuePlacementMode', enabled: true, ownerId: cuePlacementOwner }, null, 'ball');
           broadcast({ t: 'balls', b: [{ i: b.i, pos: b.pos, vel: b.vel, removed: b.removed }] }, null, 'ball');
         }, 1500);
-      } else if (false && ((currentGameMode === '9ball' && b.num === 9) || (currentGameMode === '8ball' && b.num === 8))) {
-        const ballLabel = currentGameMode === '8ball' ? '8-BALL' : '9-BALL';
-        broadcast({ t: 'toast', message: `🎉 ${shooter} SUNK THE ${ballLabel}! GAME OVER - RACK COMPLETE!` }, null, 'ball');
-        setTimeout(() => {
-          resetBallRack();
-          broadcast({ t: 'gameMode', mode: currentGameMode, balls: serializeBalls() }, null, 'ball');
-        }, 4000);
       } else {
-        if (false && currentGameMode === '8ball' && b.num !== 0 && b.num !== 8) {
-          const currentCat = eightBallAssignments[shotShooterId] || 'open';
-          if (currentCat === 'open' && shotShooterId) {
-            const pocketedCat = (b.num >= 1 && b.num <= 7) ? 'solids' : 'stripes';
-            const otherCat = pocketedCat === 'solids' ? 'stripes' : 'solids';
-
-            eightBallAssignments[shotShooterId] = pocketedCat;
-            const otherPlayer = [...players.values()].find(p => p.room === 'ball' && p.id !== shotShooterId);
-            if (otherPlayer) eightBallAssignments[otherPlayer.id] = otherCat;
-
-            broadcast({ t: 'toast', message: `🎱 Category Assigned! ${shooter} is ${pocketedCat.toUpperCase()}!` }, null, 'ball');
-            broadcast({ t: 'billiardsRules', category: pocketedCat }, null, 'ball');
-          }
+        // Track ball sinking for game rules
+        if (b.lastShooterId) {
+          handleBallSunkServer(b.num, b.lastShooterId);
         }
         broadcast({ t: 'toast', message: `🎱 ${shooter} pocketed the ${b.num}-ball!` }, null, 'ball');
       }
@@ -961,6 +1084,13 @@ wss.on('connection', (ws) => {
         avatar: sanitizeAvatarImg(msg.avatar),
       };
       players.set(id, player);
+      
+      // Initialize game state for ball room
+      if (roomName === 'ball') {
+        const ballRoomPlayers = [...players.values()].filter(p => p.room === 'ball').map(p => p.id);
+        resetGameState(currentGameMode, ballRoomPlayers);
+      }
+      
       send(ws, {
         t: 'init',
         id, color,
