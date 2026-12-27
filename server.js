@@ -234,11 +234,6 @@ function switchTurnServer() {
   }
   
   console.log(`[GameRules] Turn switched to ${gameState.currentPlayer}`);
-  
-  const nextPlayer = gameState.players.find(p => p.id === gameState.currentPlayer);
-  if (nextPlayer) {
-    broadcast({ t: 'toast', message: `🎯 ${nextPlayer.name}'s turn` }, null, 'ball');
-  }
 }
 
 function getGameStateDisplay() {
