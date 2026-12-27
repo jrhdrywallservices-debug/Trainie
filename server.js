@@ -652,7 +652,7 @@ function stepBall(b, events) {
       b.pos.y = -10; // sink it
       events.push({ i: b.i, x: b.pos.x, y: 0.1, z: b.pos.z, s: 5, pocket: true, num: b.num });
 
-      const shooter = b.lastShooterName || 'A player';
+      const shooter = shotShooterName || b.lastShooterName || 'A player';
 
       if (b.num === 0) {
         broadcast({ t: 'toast', message: `⚠️ ${shooter} Scratched! Cue Ball pocketed!` }, null, 'ball');
