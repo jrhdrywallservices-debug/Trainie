@@ -559,7 +559,7 @@ import * as THREE from 'three';
 import { Reflector } from '/vendor/three/examples/jsm/objects/Reflector.js';
 
 // ---------- Version ----------
-const APP_VERSION = "v1.0.371";
+const APP_VERSION = "v1.0.372";
 
 // Initialize version display
 function initVersionDisplay() {
@@ -722,7 +722,7 @@ scene.add(kuubFlood);
 // Floor
 const floor = new THREE.Mesh(
   new THREE.PlaneGeometry(ROOM.halfW * 2, ROOM.halfD * 2),
-  new THREE.MeshStandardMaterial({ color: 0x330000, roughness: 0.35, metalness: 0.15 })
+  new THREE.MeshStandardMaterial({ color: 0x555555, roughness: 0.35, metalness: 0.15 })
 );
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
@@ -4109,7 +4109,7 @@ function connect(name) {
             document.getElementById('startContestBtn').style.display = 'block';
             document.getElementById('resetFieldBtn').style.display = 'block';
           } else {
-            floor.material.color.setHex(0x330000);
+            floor.material.color.setHex(0x555555);
             boardMesh.visible = true;
             boardFrame.visible = true;
             pocketsGroup.visible = true;
