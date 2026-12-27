@@ -28,7 +28,7 @@
     position: relative; margin-top: 140px;
   }
   #overlay h1::after {
-    content: "v1.0.328";
+    content: "v1.0.329";
     position: absolute; right: -48px; bottom: 8px;
     font-size: 14px; letter-spacing: 1px; color: #b026ff;
     text-shadow: 0 0 8px #b026ff;
@@ -3968,19 +3968,35 @@ function connect(name) {
           try {
             balls = createBalls(balls);
             console.log('[GameMode] Reinitialized', balls.length, 'balls for', currentGameMode);
+            console.log('[GameMode] Ball array after createBalls:', balls.map(b => ({ i: b.i, num: b.num, inScene: scene.getObjectById(b.mesh.id) ? 'yes' : 'no' })));
             
             // Ensure all balls are initially visible (until server says otherwise)
-            balls.forEach(b => { b.mesh.visible = true; });
+            balls.forEach(b => { 
+              if (b && b.mesh) {
+                b.mesh.visible = true;
+                b.mesh.renderOrder = 0;  // Make sure they're rendered
+                console.log('[GameMode] Set ball', b.i, '(num:', b.num, ') visible');
+              }
+            });
             
             // Apply initial ball positions from server
             if (msg.balls && Array.isArray(msg.balls)) {
+              console.log('[GameMode] Applying positions from server for', msg.balls.length, 'balls');
+              let positionsApplied = 0;
               msg.balls.forEach(u => {
-                if (!u || typeof u.i !== 'number') return;
+                if (!u || typeof u.i !== 'number') {
+                  console.warn('[GameMode] Invalid server ball data:', u);
+                  return;
+                }
                 const b = balls[u.i];
-                if (!b) return;
+                if (!b) {
+                  console.warn('[GameMode] Ball index', u.i, 'not found in balls array (array length:', balls.length, ')');
+                  return;
+                }
                 
                 // Set visibility
                 b.mesh.visible = !u.removed;
+                console.log('[GameMode] Ball', u.i, '(num:', b.num, ') removed:', u.removed, '-> visible:', b.mesh.visible);
                 
                 // Set position
                 if (u.pos && typeof u.pos.x === 'number') {
@@ -3989,6 +4005,8 @@ function connect(name) {
                   const posZ = Math.max(Math.min(u.pos.z, ROOM.halfD), -ROOM.halfD);
                   b.target.pos.set(posX, posY, posZ);
                   b.mesh.position.copy(b.target.pos);
+                  positionsApplied++;
+                  console.log('[GameMode] Ball', u.i, '(num:', b.num, ') position set to', posX.toFixed(2), posY.toFixed(2), posZ.toFixed(2));
                 }
                 
                 // Set velocity
@@ -3996,10 +4014,13 @@ function connect(name) {
                   b.target.vel.set(u.vel.x, u.vel.y || 0, u.vel.z);
                 }
               });
-              console.log('[GameMode] Applied ball positions');
+              console.log('[GameMode] Applied positions for', positionsApplied, 'balls');
+            } else {
+              console.warn('[GameMode] No ball data in message');
             }
           } catch (e) {
             console.error('[GameMode] Ball reinitialization failed:', e);
+            console.error(e.stack);
           }
         }
         break;
