@@ -67,14 +67,14 @@
     display: flex;
   }
   #musicBtn {
-    width: 44px; height: 44px; border-radius: 6px; border: 1px solid #b026ff;
-    background: #b026ff33; font-size: 20px; cursor: pointer; touch-action: none;
+    width: 32px; height: 32px; border-radius: 6px; border: 1px solid #b026ff;
+    background: #b026ff33; font-size: 16px; cursor: pointer; touch-action: none;
     display: flex; align-items: center; justify-content: center; transition: all 0.2s;
   }
   #musicBtn:hover { background: #b026ff55; transform: scale(1.05); }
   #micBtn {
-    width: 44px; height: 44px; border-radius: 6px; border: 1px solid #39ff14;
-    background: #39ff1433; font-size: 20px; cursor: pointer; touch-action: none;
+    width: 32px; height: 32px; border-radius: 6px; border: 1px solid #39ff14;
+    background: #39ff1433; font-size: 16px; cursor: pointer; touch-action: none;
     color: #39ff14; display: flex; align-items: center; justify-content: center; transition: all 0.2s;
   }
   #micBtn:hover { background: #39ff1455; transform: scale(1.05); }
@@ -85,8 +85,8 @@
     background: #ff313155; transform: scale(1.05);
   }
   #exitBtn {
-    width: 44px; height: 44px; border-radius: 6px; border: 1px solid #ff3131;
-    background: #ff313133; font-size: 20px; cursor: pointer; touch-action: none;
+    width: 32px; height: 32px; border-radius: 6px; border: 1px solid #ff3131;
+    background: #ff313133; font-size: 16px; cursor: pointer; touch-action: none;
     display: flex; align-items: center; justify-content: center; transition: all 0.2s;
   }
   #exitBtn:hover { background: #ff313155; transform: scale(1.05); }
@@ -116,44 +116,44 @@
   body.joined.top-view #mirrorHint { display: none !important; }
   
   /* Move action buttons well below the table in top view to avoid encroaching */
-  body.joined.top-view #kickBtn { bottom: 220px; }
-  body.joined.top-view #jumpBtn { bottom: 220px; }
-  body.joined.top-view #cuePlacementBtn { bottom: 220px; }
-  body.joined.top-view #grabBtn { bottom: 220px; }
-  body.joined.top-view #mirrorBtn { bottom: 220px; }
+  body.joined.top-view #kickBtn { bottom: 160px; }
+  body.joined.top-view #jumpBtn { bottom: 160px; }
+  body.joined.top-view #cuePlacementBtn { bottom: 160px; }
+  body.joined.top-view #grabBtn { bottom: 160px; }
+  body.joined.top-view #mirrorBtn { bottom: 160px; }
   
   #joy {
-    position: fixed; left: 48px; bottom: 20px; width: 92px; height: 92px;
+    position: fixed; left: 48px; bottom: 20px; width: 60px; height: 60px;
     border-radius: 50%; border: 2px solid #00f0ff55; background: #0a051455;
     z-index: 5; touch-action: none;
   }
   body.swap-touch #joy { left: auto; right: 48px; }
 
   #joyKnob {
-    position: absolute; left: 50%; top: 50%; width: 42px; height: 42px; margin: -21px;
+    position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px;
     border-radius: 50%; background: #00f0ff2e; border: 2px solid #00f0ff;
     box-shadow: 0 0 10px #00f0ff88; pointer-events: none;
   }
   #kickBtn {
-    position: fixed; right: 14px; bottom: 12px; width: 56px; height: 56px;
+    position: fixed; right: 14px; bottom: 12px; width: 40px; height: 40px;
     border-radius: 50%; border: 2px solid #ffe900; background: #ffe9001e;
-    color: #ffe900; font-size: 12px; font-weight: bold; letter-spacing: 0.5px;
+    color: #ffe900; font-size: 9px; font-weight: bold; letter-spacing: 0.5px;
     z-index: 5; text-shadow: 0 0 8px #ffe900; touch-action: none;
   }
   body.swap-touch #kickBtn { right: auto; left: 14px; }
 
   #jumpBtn {
-    position: fixed; right: 14px; bottom: 76px; width: 56px; height: 56px;
+    position: fixed; right: 14px; bottom: 56px; width: 40px; height: 40px;
     border-radius: 50%; border: 2px solid #00f0ff; background: #00f0ff1e;
-    color: #00f0ff; font-size: 11px; font-weight: bold; letter-spacing: 0.5px;
+    color: #00f0ff; font-size: 8px; font-weight: bold; letter-spacing: 0.5px;
     z-index: 5; text-shadow: 0 0 8px #00f0ff; touch-action: none;
   }
   body.swap-touch #jumpBtn { right: auto; left: 14px; }
 
   #cuePlacementBtn {
-    position: fixed; right: 14px; bottom: 140px; width: 56px; height: 56px;
+    position: fixed; right: 14px; bottom: 100px; width: 40px; height: 40px;
     border-radius: 50%; border: 2px solid #ff2d95; background: #ff2d951e;
-    color: #ff2d95; font-size: 20px; font-weight: bold;
+    color: #ff2d95; font-size: 16px; font-weight: bold;
     z-index: 5; text-shadow: 0 0 8px #ff2d95; touch-action: none;
   }
   body.swap-touch #cuePlacementBtn { right: auto; left: 14px; }
@@ -225,24 +225,24 @@
   /* Responsive UI for small screens - reposition elements to avoid crowding */
   @media (max-width: 640px) {
     #joy {
-      width: 76px; height: 76px; bottom: 16px; left: 12px;
+      width: 50px; height: 50px; bottom: 16px; left: 12px;
     }
     body.swap-touch #joy { left: auto; right: 12px; }
     
-    #joyKnob { width: 36px; height: 36px; margin: -18px; }
+    #joyKnob { width: 24px; height: 24px; margin: -12px; }
     
     #kickBtn {
-      width: 50px; height: 50px; right: 10px; bottom: 10px; font-size: 10px;
+      width: 36px; height: 36px; right: 10px; bottom: 10px; font-size: 8px;
     }
     body.swap-touch #kickBtn { right: auto; left: 10px; }
     
     #jumpBtn {
-      width: 50px; height: 50px; right: 10px; bottom: 68px; font-size: 10px;
+      width: 36px; height: 36px; right: 10px; bottom: 50px; font-size: 7px;
     }
     body.swap-touch #jumpBtn { right: auto; left: 10px; }
     
     #cuePlacementBtn {
-      width: 50px; height: 50px; right: 10px; bottom: 126px; font-size: 18px;
+      width: 36px; height: 36px; right: 10px; bottom: 90px; font-size: 14px;
     }
     body.swap-touch #cuePlacementBtn { right: auto; left: 10px; }
     
@@ -296,9 +296,9 @@
   @keyframes fadein { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
 
   #grabBtn {
-    position: fixed; right: 68px; bottom: 126px; width: 76px; height: 76px;
+    position: fixed; right: 68px; bottom: 100px; width: 48px; height: 48px;
     border-radius: 50%; border: 2px solid #39ff14; background: #39ff141e;
-    color: #39ff14; font-size: 15px; font-weight: bold; letter-spacing: 1px;
+    color: #39ff14; font-size: 12px; font-weight: bold; letter-spacing: 1px;
     z-index: 5; text-shadow: 0 0 8px #39ff14; touch-action: none;
   }
   body.swap-touch #grabBtn { right: auto; left: 68px; }
